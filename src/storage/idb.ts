@@ -1,15 +1,17 @@
 /**
  * IndexedDB の低レベルヘルパ。
  *
- * ray が永続化するのは beancount のテキストだけなので、object store は 2 つ。
- * - `files` — パスをキーとした台帳ファイル
- * - `meta`  — 台帳全体の設定 (現状は entryPoint のみ)
+ * object store は 3 つ。
+ * - `files`       — パスをキーとした台帳ファイル (これが正)
+ * - `meta`        — 台帳全体の設定 (現状は entryPoint のみ)
+ * - `ledgerCache` — パース結果のキャッシュ。捨ててもテキストから作り直せる
  */
 
 export const FILES_STORE = "files";
 export const META_STORE = "meta";
+export const LEDGER_CACHE_STORE = "ledgerCache";
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export function openDatabase(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -21,6 +23,9 @@ export function openDatabase(name: string): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE);
+      }
+      if (!db.objectStoreNames.contains(LEDGER_CACHE_STORE)) {
+        db.createObjectStore(LEDGER_CACHE_STORE);
       }
     };
     request.onsuccess = () => resolve(request.result);
