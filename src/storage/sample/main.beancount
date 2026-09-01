@@ -1,6 +1,9 @@
 option "title" "家計簿"
 option "operating_currency" "JPY"
 
+2026-09-02 custom "ray-option" "commodity_format" "1,000"
+2026-09-02 custom "ray-option" "language" "ja"
+
 include "accounts.beancount"
 
 2025-01-25 * "勤務先" "1月分給与"

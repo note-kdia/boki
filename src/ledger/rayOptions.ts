@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, isLocale, type Locale } from "../ui/messages";
 import type { DirectiveJson, TypedValueJson } from "./rustledger";
 
 /**
@@ -20,11 +21,14 @@ export type RayOptions = {
   commodityFormat: string;
   /** 見本から取り出した桁区切り文字。区切らないときは空。 */
   thousandsSeparator: string;
+  /** 画面の言語。 */
+  language: Locale;
 };
 
 export const DEFAULT_RAY_OPTIONS: RayOptions = {
   commodityFormat: "1000",
   thousandsSeparator: "",
+  language: DEFAULT_LOCALE,
 };
 
 /** 設定一覧に出す一行。どの値がどこから来たのかを見せるためのもの。 */
@@ -33,9 +37,15 @@ export type RayOptionRow = {
   value: string;
   /** 台帳に書いてあった / 既定のまま / 書いてあったが無視した。 */
   status: "ledger" | "default" | "ignored";
-  /** 無視した理由。そのまま利用者に見せられる文言。 */
-  reason?: string;
+  /** 無視した理由。文言は画面側で訳す。 */
+  reason?: RayOptionProblem;
 };
+
+/** 値を効かせられなかった理由。文言は画面側で訳す。 */
+export type RayOptionProblem =
+  | "format_sample"
+  | "unknown_language"
+  | "unknown_key";
 
 export type RayOptionsView = {
   options: RayOptions;
@@ -43,7 +53,7 @@ export type RayOptionsView = {
 };
 
 /** ray が解釈するキーと、その既定値の出どころ。 */
-const KNOWN_KEYS = ["commodity_format"] as const;
+const KNOWN_KEYS = ["commodity_format", "language"] as const;
 
 export function readRayOptions(
   directives: readonly DirectiveJson[],
@@ -69,33 +79,42 @@ export function readRayOptions(
       continue;
     }
 
-    const separator = thousandsSeparatorOf(value);
-    if (separator === undefined) {
-      rows.push({
-        key,
-        value,
-        status: "ignored",
-        reason: "千の位を含む見本で書いてください (例 1,000 / 1 000 / 1000)",
-      });
+    const problem = apply(options, key, value);
+    if (problem !== undefined) {
+      rows.push({ key, value, status: "ignored", reason: problem });
       continue;
     }
-
-    options.commodityFormat = value;
-    options.thousandsSeparator = separator;
     rows.push({ key, value, status: "ledger" });
   }
 
   for (const [key, value] of written) {
     if (KNOWN_KEYS.some((known) => known === key)) continue;
-    rows.push({
-      key,
-      value,
-      status: "ignored",
-      reason: "ray が知らない設定です",
-    });
+    rows.push({ key, value, status: "ignored", reason: "unknown_key" });
   }
 
   return { options, rows };
+}
+
+/** 読めた値だけを効かせる。読めなければ理由を返し、既定のままにする。 */
+function apply(
+  options: RayOptions,
+  key: (typeof KNOWN_KEYS)[number],
+  value: string,
+): RayOptionProblem | undefined {
+  switch (key) {
+    case "commodity_format": {
+      const separator = thousandsSeparatorOf(value);
+      if (separator === undefined) return "format_sample";
+      options.commodityFormat = value;
+      options.thousandsSeparator = separator;
+      return undefined;
+    }
+    case "language": {
+      if (!isLocale(value)) return "unknown_language";
+      options.language = value;
+      return undefined;
+    }
+  }
 }
 
 /** ray-option の行かどうか。仕訳帳から外すために使う。 */
@@ -119,6 +138,8 @@ function shownValue(key: (typeof KNOWN_KEYS)[number], options: RayOptions) {
   switch (key) {
     case "commodity_format":
       return options.commodityFormat;
+    case "language":
+      return options.language;
   }
 }
 

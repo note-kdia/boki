@@ -1,5 +1,6 @@
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
+import { useMessages } from "../ui/useMessages";
 
 /**
  * 設定の一覧。
@@ -9,17 +10,25 @@ import { useRayOptions } from "../ledger/useRayOptions";
  * 書いたのに効かないときの当たりを付けられるようにする。
  */
 
-const STATUS_LABELS = {
-  ledger: "Ledger",
-  default: "既定",
-  ignored: "無視",
-} as const;
-
 export function OptionsPage() {
   const { state } = useLedger();
   const { rows } = useRayOptions();
+  const m = useMessages();
 
-  if (state.status === "loading") return <p className="notice">読み込み中…</p>;
+  const statusLabels = {
+    ledger: m.options.fromLedger,
+    default: m.options.fromDefault,
+    ignored: m.options.ignored,
+  };
+  const reasons = {
+    format_sample: m.options.formatSample,
+    unknown_language: m.options.unknownLanguage,
+    unknown_key: m.options.unknownKey,
+  };
+
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
   if (state.status === "failed") {
     return <p className="notice error">{state.message}</p>;
   }
@@ -29,13 +38,13 @@ export function OptionsPage() {
   return (
     <>
       <section>
-        <h2>rayオプション</h2>
+        <h2>{m.options.rayHeading}</h2>
         <table className="options">
           <thead>
             <tr>
-              <th>キー</th>
-              <th>値</th>
-              <th>ソース</th>
+              <th>{m.options.key}</th>
+              <th>{m.options.value}</th>
+              <th>{m.options.source}</th>
             </tr>
           </thead>
           <tbody>
@@ -46,9 +55,9 @@ export function OptionsPage() {
                 </td>
                 <td>
                   <code>{row.value}</code>
-                  {row.reason && <p className="hint">{row.reason}</p>}
+                  {row.reason && <p className="hint">{reasons[row.reason]}</p>}
                 </td>
-                <td>{STATUS_LABELS[row.status]}</td>
+                <td>{statusLabels[row.status]}</td>
               </tr>
             ))}
           </tbody>
@@ -56,14 +65,14 @@ export function OptionsPage() {
       </section>
 
       <section>
-        <h2>Beancountオプション</h2>
+        <h2>{m.options.ledgerHeading}</h2>
         <table className="options">
           <tbody>
             <tr>
               <td>
                 <code>title</code>
               </td>
-              <td>{ledgerOptions.title ?? "(なし)"}</td>
+              <td>{ledgerOptions.title ?? m.options.none}</td>
             </tr>
             <tr>
               <td>
@@ -72,11 +81,11 @@ export function OptionsPage() {
               <td>
                 {ledgerOptions.operating_currencies.length > 0
                   ? ledgerOptions.operating_currencies.join(", ")
-                  : "(なし)"}
+                  : m.options.none}
               </td>
             </tr>
             <tr>
-              <td>入口ファイル</td>
+              <td>{m.options.entryPoint}</td>
               <td>
                 <code>{entryPoint}</code>
               </td>

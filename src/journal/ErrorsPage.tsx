@@ -1,4 +1,5 @@
 import { useLedger } from "../ledger/ledgerContext";
+import { useMessages } from "../ui/useMessages";
 
 /**
  * 台帳の誤り一覧。
@@ -9,15 +10,18 @@ import { useLedger } from "../ledger/ledgerContext";
 
 export function ErrorsPage() {
   const { state } = useLedger();
+  const m = useMessages();
 
-  if (state.status === "loading") return <p className="notice">読み込み中…</p>;
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
   if (state.status === "failed") {
     return <p className="notice error">{state.message}</p>;
   }
 
   const { errors } = state.snapshot;
   if (errors.length === 0) {
-    return <p className="notice">誤りはありません。</p>;
+    return <p className="notice">{m.errors.none}</p>;
   }
 
   return (

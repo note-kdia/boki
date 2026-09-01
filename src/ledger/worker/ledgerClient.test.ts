@@ -137,17 +137,36 @@ describe("読み込んだ台帳に問い合わせる", () => {
 });
 
 describe("パース結果のキャッシュ", () => {
+  /**
+   * キャッシュを確かめるための台帳。
+   *
+   * サンプル家計簿は ray の設定 (custom directive) を含んでいて、rustledger
+   * 0.22.0 では custom directive のある台帳をキャッシュから復元できない。
+   * キャッシュそのものの振る舞いは、その影響を受けない台帳で確かめる。
+   */
+  const CACHEABLE_LEDGER = {
+    "main.beancount": `option "title" "家計簿"
+
+2025-01-01 open Assets:Bank:Yucho JPY
+2025-01-01 open Expenses:Food     JPY
+
+2025-01-28 * "スーパー" "食料品"
+  Expenses:Food         4200 JPY
+  Assets:Bank:Yucho
+`,
+  };
+
   it("テキストが変わっていなければ、パースを省いても同じ台帳が返る", async () => {
     const client = await connectedClient();
 
-    const first = await client.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT);
+    const first = await client.build(CACHEABLE_LEDGER, "main.beancount");
     expect(first.source).toBe("parsed");
 
     // 次の起動: 保存しておいたキャッシュを渡して読み直す
     const reopened = await connectedClient();
     const second = await reopened.build(
-      SAMPLE_LEDGER,
-      SAMPLE_ENTRY_POINT,
+      CACHEABLE_LEDGER,
+      "main.beancount",
       first.cache,
     );
 
@@ -176,12 +195,31 @@ describe("パース結果のキャッシュ", () => {
     expect(after.errors).not.toEqual([]);
   });
 
-  it("壊れたキャッシュは無視して組み直すので、起動できなくならない", async () => {
+  it("custom directive のある台帳は、キャッシュがあっても組み直す", async () => {
+    // rustledger 0.22.0 は custom directive を含む台帳を復元できない
+    // (serialize は通り、fromCache が失敗する)。ray の設定は custom directive
+    // なので、設定を書いた台帳はキャッシュが効かず毎回パースされる。
+    // 台帳はテキストから作り直せるので、遅くなるだけで壊れはしない。
     const client = await connectedClient();
-    const sound = await client.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT);
+    const first = await client.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT);
 
     const reopened = await connectedClient();
-    const snapshot = await reopened.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT, {
+    const second = await reopened.build(
+      SAMPLE_LEDGER,
+      SAMPLE_ENTRY_POINT,
+      first.cache,
+    );
+
+    expect(second.source).toBe("parsed");
+    expect(second.directives).toEqual(first.directives);
+  });
+
+  it("壊れたキャッシュは無視して組み直すので、起動できなくならない", async () => {
+    const client = await connectedClient();
+    const sound = await client.build(CACHEABLE_LEDGER, "main.beancount");
+
+    const reopened = await connectedClient();
+    const snapshot = await reopened.build(CACHEABLE_LEDGER, "main.beancount", {
       hash: sound.cache.hash,
       bytes: new Uint8Array([0, 1, 2]),
     });

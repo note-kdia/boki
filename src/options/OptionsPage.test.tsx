@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -30,7 +36,7 @@ async function openOptions(main: string) {
     </MemoryRouter>,
   );
   await waitFor(() => {
-    expect(screen.queryByText("読み込み中…")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
   });
 }
 
@@ -54,7 +60,7 @@ describe("設定の一覧を見る", () => {
 
     const commodityFormat = row("commodity_format");
     expect(within(commodityFormat).getByText("1000")).toBeTruthy();
-    expect(within(commodityFormat).getByText("既定")).toBeTruthy();
+    expect(within(commodityFormat).getByText("Default")).toBeTruthy();
   });
 
   it("読めない値は無視されたことと、その直し方が分かる", async () => {
@@ -63,20 +69,20 @@ describe("設定の一覧を見る", () => {
     );
 
     const commodityFormat = row("commodity_format");
-    expect(within(commodityFormat).getByText("無視")).toBeTruthy();
+    expect(within(commodityFormat).getByText("Ignored")).toBeTruthy();
     expect(
-      within(commodityFormat).getByText(/千の位を含む見本/),
+      within(commodityFormat).getByText(/sample of one thousand/),
     ).toBeTruthy();
   });
 
   it("ray が知らない設定も、無視したものとして見える", async () => {
     await openOptions(
-      `${BASE}\n2026-09-01 custom "ray-option" "language" "ja"\n`,
+      `${BASE}\n2026-09-01 custom "ray-option" "sidebar_width" "20rem"\n`,
     );
 
-    const language = row("language");
-    expect(within(language).getByText("ja")).toBeTruthy();
-    expect(within(language).getByText(/ray が知らない設定/)).toBeTruthy();
+    const unknown = row("sidebar_width");
+    expect(within(unknown).getByText("20rem")).toBeTruthy();
+    expect(within(unknown).getByText(/does not know this setting/)).toBeTruthy();
   });
 
   it("台帳自身の設定も、同じ画面で確かめられる", async () => {
@@ -84,6 +90,22 @@ describe("設定の一覧を見る", () => {
 
     expect(within(row("title")).getByText("家計簿")).toBeTruthy();
     expect(within(row("operating_currency")).getByText("JPY")).toBeTruthy();
-    expect(within(row("入口ファイル")).getByText("main.beancount")).toBeTruthy();
+    expect(within(row("Entry point")).getByText("main.beancount")).toBeTruthy();
+  });
+});
+
+describe("表示の言語", () => {
+  it("既定では英語で、台帳に language を書くと日本語になる", async () => {
+    await openOptions(BASE);
+    expect(screen.getByRole("link", { name: "Journal" })).toBeTruthy();
+    expect(within(row("language")).getByText("en")).toBeTruthy();
+
+    cleanup();
+    await openOptions(
+      `${BASE}\n2026-09-01 custom "ray-option" "language" "ja"\n`,
+    );
+
+    expect(screen.getByRole("link", { name: "仕訳帳" })).toBeTruthy();
+    expect(within(row("language")).getByText("Ledger")).toBeTruthy();
   });
 });

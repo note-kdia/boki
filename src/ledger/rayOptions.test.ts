@@ -43,6 +43,7 @@ describe("台帳に書いた設定を読む", () => {
     expect(options).toEqual(DEFAULT_RAY_OPTIONS);
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
+      { key: "language", value: "en", status: "default" },
     ]);
   });
 
@@ -79,19 +80,45 @@ describe("読めない設定の扱い", () => {
     expect(options).toEqual(DEFAULT_RAY_OPTIONS);
     expect(rows).toMatchObject([
       { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
+      { key: "language", status: "default" },
     ]);
-    // 直し方が分かる文言が付く
-    expect(rows[0].reason).toContain("1,000");
+    // 直し方は画面側で訳せるよう、理由を符号で返す
+    expect(rows[0].reason).toBe("format_sample");
   });
 
   it("ray が知らないキーは、無視したことが分かる形で残る", () => {
     const { rows } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "language" "ja"\n'),
+      build('2026-09-01 custom "ray-option" "sidebar_width" "20rem"\n'),
     );
 
     expect(rows).toMatchObject([
       { key: "commodity_format", status: "default" },
-      { key: "language", value: "ja", status: "ignored" },
+      { key: "language", status: "default" },
+      { key: "sidebar_width", value: "20rem", status: "ignored" },
+    ]);
+    expect(rows[2].reason).toBe("unknown_key");
+  });
+
+  it("表示の言語も台帳から決まり、既定は英語", () => {
+    expect(readRayOptions(build('option "title" "x"\n')).options.language).toBe(
+      "en",
+    );
+
+    const { options } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "language" "ja"\n'),
+    );
+    expect(options.language).toBe("ja");
+  });
+
+  it("話せない言語を書かれたら、既定のまま動く", () => {
+    const { options, rows } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "language" "fr"\n'),
+    );
+
+    expect(options.language).toBe("en");
+    expect(rows).toMatchObject([
+      { key: "commodity_format", status: "default" },
+      { key: "language", value: "fr", status: "ignored", reason: "unknown_language" },
     ]);
   });
 
@@ -102,6 +129,7 @@ describe("読めない設定の扱い", () => {
 
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
+      { key: "language", value: "en", status: "default" },
     ]);
   });
 });

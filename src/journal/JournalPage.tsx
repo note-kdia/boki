@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
+import type { Messages } from "../ui/messages";
+import { useMessages } from "../ui/useMessages";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import { groupDigits } from "./amounts";
 import {
@@ -30,6 +32,7 @@ import {
 export function JournalPage() {
   const { state } = useLedger();
   const { options } = useRayOptions();
+  const m = useMessages();
   const [params, setParams] = useSearchParams();
 
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
@@ -53,7 +56,9 @@ export function JournalPage() {
     [entries, criteria],
   );
 
-  if (state.status === "loading") return <p className="notice">読み込み中…</p>;
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
   if (state.status === "failed") {
     return <p className="notice error">{state.message}</p>;
   }
@@ -68,6 +73,7 @@ export function JournalPage() {
   return (
     <>
       <FilterBar
+        m={m}
         criteria={criteria}
         accounts={collectAccounts(entries)}
         onChange={update}
@@ -79,11 +85,9 @@ export function JournalPage() {
           update("hide", writeHidden(criteria.hidden ?? [], toggle))
         }
       />
-      <p className="count">
-        {shown.length} 件 / 全 {entries.length} 件
-      </p>
+      <p className="count">{m.journal.count(shown.length, entries.length)}</p>
       {shown.length === 0 ? (
-        <p className="notice">条件に合う記録がありません。</p>
+        <p className="notice">{m.journal.empty}</p>
       ) : (
         <ol className="journal">
           {shown.map((entry) => (
@@ -91,6 +95,7 @@ export function JournalPage() {
               key={entry.id}
               entry={entry}
               separator={options.thousandsSeparator}
+              m={m}
             />
           ))}
         </ol>
@@ -100,21 +105,22 @@ export function JournalPage() {
 }
 
 type FilterBarProps = {
+  m: Messages;
   criteria: JournalCriteria;
   accounts: string[];
   onChange(key: string, value: string): void;
   onClear(): void;
 };
 
-function FilterBar({ criteria, accounts, onChange, onClear }: FilterBarProps) {
+function FilterBar({ m, criteria, accounts, onChange, onClear }: FilterBarProps) {
   return (
     <form className="filters" onSubmit={(event) => event.preventDefault()}>
       <label>
-        口座
+        {m.journal.account}
         <input
           type="search"
           list="journal-accounts"
-          placeholder="Expenses"
+          placeholder={m.journal.accountExample}
           value={criteria.account ?? ""}
           onChange={(event) => onChange("account", event.target.value)}
         />
@@ -125,7 +131,7 @@ function FilterBar({ criteria, accounts, onChange, onClear }: FilterBarProps) {
         ))}
       </datalist>
       <label>
-        開始
+        {m.journal.from}
         <input
           type="date"
           value={criteria.from ?? ""}
@@ -133,7 +139,7 @@ function FilterBar({ criteria, accounts, onChange, onClear }: FilterBarProps) {
         />
       </label>
       <label>
-        終了
+        {m.journal.to}
         <input
           type="date"
           value={criteria.to ?? ""}
@@ -141,16 +147,16 @@ function FilterBar({ criteria, accounts, onChange, onClear }: FilterBarProps) {
         />
       </label>
       <label>
-        検索
+        {m.journal.search}
         <input
           type="search"
-          placeholder="相手先・摘要・タグ"
+          placeholder={m.journal.searchExample}
           value={criteria.text ?? ""}
           onChange={(event) => onChange("q", event.target.value)}
         />
       </label>
       <button type="button" onClick={onClear}>
-        条件を消す
+        {m.journal.clear}
       </button>
     </form>
   );
@@ -215,9 +221,11 @@ function KindToggles({
 function EntryRow({
   entry,
   separator,
+  m,
 }: {
   entry: JournalEntry;
   separator: string;
+  m: Messages;
 }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
@@ -245,7 +253,7 @@ function EntryRow({
       </span>
       <Units units={entry.units} separator={separator} />
       <span className="cell-cost" />
-      <PostingCount count={expandable ? entry.postings.length : 0} />
+      <PostingCount count={expandable ? entry.postings.length : 0} m={m} />
     </>
   );
 
@@ -359,10 +367,10 @@ function Units({
  * 明細の列。畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ
  * (Fava と同じ見せ方)。
  */
-function PostingCount({ count }: { count: number }) {
+function PostingCount({ count, m }: { count: number; m: Messages }) {
   if (count === 0) return <span className="cell-postings" />;
   return (
-    <span className="cell-postings" aria-label={`明細 ${count} 件`}>
+    <span className="cell-postings" aria-label={m.journal.postings(count)}>
       {Array.from({ length: count }, (_, index) => (
         <span key={index} className="dot" />
       ))}

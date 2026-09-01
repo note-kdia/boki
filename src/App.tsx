@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { useLedger } from "./ledger/ledgerContext";
+import { useRayOptions } from "./ledger/useRayOptions";
+import { useMessages } from "./ui/useMessages";
 import { ErrorsPage } from "./journal/ErrorsPage";
 import { JournalPage } from "./journal/JournalPage";
 import { OptionsPage } from "./options/OptionsPage";
@@ -11,21 +14,28 @@ import { OptionsPage } from "./options/OptionsPage";
 
 export function App() {
   const { state } = useLedger();
+  const { options } = useRayOptions();
+  const m = useMessages();
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
+
+  // 台帳が言語を決めるので、文書の言語もそれに従わせる
+  useEffect(() => {
+    document.documentElement.lang = options.language;
+  }, [options.language]);
 
   return (
     <div className="app">
       <header className="app-header">
         <h1>{snapshot?.options.title ?? "ray"}</h1>
         <nav>
-          <NavLink to="/journal">仕訳帳</NavLink>
+          <NavLink to="/journal">{m.nav.journal}</NavLink>
           <NavLink to="/errors">
-            誤り
+            {m.nav.errors}
             {snapshot && snapshot.errors.length > 0 && (
               <span className="count-badge">{snapshot.errors.length}</span>
             )}
           </NavLink>
-          <NavLink to="/options">オプション</NavLink>
+          <NavLink to="/options">{m.nav.options}</NavLink>
         </nav>
       </header>
       <main>

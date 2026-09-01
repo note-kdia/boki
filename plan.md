@@ -49,3 +49,7 @@ Phase 4 までで単体のアプリとして自立する。ここを最初のマ
 - Phase 4 エディタ: CodeMirror 6。beancount のシンタックスハイライト (既存モードが乏しいのでまず StreamLanguage による簡易実装)、IndexedDB への保存、エラーの lint 表示、format コマンド。ここで「編集 → 再パース → 仕訳帳に反映」のループが閉じる。
 - Phase 5 編集支援: 補完・ホバー・定義ジャンプを CodeMirror 拡張へ配線する。rustledger を採用する利点が最も出るところ。
 - Phase 6 以降: 勘定科目ツリーと残高、BQL クエリ画面、isomorphic-git 同期、PWA 化。
+
+## 詳細な計画
+
+- [ray のオプション](plans/options.md) — 台帳に書く ray 自身の設定 (`custom "ray-option"`) のキーと取り決め

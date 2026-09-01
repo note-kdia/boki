@@ -61,7 +61,7 @@ async function openJournal(files: FileMap = LEDGER, route = "/journal") {
     </MemoryRouter>,
   );
   await waitFor(() => {
-    expect(screen.queryByText("読み込み中…")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
   });
 }
 
@@ -101,7 +101,7 @@ describe("仕訳帳を見る", () => {
       "Income:Salary (JPY)",
       "Assets:Bank:Yucho (JPY)",
     ]);
-    expect(screen.getByText("9 件 / 全 9 件")).toBeTruthy();
+    expect(screen.getByText("9 of 9 entries")).toBeTruthy();
   });
 
   it("取引を開くと、その仕訳の posting が金額つきで見える", async () => {
@@ -131,7 +131,7 @@ describe("仕訳帳を見る", () => {
     await openJournal();
 
     const salary = screen.getByRole("button", { name: /1月分給与/ });
-    expect(within(salary).getByLabelText("明細 2 件")).toBeTruthy();
+    expect(within(salary).getByLabelText("2 postings")).toBeTruthy();
     expect(salary.querySelectorAll(".dot")).toHaveLength(2);
   });
 
@@ -164,7 +164,7 @@ describe("仕訳帳を絞り込む", () => {
   it("口座を入れると、その口座に触れた記録だけが残る", async () => {
     await openJournal();
 
-    fireEvent.change(screen.getByLabelText("口座"), { target: { value: "Expenses:Food" } });
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: "Expenses:Food" } });
 
     await waitFor(() => {
       expect(listedTitles()).toEqual([
@@ -178,7 +178,7 @@ describe("仕訳帳を絞り込む", () => {
   it("検索語は相手先にも摘要にもタグにも当たる", async () => {
     await openJournal();
 
-    fireEvent.change(screen.getByLabelText("検索"), { target: { value: "groceries" } });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "groceries" } });
 
     await waitFor(() => {
       expect(listedTitles()).toEqual(["スーパー — 食料品"]);
@@ -190,10 +190,10 @@ describe("仕訳帳を絞り込む", () => {
 
     expect(listedTitles()).toEqual(["コンビニ — 昼食"]);
     // 条件は入力欄にも復元される
-    expect(screen.getByLabelText<HTMLInputElement>("口座").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("Account").value).toBe(
       "Expenses",
     );
-    expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("From").value).toBe(
       "2025-02-01",
     );
   });
@@ -202,7 +202,7 @@ describe("仕訳帳を絞り込む", () => {
     await openJournal(LEDGER, "/journal?q=昼食");
     expect(listedTitles()).toEqual(["コンビニ — 昼食"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "条件を消す" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 
     await waitFor(() => {
       expect(listedTitles()).toHaveLength(9);
@@ -212,7 +212,7 @@ describe("仕訳帳を絞り込む", () => {
   it("どれにも当たらない条件では、その旨が出る", async () => {
     await openJournal(LEDGER, "/journal?q=旅行");
 
-    expect(screen.getByText("条件に合う記録がありません。")).toBeTruthy();
+    expect(screen.getByText("No entries match these filters.")).toBeTruthy();
   });
 });
 
@@ -303,7 +303,7 @@ describe("種別のトグルで絞り込む", () => {
     await openJournal(LEDGER, "/journal?hide=txn");
     expect(shownKinds()).not.toContain("*");
 
-    fireEvent.click(screen.getByRole("button", { name: "条件を消す" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 
     await waitFor(() => {
       expect(shownKinds()).toContain("*");
@@ -327,7 +327,7 @@ describe("台帳の誤りを見る", () => {
 
     expect(listedTitles()).toContain("スーパー — 食料品");
 
-    fireEvent.click(screen.getByRole("link", { name: /誤り/ }));
+    fireEvent.click(screen.getByRole("link", { name: /Errors/ }));
 
     expect(screen.getByText(/main\.beancount:4/)).toBeTruthy();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
@@ -336,8 +336,8 @@ describe("台帳の誤りを見る", () => {
   it("誤りがなければ、その旨が出る", async () => {
     await openJournal();
 
-    fireEvent.click(screen.getByRole("link", { name: "誤り" }));
+    fireEvent.click(screen.getByRole("link", { name: "Errors" }));
 
-    expect(screen.getByText("誤りはありません。")).toBeTruthy();
+    expect(screen.getByText("No errors.")).toBeTruthy();
   });
 });
