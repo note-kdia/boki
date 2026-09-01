@@ -1,0 +1,226 @@
+/* 素の CSS だけで組む。台帳のテキストが読みやすいことだけを目当てにする。 */
+
+:root {
+  --fg: #1b1b1b;
+  --muted: #6b6b6b;
+  --bg: #fdfdfc;
+  --line: #dedbd4;
+  --accent: #3a6ea5;
+  --warn: #a5643a;
+  --error: #a53a3a;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6e4df;
+    --muted: #9c988f;
+    --bg: #1c1c1b;
+    --line: #3a3833;
+    --accent: #86b0dd;
+    --warn: #d8a06f;
+    --error: #e08585;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.app {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.app-header a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.app-header a.active {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.count-badge {
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--error);
+  color: var(--bg);
+  font-size: 0.75rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 1rem 0;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.filters input,
+.filters button {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.count,
+.notice {
+  color: var(--muted);
+}
+
+.notice.error {
+  color: var(--error);
+}
+
+.journal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.entry {
+  border-bottom: 1px solid var(--line);
+}
+
+.entry-head {
+  display: grid;
+  grid-template-columns: 6.5rem 2.5rem 1fr auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.entry-head {
+  cursor: pointer;
+}
+
+button.entry-head:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.badge-transaction {
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.marks {
+  display: flex;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+
+.postings {
+  width: 100%;
+  margin: 0 0 0.5rem;
+  padding-left: 9rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.posting-account {
+  padding-right: 1rem;
+}
+
+.amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.annotation {
+  padding-left: 1rem;
+  color: var(--muted);
+}
+
+.errors {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.error-item {
+  margin-bottom: 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--error);
+}
+
+.error-item.severity-warning {
+  border-left-color: var(--warn);
+}
+
+.error-item p {
+  margin: 0;
+}
+
+.where {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.phase {
+  margin-left: 0.5rem;
+}
+
+.hint {
+  color: var(--muted);
+}

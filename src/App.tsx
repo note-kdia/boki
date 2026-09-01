@@ -1,62 +1,38 @@
-import { useEffect, useState } from "react";
+import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
-import { spawnLedgerClient } from "./ledger/worker/ledgerClient";
-import { openFileStore, seedSampleLedger } from "./storage/fileStore";
-import { openLedgerCache } from "./storage/ledgerCache";
+import { useLedger } from "./ledger/ledgerContext";
+import { ErrorsPage } from "./journal/ErrorsPage";
+import { JournalPage } from "./journal/JournalPage";
 
 /**
- * Phase 2 時点の仮の画面。保存層から worker 経由で台帳を読むところまでが
- * 通っていることを目視で確かめる。Phase 3 で仕訳帳ビューに置き換える。
+ * 画面の骨格。台帳の題名と誤りの件数を常に出し、仕訳帳と誤り一覧を切り替える。
  */
+
 export function App() {
-  const [status, setStatus] = useState("台帳を読み込み中…");
-
-  useEffect(() => {
-    let cancelled = false;
-    const client = spawnLedgerClient();
-
-    (async () => {
-      const store = await openFileStore();
-      await seedSampleLedger(store);
-      const entryPoint = await store.getEntryPoint();
-      if (entryPoint === undefined) {
-        throw new Error("入口ファイルが決まっていません");
-      }
-
-      const cacheStore = await openLedgerCache();
-      const snapshot = await client.build(
-        await store.readAll(),
-        entryPoint,
-        await cacheStore.read(),
-      );
-      // 次の起動でパースを省けるよう、組んだ結果を残す
-      await cacheStore.write(snapshot.cache);
-      return snapshot;
-    })().then(
-      (snapshot) => {
-        if (cancelled) return;
-        const transactions = snapshot.directives.filter(
-          (d) => d.type === "transaction",
-        ).length;
-        setStatus(
-          `${snapshot.options.title ?? snapshot.entryPoint}: 仕訳 ${transactions} 件 / 誤り ${snapshot.errors.length} 件 (${snapshot.source === "cache" ? "キャッシュから" : "パースして"}読み込み)`,
-        );
-      },
-      (error: unknown) => {
-        if (!cancelled) setStatus(`読み込みに失敗しました: ${String(error)}`);
-      },
-    );
-
-    return () => {
-      cancelled = true;
-      client.close();
-    };
-  }, []);
+  const { state } = useLedger();
+  const snapshot = state.status === "ready" ? state.snapshot : undefined;
 
   return (
-    <main>
-      <h1>ray</h1>
-      <p>{status}</p>
-    </main>
+    <div className="app">
+      <header className="app-header">
+        <h1>{snapshot?.options.title ?? "ray"}</h1>
+        <nav>
+          <NavLink to="/journal">仕訳帳</NavLink>
+          <NavLink to="/errors">
+            誤り
+            {snapshot && snapshot.errors.length > 0 && (
+              <span className="count-badge">{snapshot.errors.length}</span>
+            )}
+          </NavLink>
+        </nav>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/journal" element={<JournalPage />} />
+          <Route path="/errors" element={<ErrorsPage />} />
+          <Route path="*" element={<Navigate to="/journal" replace />} />
+        </Routes>
+      </main>
+    </div>
   );
 }

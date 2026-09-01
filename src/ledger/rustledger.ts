@@ -19,6 +19,7 @@ export type {
   LedgerOptions,
   PostingJson,
   QueryResult,
+  TypedValueJson,
 } from "@rustledger/wasm";
 
 let pending: Promise<Rustledger> | undefined;

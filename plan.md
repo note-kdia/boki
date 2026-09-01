@@ -45,7 +45,7 @@ Phase 4 までで単体のアプリとして自立する。ここを最初のマ
 - Phase 0 足場 (完了): pnpm + Vite + React + TypeScript、vitest (happy-dom)、eslint。`src/ledger/` に wasm 初期化のラッパを置いた。複数ファイルの読み込み・仕訳の取り出し・残高集計・エラー報告が家計簿の実例で動くことをテストで確認済み。ブラウザ向けビルドで .wasm が配信されることも確認した。
 - Phase 1 ストレージ (完了): IndexedDB にテキストと入口ファイルだけを保存する層を用意した。初回起動時のサンプル家計簿の投入、手元の beancount ファイルの取り込み、台帳全体の zip 書き出しまで動く。
 - Phase 2 Ledger worker (完了): wasm の読み込みと台帳の構築を worker に隔離し、UI からは型付きの RPC 越しにだけ触る。台帳自体の誤りは結果として返し、処理できない要求だけを例外にする。パース結果は指紋つきで IndexedDB にキャッシュし、編集にあわせた組み直しは入力が止まってからまとめて行う。
-- Phase 3 仕訳帳ビュー: 日付順の取引一覧、posting の展開、口座・期間・全文フィルタ、エラー表示。react-router でルーティングする。
+- Phase 3 仕訳帳ビュー (完了): 台帳を読み込んで画面に配る層を一箇所に置き、日付順の一覧・posting の展開・口座/期間/全文の絞り込み・誤りの一覧を用意した。取引以外の directive も同じ時系列に混ぜて出す。絞り込みの条件は URL に持たせ、react-router でルーティングする。
 - Phase 4 エディタ: CodeMirror 6。beancount のシンタックスハイライト (既存モードが乏しいのでまず StreamLanguage による簡易実装)、IndexedDB への保存、エラーの lint 表示、format コマンド。ここで「編集 → 再パース → 仕訳帳に反映」のループが閉じる。
 - Phase 5 編集支援: 補完・ホバー・定義ジャンプを CodeMirror 拡張へ配線する。rustledger を採用する利点が最も出るところ。
 - Phase 6 以降: 勘定科目ツリーと残高、BQL クエリ画面、isomorphic-git 同期、PWA 化。
