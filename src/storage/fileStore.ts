@@ -23,6 +23,7 @@ export type LedgerFile = {
 };
 
 const ENTRY_POINT_KEY = "entryPoint";
+const SEEDED_SAMPLE_KEY = "seededSample";
 
 export type FileStore = {
   /** 全ファイルをパス昇順で返す。 */
@@ -36,6 +37,12 @@ export type FileStore = {
   remove(path: string): Promise<void>;
   getEntryPoint(): Promise<string | undefined>;
   setEntryPoint(path: string): Promise<void>;
+  /**
+   * 直近に投入したサンプル家計簿。台帳がまだサンプルのままかを判じるためだけに
+   * 置いてある目印で、正ではない。消えてもサンプルの入れ替えを見送るだけ。
+   */
+  getSeededSample(): Promise<FileMap | undefined>;
+  setSeededSample(files: FileMap): Promise<void>;
   close(): void;
 };
 
@@ -109,6 +116,20 @@ function createFileStore(db: IDBDatabase): FileStore {
       await transactionDone(tx, "入口ファイルの保存");
     },
 
+    async getSeededSample() {
+      const tx = db.transaction(META_STORE, "readonly");
+      return await requestResult<FileMap | undefined>(
+        tx.objectStore(META_STORE).get(SEEDED_SAMPLE_KEY),
+        "投入済みサンプルの取得",
+      );
+    },
+
+    async setSeededSample(files) {
+      const tx = db.transaction(META_STORE, "readwrite");
+      tx.objectStore(META_STORE).put(files, SEEDED_SAMPLE_KEY);
+      await transactionDone(tx, "投入済みサンプルの記録");
+    },
+
     close() {
       db.close();
     },
@@ -116,16 +137,48 @@ function createFileStore(db: IDBDatabase): FileStore {
 }
 
 /**
- * 空の保存領域にサンプル家計簿を投入する。
+ * サンプル家計簿を投入する。空の保存領域への初回投入と、まだ誰も編集して
+ * いないサンプルの入れ替えを行い、何か書いたなら書いたものを残す。
  *
- * 既にファイルがあれば何もしない。初回起動で空の画面を見せないための処理で、
- * 保存領域を開く副作用ではなく、呼び出し側が明示的に実行する。
+ * 手を入れたかどうかは、投入したときのテキストと今のテキストを突き合わせて
+ * 判じる。目印が無い (この仕組みより前に投入された) ときは、編集済みとみなして
+ * 触らない。取り込んだ台帳をサンプルで潰すより、古いサンプルが残るほうが軽い。
+ *
+ * 何か書き込んだときに true を返す。保存領域を開く副作用ではなく、呼び出し側が
+ * 明示的に実行する。
  */
 export async function seedSampleLedger(store: FileStore): Promise<boolean> {
-  const existing = await store.list();
-  if (existing.length > 0) return false;
+  const existing = await store.readAll();
 
+  if (Object.keys(existing).length === 0) {
+    await installSample(store);
+    return true;
+  }
+
+  const seeded = await store.getSeededSample();
+  // 利用者の台帳 (取り込んだもの・編集したもの) は決して上書きしない
+  if (seeded === undefined || !sameFiles(existing, seeded)) return false;
+  if (sameFiles(existing, SAMPLE_LEDGER)) return false;
+
+  // サンプルのまま一度も編集されていないので、新しいサンプルに入れ替える
+  for (const path of Object.keys(existing)) {
+    if (!(path in SAMPLE_LEDGER)) await store.remove(path);
+  }
+  await installSample(store);
+  return true;
+}
+
+async function installSample(store: FileStore): Promise<void> {
   await store.writeAll(SAMPLE_LEDGER);
   await store.setEntryPoint(SAMPLE_ENTRY_POINT);
-  return true;
+  await store.setSeededSample(SAMPLE_LEDGER);
+}
+
+/** 台帳が同じテキストで出来ているか。パスの集合と中身の両方を見る。 */
+function sameFiles(left: FileMap, right: FileMap): boolean {
+  const paths = Object.keys(left);
+  return (
+    paths.length === Object.keys(right).length &&
+    paths.every((path) => left[path] === right[path])
+  );
 }

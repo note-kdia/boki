@@ -1,0 +1,20 @@
+option "title" "家計簿"
+option "operating_currency" "JPY"
+
+include "accounts.beancount"
+
+2025-01-25 * "勤務先" "1月分給与"
+  Assets:Bank:Yucho   320000 JPY
+  Income:Salary
+
+2025-01-27 * "大家" "2月分家賃"
+  Expenses:Rent        85000 JPY
+  Assets:Bank:Yucho
+
+2025-01-28 * "スーパー" "食料品" #groceries
+  Expenses:Food         4200 JPY
+  Assets:Bank:Yucho
+  
+2025-01-28 balance Assets:Bank:Yucho   235000 JPY
+
+2025-02-01 balance Assets:Bank:Yucho   230800 JPY
