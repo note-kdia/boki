@@ -127,6 +127,33 @@ describe("読み込んだ台帳に問い合わせる", () => {
     ]);
   });
 
+  it("書きかけのテキストを見ても、読み込んである台帳は変わらない", async () => {
+    const client = await connectedClient();
+    await client.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT);
+
+    // 残高の表明と合わない金額に書き換えたテキストを、保存せずに見てもらう
+    const draft = {
+      ...SAMPLE_LEDGER,
+      [SAMPLE_ENTRY_POINT]: SAMPLE_LEDGER[SAMPLE_ENTRY_POINT].replace(
+        "4200 JPY",
+        "5300 JPY",
+      ),
+    };
+    const errors = await client.check(draft, SAMPLE_ENTRY_POINT);
+    expect(errors).toHaveLength(1);
+
+    // 集計は保存済みの台帳のままで、書きかけの金額は混ざらない
+    const balances = await client.query(
+      'SELECT account, SUM(position) AS total WHERE account = "Assets:Bank:Yucho" GROUP BY account',
+    );
+    expect(balances.rows).toMatchObject([
+      [
+        "Assets:Bank:Yucho",
+        { positions: [{ units: { number: "230800", currency: "JPY" } }] },
+      ],
+    ]);
+  });
+
   it("台帳を読む前に問い合わせると、理由の分かる失敗になる", async () => {
     const client = await connectedClient();
 

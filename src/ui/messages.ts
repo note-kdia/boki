@@ -19,6 +19,7 @@ export const DEFAULT_LOCALE: Locale = "en";
 const en = {
   nav: {
     journal: "Journal",
+    editor: "Editor",
     errors: "Errors",
     options: "Options",
   },
@@ -37,6 +38,13 @@ const en = {
     empty: "No entries match these filters.",
     postings: (count: number) =>
       count === 1 ? "1 posting" : `${count} postings`,
+  },
+  editor: {
+    files: "Files",
+    entryPoint: "entry",
+    save: "Save",
+    saving: "Saving…",
+    discard: "Discard the unsaved changes to this file?",
   },
   errors: {
     none: "No errors.",
@@ -63,6 +71,7 @@ export type Messages = typeof en;
 const ja: Messages = {
   nav: {
     journal: "仕訳帳",
+    editor: "エディタ",
     errors: "誤り",
     options: "オプション",
   },
@@ -80,6 +89,13 @@ const ja: Messages = {
     count: (shown, total) => `${shown} 件 / 全 ${total} 件`,
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,
+  },
+  editor: {
+    files: "ファイル",
+    entryPoint: "入口",
+    save: "保存",
+    saving: "保存中…",
+    discard: "このファイルの未保存の変更を捨てますか？",
   },
   errors: {
     none: "誤りはありません。",

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { BeancountError, FileMap } from "./rustledger";
 import type { LedgerSnapshot } from "./worker/protocol";
 
 /**
@@ -15,8 +16,11 @@ export type LedgerState =
   /**
    * 台帳が組めた状態。`snapshot.errors` が空でないこともある。
    * 台帳の誤りは表示するものであって、読み込みの失敗ではない。
+   *
+   * `files` はこのスナップショットのもとになったテキストそのもの。エディタは
+   * 保存領域を直に開かず、ここから開くファイルの中身を取る。
    */
-  | { status: "ready"; snapshot: LedgerSnapshot }
+  | { status: "ready"; snapshot: LedgerSnapshot; files: FileMap }
   /** 台帳そのものを読めなかった。message はそのまま利用者に見せられる。 */
   | { status: "failed"; message: string };
 
@@ -27,6 +31,11 @@ export type LedgerContextValue = {
    * 続けて呼ぶと入力が止まるまでまとめられる。
    */
   save(path: string, content: string): Promise<void>;
+  /**
+   * 書きかけのテキストの誤りを見る。保存はせず、仕訳帳の見ている台帳も
+   * 変えない。エディタが下線を引くためだけのもの。
+   */
+  check(path: string, content: string): Promise<BeancountError[]>;
 };
 
 export const LedgerContext = createContext<LedgerContextValue | undefined>(

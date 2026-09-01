@@ -12,6 +12,18 @@
   --toggle-on: color-mix(in srgb, #005b93 80%, var(--bg));
   /* 残高の表明の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
   --tint-balance: color-mix(in srgb, #3fa45b 14%, var(--bg));
+  /* エディタの配色。種別の名前は beancountLanguage.ts の語彙に合わせる */
+  --syntax-comment: var(--muted);
+  --syntax-date: #5b53a8;
+  --syntax-keyword: #8b3fa8;
+  --syntax-flag: var(--warn);
+  --syntax-account: #2b6a4f;
+  --syntax-currency: var(--muted);
+  --syntax-number: #1f5fa8;
+  --syntax-string: #a5533a;
+  --syntax-tag: var(--accent);
+  --syntax-meta-key: #7a6a2f;
+  --syntax-punctuation: var(--muted);
   color-scheme: light dark;
 }
 
@@ -24,6 +36,12 @@
     --accent: #86b0dd;
     --warn: #d8a06f;
     --error: #e08585;
+    --syntax-date: #a99cf0;
+    --syntax-keyword: #d09ae0;
+    --syntax-account: #7fc0a0;
+    --syntax-number: #86b0dd;
+    --syntax-string: #d99b7f;
+    --syntax-meta-key: #c9b878;
   }
 }
 
@@ -396,4 +414,124 @@ button.row:hover {
 
 .hint {
   color: var(--muted);
+}
+
+/*
+ * エディタ。左にファイル、右に本文。台帳のテキストそのものを読む場所なので、
+ * 画面の装飾は最小限にして、色は文法の種別にだけ使う。
+ */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) 1fr;
+  gap: 1rem;
+  align-items: start;
+  padding-top: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+.file-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-list button[aria-current="true"] {
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* 入口ファイルだけは、一覧の中でそうと分かるようにする */
+.badge {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.editor-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
+.editor-bar h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+/* 押せるときは、押されているトグルと同じ青で立てる */
+.editor-bar button {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--toggle-on);
+  border-radius: 4px;
+  background: var(--toggle-on);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 押せないときは、切ってあるトグルと同じく灰色の地に落とす */
+.editor-bar button:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  color: var(--muted);
+  cursor: default;
+}
+
+.editor-host {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.editor-host .cm-editor {
+  max-height: 70vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.editor-host .cm-editor.cm-focused {
+  outline: none;
+}
+
+.editor-host .cm-gutters {
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.editor-host .cm-activeLine,
+.editor-host .cm-activeLineGutter {
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+
+.editor-host .cm-content {
+  caret-color: var(--fg);
+}
+
+.editor-host .cm-cursor {
+  border-left-color: var(--fg);
 }

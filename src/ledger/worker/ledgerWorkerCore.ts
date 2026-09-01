@@ -50,6 +50,26 @@ export function createLedgerWorkerCore(
     };
   }
 
+  /**
+   * 書きかけのテキストの誤りを見る。組んだ台帳はその場で捨てるので、
+   * 保存していない内容が仕訳帳の見ているものに混ざらない。
+   */
+  function check(files: FileMap, entryPoint: string): LedgerResponse {
+    if (!(entryPoint in files)) {
+      return {
+        type: "failure",
+        message: `入口ファイル ${entryPoint} が台帳に含まれていません`,
+      };
+    }
+
+    const draft = rustledger.Ledger.fromFiles(files, entryPoint);
+    try {
+      return { type: "errors", errors: draft.getErrors() };
+    } finally {
+      draft.free();
+    }
+  }
+
   /** 壊れたキャッシュで起動できなくならないよう、復元に失敗したら組み直す。 */
   function restore(cache: LedgerCache): WasmLedger | undefined {
     try {
@@ -75,6 +95,8 @@ export function createLedgerWorkerCore(
         switch (request.type) {
           case "build":
             return build(request.files, request.entryPoint, request.cache);
+          case "check":
+            return check(request.files, request.entryPoint);
           case "query":
             return withCurrent((ledger) => ({
               type: "queryResult",

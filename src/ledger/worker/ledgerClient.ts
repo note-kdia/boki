@@ -1,4 +1,4 @@
-import type { FileMap, QueryResult } from "../rustledger";
+import type { BeancountError, FileMap, QueryResult } from "../rustledger";
 import type {
   LedgerCache,
   LedgerRequest,
@@ -32,6 +32,11 @@ export type LedgerClient = {
     entryPoint: string,
     cache?: LedgerCache,
   ): Promise<LedgerSnapshot>;
+  /**
+   * 書きかけのテキストの誤りを見る。直近に組んだ台帳は差し替えないので、
+   * 保存していない内容が仕訳帳に漏れない。
+   */
+  check(files: FileMap, entryPoint: string): Promise<BeancountError[]>;
   /** 直近に組んだ台帳に BQL を投げる。 */
   query(queryString: string): Promise<QueryResult>;
   /** 直近に組んだ台帳の口座残高を得る。 */
@@ -70,6 +75,15 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     return response.snapshot;
   }
 
+  async function expectErrors(request: LedgerRequest) {
+    const response = await send(request);
+    if (response.type === "failure") throw new Error(response.message);
+    if (response.type !== "errors") {
+      throw new Error(`想定外の応答 ${response.type} を受け取りました`);
+    }
+    return response.errors;
+  }
+
   async function expectQueryResult(request: LedgerRequest) {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
@@ -82,6 +96,8 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
   return {
     build: (files, entryPoint, cache) =>
       expectSnapshot({ type: "build", files, entryPoint, cache }),
+    check: (files, entryPoint) =>
+      expectErrors({ type: "check", files, entryPoint }),
     query: (queryString) => expectQueryResult({ type: "query", queryString }),
     balances: () => expectQueryResult({ type: "balances" }),
     close() {

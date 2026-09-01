@@ -8,7 +8,7 @@ import {
   type LedgerResources,
 } from "./ledgerResources";
 import { createRebuildScheduler } from "./rebuildScheduler";
-import type { FileMap } from "./rustledger";
+import type { BeancountError, FileMap } from "./rustledger";
 
 /**
  * 台帳を読み込み、画面に配る。
@@ -20,6 +20,9 @@ import type { FileMap } from "./rustledger";
 /** ファイルを保存して台帳を組み直す処理。読み込みが済んでから差し込まれる。 */
 type Rebuild = (path: string, content: string) => Promise<void>;
 
+/** 書きかけのテキストの誤りを見る処理。読み込みが済んでから差し込まれる。 */
+type Check = (path: string, content: string) => Promise<BeancountError[]>;
+
 export type LedgerProviderProps = {
   children: ReactNode;
   open?: () => Promise<LedgerResources>;
@@ -30,8 +33,9 @@ export function LedgerProvider({
   open = openLedgerResources,
 }: LedgerProviderProps) {
   const [state, setState] = useState<LedgerState>({ status: "loading" });
-  // save の実体。読み込みが済むまでは undefined。
+  // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
+  const inspect = useRef<Check | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,6 +56,10 @@ export function LedgerProvider({
 
       // 直前の構築結果。指紋が合えばパースを省ける。
       let known = await cache.read();
+      // 直近に読み出したテキスト。組み直しがまとめられても、画面には常に
+      // 最後に読んだテキストとその結果の組を配る。
+      let latest: FileMap = {};
+      const readAll = async () => (latest = await files.readAll());
       const build = async (sources: FileMap, entry: string) => {
         const snapshot = await client.build(sources, entry, known);
         known = snapshot.cache;
@@ -63,12 +71,16 @@ export function LedgerProvider({
       rebuild.current = async (path, content) => {
         await files.write(path, content);
         // 組み直しの入力は、常に保存済みのテキスト全体から作り直す
-        const snapshot = await scheduler.request(await files.readAll(), entryPoint);
-        if (!cancelled) setState({ status: "ready", snapshot });
+        const snapshot = await scheduler.request(await readAll(), entryPoint);
+        if (!cancelled) setState({ status: "ready", snapshot, files: latest });
       };
 
-      const snapshot = await build(await files.readAll(), entryPoint);
-      if (!cancelled) setState({ status: "ready", snapshot });
+      // 書きかけのファイルだけを差し替えて組む。保存も置き換えもしない。
+      inspect.current = (path, content) =>
+        client.check({ ...latest, [path]: content }, entryPoint);
+
+      const snapshot = await build(await readAll(), entryPoint);
+      if (!cancelled) setState({ status: "ready", snapshot, files: latest });
       return scheduler;
     })();
 
@@ -79,6 +91,7 @@ export function LedgerProvider({
     return () => {
       cancelled = true;
       rebuild.current = undefined;
+      inspect.current = undefined;
       void started
         .then((scheduler) => scheduler.cancel())
         // 開けたものは、読み込みに失敗していても閉じる
@@ -99,6 +112,13 @@ export function LedgerProvider({
             throw new Error("台帳がまだ読み込まれていないので保存できません");
           }
           await apply(path, content);
+        },
+        check: async (path, content) => {
+          const look = inspect.current;
+          if (look === undefined) {
+            throw new Error("台帳がまだ読み込まれていないので確かめられません");
+          }
+          return await look(path, content);
         },
       }}
     >

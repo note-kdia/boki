@@ -32,7 +32,7 @@ beancount の `option` は既知のキーしか受けないので、アプリ固
 
 - `fiscal_year_end` — `12-31` / `03-31`。期間集計 (Phase 6) で要る。
 - `default_file` / `insert_entry` — 新しい仕訳の書き込み先。入力機能を作るときに。
-- `editor_indent` — posting のインデント幅 (既定 2)。Phase 4 の format で。
+- `editor_indent` — posting のインデント幅 (既定 2)。整形を入れることにしたときに。
 - `conversion` — 残高を原価で見るか時価で見るか。Phase 6 の残高表示で。
 
 採らない

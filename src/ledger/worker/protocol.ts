@@ -42,6 +42,11 @@ export type LedgerRequest =
    * `cache` の指紋が今のテキストと一致すればパースを省く。
    */
   | { type: "build"; files: FileMap; entryPoint: string; cache?: LedgerCache }
+  /**
+   * 書きかけのテキストを組んで、誤りだけを返す。直近に組んだ台帳は
+   * 差し替えないので、保存していない内容が仕訳帳や残高に漏れない。
+   */
+  | { type: "check"; files: FileMap; entryPoint: string }
   /** 直近に組んだ台帳に BQL を投げる。 */
   | { type: "query"; queryString: string }
   /** 直近に組んだ台帳の口座残高を返す。 */
@@ -50,6 +55,7 @@ export type LedgerRequest =
 export type LedgerResponse =
   | { type: "snapshot"; snapshot: LedgerSnapshot }
   | { type: "queryResult"; result: QueryResult }
+  | { type: "errors"; errors: BeancountError[] }
   /** 要求を処理できなかった。message はそのまま利用者に見せられる文言。 */
   | { type: "failure"; message: string };
 
