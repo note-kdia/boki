@@ -52,7 +52,7 @@ describe("設定の一覧を見る", () => {
 
     const commodityFormat = row("commodity_format");
     expect(within(commodityFormat).getByText("1,000")).toBeTruthy();
-    expect(within(commodityFormat).getByText("Ledger")).toBeTruthy();
+    expect(within(commodityFormat).getByText("File")).toBeTruthy();
   });
 
   it("書いていない設定は、既定の値と分かる形で並ぶ", async () => {
@@ -106,6 +106,6 @@ describe("表示の言語", () => {
     );
 
     expect(screen.getByRole("link", { name: "仕訳帳" })).toBeTruthy();
-    expect(within(row("language")).getByText("Ledger")).toBeTruthy();
+    expect(within(row("language")).getByText("ファイル")).toBeTruthy();
   });
 });
