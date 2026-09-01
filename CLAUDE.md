@@ -1,0 +1,35 @@
+# ray
+
+rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
+実装計画とフェーズの進捗は plan.md にある。作業前に読むこと。
+
+## 崩してはいけない前提
+
+- 正は beancount のテキスト。IndexedDB の `files` store に入っているものだけが原本で、
+  パース結果・残高・集計はすべて派生。派生データは捨ててもテキストから作り直せる状態を保つ。
+- `@rustledger/wasm` を UI から直接 import しない。必ず `src/ledger/rustledger.ts` を経由する。
+  型も再定義せず、このモジュールから再エクスポートしたものを使う。
+- wasm (4.5MB) と台帳の構築は worker の中だけ。メインバンドルに wasm の参照が入っていないことは
+  `vite build` の出力で確認できる。ロジックは `ledgerWorkerCore.ts` に置き、worker の API に触れない。
+- 台帳自体の誤り (パースエラー・検証エラー) は例外にしない。編集中には当たり前に起きるので、
+  スナップショットの `errors` として返し、壊れた台帳でも仕訳帳が描けるようにする。
+  要求そのものを処理できないときだけ例外にする。
+- 最初からマルチファイル前提 (`Ledger.fromFiles` + entryPoint)。単一ファイル向けに単純化しない。
+
+## rustledger を使ううえでの注意
+
+- モジュールレベルの関数 (`parse`, `query` など) は戻り値が `any`。型の付いた `Ledger` /
+  `ParsedLedger` クラスと `*MultiFile` 関数だけを使う。
+- タグ名に非 ASCII が使えない。`#日用品` はパースエラー (P0012) になる。
+- wasm-bindgen の `--target web` 出力なので `vite-plugin-wasm` は不要。代わりに
+  `optimizeDeps.exclude` が要る (esbuild の事前バンドルを通すと .wasm を取り逃がす)。
+- typescript-eslint が TypeScript 7 に未対応なので TypeScript は 6 系に固定している。
+
+## テスト
+
+- 実際のユースケースを再現し、それ自体が仕様書として読めるように書く。
+  設定値をアサートするだけのテストは書かない。
+- worker と wasm は setup (`src/test/setupRustledger.ts`) で初期化済み。Node には file: を
+  取得できる fetch がないので、wasm はバイト列で渡している。
+- worker を使うテストは、実 Worker を立てずに `ledgerWorkerCore` を transport で
+  クライアントに直結する (`ledgerClient.test.ts` を参照)。
