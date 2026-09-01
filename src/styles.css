@@ -335,6 +335,36 @@ button.row:hover {
   color: color-mix(in srgb, var(--fg) 70%, var(--bg));
 }
 
+/* 設定の一覧 */
+.options {
+  margin-bottom: 2rem;
+  border-collapse: collapse;
+}
+
+.options th {
+  padding: 0.2rem 1.5rem 0.2rem 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+.options td {
+  padding: 0.3rem 1.5rem 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+/* 効いていない設定は、書いてあっても落として見せる */
+.option-ignored code {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.option-default code {
+  color: var(--muted);
+}
+
 .errors {
   list-style: none;
   margin: 1rem 0 0;

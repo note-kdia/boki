@@ -1,0 +1,131 @@
+import type { DirectiveJson, TypedValueJson } from "./rustledger";
+
+/**
+ * ray 自身の設定。台帳のテキストに custom directive として書く。
+ *
+ *     2026-09-01 custom "ray-option" "commodity_format" "1,000"
+ *
+ * beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は
+ * custom に載せる (Fava の `fava-option` と同じ手口)。
+ *
+ * ここに書かれるのは人が手で書くテキストなので、知らないキーも壊れた値も
+ * 台帳の誤りにはしない。読めたものだけ効かせ、残りは無視した記録として返す。
+ * 同じキーが複数あれば後に書いたものが勝つ (directives は日付順で届く)。
+ */
+
+export const RAY_OPTION_TYPE = "ray-option";
+
+export type RayOptions = {
+  /** 桁区切りの見本。台帳に書かれた文字列そのもの。 */
+  commodityFormat: string;
+  /** 見本から取り出した桁区切り文字。区切らないときは空。 */
+  thousandsSeparator: string;
+};
+
+export const DEFAULT_RAY_OPTIONS: RayOptions = {
+  commodityFormat: "1000",
+  thousandsSeparator: "",
+};
+
+/** 設定一覧に出す一行。どの値がどこから来たのかを見せるためのもの。 */
+export type RayOptionRow = {
+  key: string;
+  value: string;
+  /** 台帳に書いてあった / 既定のまま / 書いてあったが無視した。 */
+  status: "ledger" | "default" | "ignored";
+  /** 無視した理由。そのまま利用者に見せられる文言。 */
+  reason?: string;
+};
+
+export type RayOptionsView = {
+  options: RayOptions;
+  rows: RayOptionRow[];
+};
+
+/** ray が解釈するキーと、その既定値の出どころ。 */
+const KNOWN_KEYS = ["commodity_format"] as const;
+
+export function readRayOptions(
+  directives: readonly DirectiveJson[],
+): RayOptionsView {
+  // 後に書いたものが勝つので、日付順にそのまま上書きしていく
+  const written = new Map<string, string>();
+  for (const directive of directives) {
+    if (directive.type !== "custom") continue;
+    if (directive.custom_type !== RAY_OPTION_TYPE) continue;
+
+    const [key, ...rest] = (directive.values ?? []).map(text);
+    if (key === undefined) continue;
+    written.set(key, rest.join(" "));
+  }
+
+  const options = { ...DEFAULT_RAY_OPTIONS };
+  const rows: RayOptionRow[] = [];
+
+  for (const key of KNOWN_KEYS) {
+    const value = written.get(key);
+    if (value === undefined) {
+      rows.push({ key, value: shownValue(key, options), status: "default" });
+      continue;
+    }
+
+    const separator = thousandsSeparatorOf(value);
+    if (separator === undefined) {
+      rows.push({
+        key,
+        value,
+        status: "ignored",
+        reason: "千の位を含む見本で書いてください (例 1,000 / 1 000 / 1000)",
+      });
+      continue;
+    }
+
+    options.commodityFormat = value;
+    options.thousandsSeparator = separator;
+    rows.push({ key, value, status: "ledger" });
+  }
+
+  for (const [key, value] of written) {
+    if (KNOWN_KEYS.some((known) => known === key)) continue;
+    rows.push({
+      key,
+      value,
+      status: "ignored",
+      reason: "ray が知らない設定です",
+    });
+  }
+
+  return { options, rows };
+}
+
+/** ray-option の行かどうか。仕訳帳から外すために使う。 */
+export function isRayOption(directive: DirectiveJson): boolean {
+  return directive.type === "custom" && directive.custom_type === RAY_OPTION_TYPE;
+}
+
+/**
+ * 桁区切りの見本から区切り文字を取り出す。`1,000` なら `,`、`1000` なら空。
+ * 見本として読めなければ undefined。
+ *
+ * 小数点は `.` 固定なので見本には含めない。台帳のテキストに無い区切りを
+ * 表示のときに足すだけに留め、小数点まで変えて数字を食い違わせない。
+ */
+function thousandsSeparatorOf(sample: string): string | undefined {
+  const match = /^1(\D?)000$/.exec(sample);
+  return match ? match[1] : undefined;
+}
+
+function shownValue(key: (typeof KNOWN_KEYS)[number], options: RayOptions) {
+  switch (key) {
+    case "commodity_format":
+      return options.commodityFormat;
+  }
+}
+
+/** custom の値は型タグ付きで届く。表示にも比較にも文字列で足りる。 */
+function text(value: TypedValueJson): string {
+  if (value.type === "amount") {
+    return `${value.value.number} ${value.value.currency}`;
+  }
+  return String(value.value);
+}

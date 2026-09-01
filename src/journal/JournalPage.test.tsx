@@ -216,6 +216,36 @@ describe("仕訳帳を絞り込む", () => {
   });
 });
 
+describe("台帳に書いた設定が仕訳帳に効く", () => {
+  const WITH_FORMAT: FileMap = {
+    ...LEDGER,
+    "main.beancount": `2026-09-01 custom "ray-option" "commodity_format" "1,000"
+${LEDGER["main.beancount"]}`,
+  };
+
+  it("桁区切りの設定を書くと、金額が区切られて出る", async () => {
+    await openJournal(WITH_FORMAT);
+
+    const salary = screen.getByRole("button", { name: /1月分給与/ });
+    expect(salary.querySelector(".cell-number")?.textContent).toBe("-320,000");
+  });
+
+  it("設定を書いていなければ、台帳のテキストのままの数字が出る", async () => {
+    await openJournal();
+
+    const salary = screen.getByRole("button", { name: /1月分給与/ });
+    expect(salary.querySelector(".cell-number")?.textContent).toBe("-320000");
+  });
+
+  it("設定を書いた行そのものは、仕訳帳には並ばない", async () => {
+    await openJournal(WITH_FORMAT);
+
+    // 台帳の記録ではなくアプリの設定なので、仕訳帳には出さない
+    expect(listedTitles()).not.toContain("ray-option");
+    expect(screen.queryByText(/commodity_format/)).toBeNull();
+  });
+});
+
 describe("種別のトグルで絞り込む", () => {
   /** いま出ている行の種別 (取引は flag) を、フラグの桁から読み取る。 */
   const shownKinds = () =>

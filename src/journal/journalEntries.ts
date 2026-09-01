@@ -1,3 +1,4 @@
+import { isRayOption } from "../ledger/rayOptions";
 import { sumByCurrency } from "./amounts";
 import type {
   AmountValue,
@@ -103,6 +104,8 @@ export type JournalCriteria = {
  * ここで並べ直すと順序を決める場所が二つになるので、向きを返すだけにする。
  * 仕訳帳の並びが崩れたら、原因はこの関数ではなく台帳の組み立て側にある。
  *
+ * ray 自身の設定 (ray-option) は台帳の記録ではなくアプリの設定なので外す。
+ *
  * 反転なので、日付が同じ行はその日のなかで台帳に書いた順の逆に並ぶ。beancount は
  * 同日内の順序に意味を与えないので、これは見え方の選択にすぎない。日付の順は
  * `journalEntries.test.ts` が実際の台帳で押さえている。
@@ -110,7 +113,10 @@ export type JournalCriteria = {
 export function toJournalEntries(
   directives: readonly DirectiveJson[],
 ): JournalEntry[] {
-  return directives.map((directive, index) => toEntry(directive, index)).reverse();
+  return directives
+    .filter((directive) => !isRayOption(directive))
+    .map((directive, index) => toEntry(directive, index))
+    .reverse();
 }
 
 function toEntry(directive: DirectiveJson, index: number): JournalEntry {

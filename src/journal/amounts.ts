@@ -42,3 +42,21 @@ function decimals(text: string): number {
   const point = text.indexOf(".");
   return point < 0 ? 0 : text.length - point - 1;
 }
+
+/**
+ * 桁区切りを入れる。区切り文字が空なら台帳のテキストのまま返す。
+ *
+ * 足すのは千の位の区切りだけで、小数点は動かさない。台帳に書いてある数字と
+ * 見比べられなくなるため。
+ */
+export function groupDigits(number: string, separator: string): string {
+  if (separator === "") return number;
+
+  const point = number.indexOf(".");
+  const head = point < 0 ? number : number.slice(0, point);
+  const tail = point < 0 ? "" : number.slice(point);
+  const sign = head.startsWith("-") ? "-" : "";
+  const digits = sign === "" ? head : head.slice(1);
+
+  return `${sign}${digits.replace(/\B(?=(\d{3})+$)/g, separator)}${tail}`;
+}

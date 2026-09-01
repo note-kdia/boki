@@ -1,0 +1,107 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { loadRustledger, type DirectiveJson, type FileMap } from "./rustledger";
+import { createLedgerWorkerCore } from "./worker/ledgerWorkerCore";
+import { DEFAULT_RAY_OPTIONS, readRayOptions } from "./rayOptions";
+
+/**
+ * ray の設定を台帳のテキストから読む仕様。
+ *
+ * 設定は利用者が手で書くので、書き損じても台帳の誤りにはしない。読めたものを
+ * 効かせ、読めなかったものは無視した記録として見せる、という切り分けが中心。
+ */
+
+let build: (main: string) => DirectiveJson[];
+
+beforeAll(async () => {
+  const core = createLedgerWorkerCore(await loadRustledger());
+  build = (main) => {
+    const files: FileMap = { "main.beancount": main };
+    const response = core.handle({
+      type: "build",
+      files,
+      entryPoint: "main.beancount",
+    });
+    if (response.type !== "snapshot") throw new Error("台帳を組めなかった");
+    return response.snapshot.directives;
+  };
+});
+
+describe("台帳に書いた設定を読む", () => {
+  it("custom directive に書いた設定が効く", () => {
+    const { options } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "commodity_format" "1,000"\n'),
+    );
+
+    expect(options.commodityFormat).toBe("1,000");
+    expect(options.thousandsSeparator).toBe(",");
+  });
+
+  it("何も書かなければ既定のまま (桁区切りなし)", () => {
+    const { options, rows } = readRayOptions(build('option "title" "家計簿"\n'));
+
+    expect(options).toEqual(DEFAULT_RAY_OPTIONS);
+    expect(rows).toEqual([
+      { key: "commodity_format", value: "1000", status: "default" },
+    ]);
+  });
+
+  it("空白区切りやアポストロフィの見本も、そのまま区切り文字になる", () => {
+    const space = readRayOptions(
+      build('2026-09-01 custom "ray-option" "commodity_format" "1 000"\n'),
+    );
+    expect(space.options.thousandsSeparator).toBe(" ");
+
+    const quote = readRayOptions(
+      build("2026-09-01 custom \"ray-option\" \"commodity_format\" \"1'000\"\n"),
+    );
+    expect(quote.options.thousandsSeparator).toBe("'");
+  });
+
+  it("同じ設定を書き直したら、後に書いたほうが効く", () => {
+    const { options } = readRayOptions(
+      build(`2026-01-01 custom "ray-option" "commodity_format" "1 000"
+
+2026-09-01 custom "ray-option" "commodity_format" "1,000"
+`),
+    );
+
+    expect(options.thousandsSeparator).toBe(",");
+  });
+});
+
+describe("読めない設定の扱い", () => {
+  it("見本として読めない値は無視され、既定のまま動く", () => {
+    const { options, rows } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "commodity_format" "カンマ区切り"\n'),
+    );
+
+    expect(options).toEqual(DEFAULT_RAY_OPTIONS);
+    expect(rows).toMatchObject([
+      { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
+    ]);
+    // 直し方が分かる文言が付く
+    expect(rows[0].reason).toContain("1,000");
+  });
+
+  it("ray が知らないキーは、無視したことが分かる形で残る", () => {
+    const { rows } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "language" "ja"\n'),
+    );
+
+    expect(rows).toMatchObject([
+      { key: "commodity_format", status: "default" },
+      { key: "language", value: "ja", status: "ignored" },
+    ]);
+  });
+
+  it("ray-option でない custom directive は設定として読まない", () => {
+    const { rows } = readRayOptions(
+      build('2026-09-01 custom "budget" "Expenses:Food" 30000 JPY\n'),
+    );
+
+    expect(rows).toEqual([
+      { key: "commodity_format", value: "1000", status: "default" },
+    ]);
+  });
+});

@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
+import { useRayOptions } from "../ledger/useRayOptions";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
+import { groupDigits } from "./amounts";
 import {
   ENTRY_TOGGLES,
   collectAccounts,
@@ -27,6 +29,7 @@ import {
 
 export function JournalPage() {
   const { state } = useLedger();
+  const { options } = useRayOptions();
   const [params, setParams] = useSearchParams();
 
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
@@ -84,7 +87,11 @@ export function JournalPage() {
       ) : (
         <ol className="journal">
           {shown.map((entry) => (
-            <EntryRow key={entry.id} entry={entry} />
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              separator={options.thousandsSeparator}
+            />
           ))}
         </ol>
       )}
@@ -205,7 +212,13 @@ function KindToggles({
   );
 }
 
-function EntryRow({ entry }: { entry: JournalEntry }) {
+function EntryRow({
+  entry,
+  separator,
+}: {
+  entry: JournalEntry;
+  separator: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
 
@@ -230,7 +243,7 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
           </span>
         ))}
       </span>
-      <Units units={entry.units} />
+      <Units units={entry.units} separator={separator} />
       <span className="cell-cost" />
       <PostingCount count={expandable ? entry.postings.length : 0} />
     </>
@@ -256,7 +269,11 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
       {expandable && expanded && (
         <ul className="postings">
           {entry.postings.map((posting, index) => (
-            <PostingRow key={`${posting.account}-${index}`} posting={posting} />
+            <PostingRow
+              key={`${posting.account}-${index}`}
+              posting={posting}
+              separator={separator}
+            />
           ))}
         </ul>
       )}
@@ -280,14 +297,23 @@ function Title({ entry }: { entry: JournalEntry }) {
   );
 }
 
-function PostingRow({ posting }: { posting: PostingJson }) {
+function PostingRow({
+  posting,
+  separator,
+}: {
+  posting: PostingJson;
+  separator: string;
+}) {
   return (
     <li className="row posting">
       {/* 日付は空のまま置く。列を詰めると下の行と桁がずれる */}
       <span className="cell-date" />
       <span className="cell-flag">{posting.flag}</span>
       <span className="cell-main account">{posting.account}</span>
-      <Units units={posting.units ? [posting.units] : []} />
+      <Units
+        units={posting.units ? [posting.units] : []}
+        separator={separator}
+      />
       <span className="cell-cost">{costText(posting)}</span>
       <span className="cell-postings" />
     </li>
@@ -302,13 +328,19 @@ function PostingRow({ posting }: { posting: PostingJson }) {
  * 通貨をまたぐ取引では金額が複数になるので、数値と通貨をそれぞれ同じ数だけ
  * 縦に積む。左右で行数が揃うので、どの数値がどの通貨かはずれない。
  */
-function Units({ units }: { units: readonly AmountValue[] }) {
+function Units({
+  units,
+  separator,
+}: {
+  units: readonly AmountValue[];
+  separator: string;
+}) {
   return (
     <>
       <span className="cell-number">
         {units.map((amount) => (
           <span key={amount.currency} className="line">
-            {amount.number}
+            {groupDigits(amount.number, separator)}
           </span>
         ))}
       </span>
