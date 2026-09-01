@@ -1,0 +1,22 @@
+/**
+ * ブラウザにファイルを保存させる。zip の書き出しから呼ぶ。
+ * DOM を触る唯一の場所なので、保存層とは分けてある。
+ */
+export function downloadBytes(
+  bytes: Uint8Array,
+  filename: string,
+  type: string,
+): void {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+/** 書き出した台帳の既定のファイル名 (ray-ledger-2025-01-28.zip)。 */
+export function ledgerArchiveName(now = new Date()): string {
+  const date = now.toISOString().slice(0, 10);
+  return `ray-ledger-${date}.zip`;
+}
