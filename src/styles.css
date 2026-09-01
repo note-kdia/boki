@@ -205,6 +205,12 @@ button.row:hover {
   color: var(--muted);
 }
 
+/* 通貨をまたぐ取引では金額が複数並ぶ。数値と通貨で行数が揃うので対応はずれない */
+.cell-number .line,
+.cell-currency .line {
+  display: block;
+}
+
 .cell-cost {
   flex: 0 0 var(--col-cost);
   color: var(--muted);
@@ -232,6 +238,17 @@ button.row:hover {
 .kind {
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.payee {
+  font-weight: 600;
+}
+
+/* 支払先と摘要の区切りは中黒を CSS で描く。両方あるときにだけ出る */
+.payee + .narration::before {
+  content: "・";
+  margin: 0 0.15rem;
+  color: var(--muted);
 }
 
 .tag,

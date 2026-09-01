@@ -153,7 +153,7 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
         {entry.kind ? <span className="kind">{entry.kind}</span> : entry.flag}
       </span>
       <span className="cell-main">
-        <span className="title">{entry.title}</span>
+        <Title entry={entry} />
         {entry.tags.map((tag) => (
           <span key={tag} className="tag">
             #{tag}
@@ -196,6 +196,22 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
   );
 }
 
+/**
+ * 見出し。取引は支払先と摘要を別の要素で出す。あいだの中黒は CSS で描くので、
+ * どちらか片方しか無い取引でも区切りだけが残ることがない。
+ */
+function Title({ entry }: { entry: JournalEntry }) {
+  if (entry.payee === undefined && entry.narration === undefined) {
+    return <span className="title">{entry.title}</span>;
+  }
+  return (
+    <span className="title">
+      {entry.payee && <span className="payee">{entry.payee}</span>}
+      {entry.narration && <span className="narration">{entry.narration}</span>}
+    </span>
+  );
+}
+
 function PostingRow({ posting }: { posting: PostingJson }) {
   return (
     <li className="row posting">
@@ -203,7 +219,7 @@ function PostingRow({ posting }: { posting: PostingJson }) {
       <span className="cell-date" />
       <span className="cell-flag">{posting.flag}</span>
       <span className="cell-main account">{posting.account}</span>
-      <Units units={posting.units} />
+      <Units units={posting.units ? [posting.units] : []} />
       <span className="cell-cost">{costText(posting)}</span>
       <span className="cell-postings" />
     </li>
@@ -214,12 +230,27 @@ function PostingRow({ posting }: { posting: PostingJson }) {
  * 単位の列。数値と通貨は別の桁に置く。`320000 JPY` を一塊で右に寄せると、
  * 通貨の綴りの長さで数字の桁がずれてしまうため。
  * 金額の無い行でも桁だけは置く。列は行をまたいで同じ幅で並ぶ。
+ *
+ * 通貨をまたぐ取引では金額が複数になるので、数値と通貨をそれぞれ同じ数だけ
+ * 縦に積む。左右で行数が揃うので、どの数値がどの通貨かはずれない。
  */
-function Units({ units }: { units?: AmountValue }) {
+function Units({ units }: { units: readonly AmountValue[] }) {
   return (
     <>
-      <span className="cell-number">{units?.number}</span>
-      <span className="cell-currency">{units?.currency}</span>
+      <span className="cell-number">
+        {units.map((amount) => (
+          <span key={amount.currency} className="line">
+            {amount.number}
+          </span>
+        ))}
+      </span>
+      <span className="cell-currency">
+        {units.map((amount) => (
+          <span key={amount.currency} className="line">
+            {amount.currency}
+          </span>
+        ))}
+      </span>
     </>
   );
 }

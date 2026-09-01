@@ -1,3 +1,4 @@
+import { sumByCurrency } from "./amounts";
 import type {
   AmountValue,
   DirectiveJson,
@@ -20,14 +21,25 @@ export type JournalEntry = {
   id: string;
   date: string;
   directive: DirectiveJson;
-  /** 一覧の主行に出す見出し。transaction なら payee / narration。 */
+  /**
+   * 一覧の主行に出す見出し。取引では payee と narration をつないだもので、
+   * 全文検索と、区切りを描けない場所 (読み上げなど) のための平文。
+   */
   title: string;
+  /** 取引の支払先。無い取引もある。 */
+  payee?: string;
+  /** 取引の摘要。無い取引もある。 */
+  narration?: string;
   /** 取引の記号 (`*` や `!`)。取引でない行では空。 */
   flag: string;
   /** 取引でない行の directive 種別 (open, balance …)。取引では undefined。 */
   kind?: string;
-  /** この行そのものが持つ金額。balance と price にはあり、取引にはない。 */
-  units?: AmountValue;
+  /**
+   * この行が示す金額。取引ではその取引の損益 (支出と収入の合計)、balance では
+   * 表明された残高、price では価格。示す金額が無い行では空。
+   * 通貨をまたぐ取引もあるので、通貨ごとに一つずつ並ぶ。
+   */
+  units: AmountValue[];
   tags: readonly string[];
   links: readonly string[];
   /** 展開して見せる posting。transaction 以外は空。 */
@@ -71,6 +83,9 @@ export function toJournalEntries(
 
 function toEntry(directive: DirectiveJson, index: number): JournalEntry {
   const { title, accounts, postings, units } = describe(directive);
+  const payee = directive.type === "transaction" ? directive.payee : undefined;
+  const narration =
+    directive.type === "transaction" ? directive.narration : undefined;
   const tags = "tags" in directive ? (directive.tags ?? []) : [];
   const links = "links" in directive ? (directive.links ?? []) : [];
 
@@ -79,6 +94,8 @@ function toEntry(directive: DirectiveJson, index: number): JournalEntry {
     date: directive.date,
     directive,
     title,
+    payee,
+    narration,
     flag: directive.type === "transaction" ? directive.flag : "",
     kind: directive.type === "transaction" ? undefined : directive.type,
     units,
@@ -102,16 +119,18 @@ function describe(directive: DirectiveJson): {
   title: string;
   accounts: string[];
   postings: PostingJson[];
-  units?: AmountValue;
+  units: AmountValue[];
 } {
   switch (directive.type) {
     case "transaction":
       return {
+        // 支払先と摘要の区切りは CSS で描くので、平文では空白でつなぐだけ
         title: [directive.payee, directive.narration]
           .filter((part) => part !== undefined && part !== "")
-          .join(" — "),
+          .join(" "),
         accounts: directive.postings.map((posting) => posting.account),
         postings: directive.postings,
+        units: profitAndLoss(directive.postings),
       };
     case "balance":
       // 金額は posting と同じ列に置きたいので、見出しには混ぜない
@@ -119,7 +138,7 @@ function describe(directive: DirectiveJson): {
         title: directive.account,
         accounts: [directive.account],
         postings: [],
-        units: directive.amount,
+        units: [directive.amount],
       };
     case "open":
       return {
@@ -129,47 +148,58 @@ function describe(directive: DirectiveJson): {
             : directive.account,
         accounts: [directive.account],
         postings: [],
+        units: [],
       };
     case "close":
-      return { title: directive.account, accounts: [directive.account], postings: [] };
+      return {
+        title: directive.account,
+        accounts: [directive.account],
+        postings: [],
+        units: [],
+      };
     case "pad":
       return {
         title: `${directive.account} ← ${directive.source_account}`,
         accounts: [directive.account, directive.source_account],
         postings: [],
+        units: [],
       };
     case "note":
       return {
         title: `${directive.account}: ${directive.comment}`,
         accounts: [directive.account],
         postings: [],
+        units: [],
       };
     case "document":
       return {
         title: `${directive.account}: ${directive.path}`,
         accounts: [directive.account],
         postings: [],
+        units: [],
       };
     case "commodity":
-      return { title: directive.currency, accounts: [], postings: [] };
+      return { title: directive.currency, accounts: [], postings: [], units: [] };
     case "price":
       return {
         title: directive.currency,
         accounts: [],
         postings: [],
-        units: directive.amount,
+        units: [directive.amount],
       };
     case "event":
       return {
         title: `${directive.event_type}: ${directive.value}`,
         accounts: [],
         postings: [],
+        units: [],
       };
     case "query":
       return {
         title: `${directive.name}: ${directive.query_string}`,
         accounts: [],
         postings: [],
+        units: [],
       };
     case "custom":
       return {
@@ -179,6 +209,7 @@ function describe(directive: DirectiveJson): {
         ].join(" "),
         accounts: [],
         postings: [],
+        units: [],
       };
   }
 }
@@ -188,6 +219,37 @@ function customValueText(value: TypedValueJson): string {
   if (value.type === "amount") return amountText(value.value);
   return String(value.value);
 }
+
+/**
+ * 取引の損益。支出と収入の posting だけを通貨ごとに足す。
+ *
+ * 口座間の振替のように支出も収入も動かない取引では空になる。0 と出すと、
+ * 損益がゼロなのか対象外なのかが見分けられなくなるため。
+ *
+ * 符号は beancount のまま。支出が正 (流出)、収入が負 (流入) で、展開した
+ * posting と符号が一致する。
+ */
+function profitAndLoss(postings: readonly PostingJson[]): AmountValue[] {
+  return sumByCurrency(
+    postings
+      .filter((posting) => isProfitAndLoss(posting.account))
+      .flatMap((posting) => posting.units ?? []),
+  );
+}
+
+/**
+ * 損益に数える口座か。
+ *
+ * beancount は `option "name_expenses"` で根の名前を変えられるが、rustledger
+ * (0.22.0) の `LedgerOptions` はそれを返さないので、既定の名前で見ている。
+ */
+function isProfitAndLoss(account: string): boolean {
+  return PROFIT_AND_LOSS_ROOTS.some(
+    (root) => account === root || account.startsWith(`${root}:`),
+  );
+}
+
+const PROFIT_AND_LOSS_ROOTS = ["Expenses", "Income"];
 
 export function amountText(amount: AmountValue): string {
   return `${amount.number} ${amount.currency}`;

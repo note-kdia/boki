@@ -65,12 +65,24 @@ async function openJournal(files: FileMap = LEDGER, route = "/journal") {
   });
 }
 
-/** 一覧に並んでいる仕訳の見出しを、表示順に取り出す。 */
+/**
+ * 一覧に並んでいる仕訳の見出しを、表示順に取り出す。
+ *
+ * 取引の支払先と摘要のあいだの中黒は CSS が描くので文字列には現れない。
+ * 読みやすさのため、ここで «—» を補って組み立てる。
+ */
 function listedTitles(): string[] {
   return screen
     .getAllByRole("listitem")
     .filter((item) => item.classList.contains("entry"))
-    .map((item) => item.querySelector(".title")?.textContent ?? "");
+    .map((item) => {
+      const payee = item.querySelector(".payee")?.textContent;
+      const narration = item.querySelector(".narration")?.textContent;
+      if (payee !== undefined || narration !== undefined) {
+        return [payee, narration].filter((part) => part).join(" — ");
+      }
+      return item.querySelector(".title")?.textContent ?? "";
+    });
 }
 
 describe("仕訳帳を見る", () => {
@@ -104,6 +116,15 @@ describe("仕訳帳を見る", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual(["Assets:Bank:Yucho320000JPY", "Income:Salary-320000JPY"]);
+  });
+
+  it("取引の行には、その取引の支出と収入の合計が出る", async () => {
+    await openJournal();
+
+    // 給与は流入なので負。展開しなくても、その取引で動いた損益が分かる
+    const salary = screen.getByRole("button", { name: /1月分給与/ });
+    expect(salary.querySelector(".cell-number")?.textContent).toBe("-320000");
+    expect(salary.querySelector(".cell-currency")?.textContent).toBe("JPY");
   });
 
   it("畳んだままでも、明細が何本あるかは点の数で分かる", async () => {

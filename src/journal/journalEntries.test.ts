@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { loadRustledger, type DirectiveJson } from "../ledger/rustledger";
+import { loadRustledger, type FileMap } from "../ledger/rustledger";
 import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
-import type { FileMap } from "../ledger/rustledger";
 import {
   collectAccounts,
   filterEntries,
@@ -45,19 +44,22 @@ const LEDGER: FileMap = {
 `,
 };
 
-let directives: DirectiveJson[];
 let entries: JournalEntry[];
+let build: (files: FileMap) => JournalEntry[];
 
 beforeAll(async () => {
   const core = createLedgerWorkerCore(await loadRustledger());
-  const response = core.handle({
-    type: "build",
-    files: LEDGER,
-    entryPoint: "main.beancount",
-  });
-  if (response.type !== "snapshot") throw new Error("台帳を組めなかった");
-  directives = response.snapshot.directives;
-  entries = toJournalEntries(directives);
+  build = (files) => {
+    const response = core.handle({
+      type: "build",
+      files,
+      entryPoint: "main.beancount",
+    });
+    if (response.type !== "snapshot") throw new Error("台帳を組めなかった");
+    return toJournalEntries(response.snapshot.directives);
+  };
+
+  entries = build(LEDGER);
 });
 
 describe("仕訳帳に並べる", () => {
@@ -81,7 +83,10 @@ describe("仕訳帳に並べる", () => {
   it("取引は相手先と摘要が見出しになり、posting を展開して見せられる", () => {
     const salary = entries.find((entry) => entry.date === "2025-01-25")!;
 
-    expect(salary.title).toBe("勤務先 — 1月分給与");
+    // 支払先と摘要は別々に持つ。あいだの区切りは描くとき (CSS) に足す
+    expect(salary.payee).toBe("勤務先");
+    expect(salary.narration).toBe("1月分給与");
+    expect(salary.title).toBe("勤務先 1月分給与");
     expect(
       salary.postings.map((posting) => [posting.account, posting.units?.number]),
     ).toEqual([
@@ -97,7 +102,7 @@ describe("仕訳帳に並べる", () => {
 
     // 金額は posting と同じ列に並べたいので、見出しではなく units に載る
     expect(balance.title).toBe("Assets:Bank:Yucho");
-    expect(balance.units).toEqual({ number: "230020", currency: "JPY" });
+    expect(balance.units).toEqual([{ number: "230020", currency: "JPY" }]);
     expect(balance.postings).toEqual([]);
     expect(open.title).toBe("Assets:Bank:Yucho (JPY)");
   });
@@ -121,17 +126,17 @@ describe("仕訳帳を絞り込む", () => {
 
   it("口座で絞ると、その口座に触れた行だけが残る", () => {
     expect(titles(filterEntries(entries, { account: "Expenses:Food" }))).toEqual([
-      "コンビニ — 昼食",
-      "スーパー — 食料品",
+      "コンビニ 昼食",
+      "スーパー 食料品",
       "Expenses:Food (JPY)",
     ]);
   });
 
   it("親の口座で絞ると、その下の口座もまとめて残る", () => {
     expect(titles(filterEntries(entries, { account: "Expenses" }))).toEqual([
-      "コンビニ — 昼食",
-      "スーパー — 食料品",
-      "大家 — 2月分家賃",
+      "コンビニ 昼食",
+      "スーパー 食料品",
+      "大家 2月分家賃",
       "Expenses:Rent (JPY)",
       "Expenses:Food (JPY)",
     ]);
@@ -148,25 +153,25 @@ describe("仕訳帳を絞り込む", () => {
     });
 
     expect(titles(january)).toEqual([
-      "スーパー — 食料品",
-      "大家 — 2月分家賃",
-      "勤務先 — 1月分給与",
+      "スーパー 食料品",
+      "大家 2月分家賃",
+      "勤務先 1月分給与",
     ]);
   });
 
   it("全文検索は、相手先・摘要・口座名・タグのどれに当たっても残す", () => {
     expect(titles(filterEntries(entries, { text: "スーパー" }))).toEqual([
-      "スーパー — 食料品",
+      "スーパー 食料品",
     ]);
     expect(titles(filterEntries(entries, { text: "#groceries" }))).toEqual([
-      "スーパー — 食料品",
+      "スーパー 食料品",
     ]);
     expect(titles(filterEntries(entries, { text: "yucho" }))).toHaveLength(6);
   });
 
   it("空白で区切った語は、すべて含む行だけを残す", () => {
     expect(titles(filterEntries(entries, { text: "食料品 スーパー" }))).toEqual([
-      "スーパー — 食料品",
+      "スーパー 食料品",
     ]);
     expect(filterEntries(entries, { text: "食料品 大家" })).toEqual([]);
   });
@@ -178,6 +183,66 @@ describe("仕訳帳を絞り込む", () => {
       text: "昼食",
     });
 
-    expect(titles(found)).toEqual(["コンビニ — 昼食"]);
+    expect(titles(found)).toEqual(["コンビニ 昼食"]);
+  });
+});
+
+describe("取引の損益", () => {
+  /** 支出と収入のほかに、口座間の振替と、通貨をまたぐ取引を含む台帳。 */
+  const LEDGER_WITH_TRANSFERS: FileMap = {
+    "main.beancount": `option "operating_currency" "JPY"
+
+2025-01-01 open Assets:Bank      JPY
+2025-01-01 open Assets:Cash      JPY
+2025-01-01 open Assets:Broker    USD
+2025-01-01 open Income:Salary    JPY
+2025-01-01 open Expenses:Food    JPY
+2025-01-01 open Expenses:Fee     USD
+
+2025-01-10 * "勤務先" "1月分給与"
+  Assets:Bank        320000 JPY
+  Income:Salary
+
+2025-01-11 * "スーパー" "食料品"
+  Expenses:Food        4200 JPY
+  Assets:Bank
+
+2025-01-12 * "自分" "現金の引き出し"
+  Assets:Cash         30000 JPY
+  Assets:Bank
+
+2025-01-13 * "証券会社" "売買手数料と昼食"
+  Expenses:Fee         5.25 USD
+  Expenses:Food         980 JPY
+  Assets:Broker       -5.25 USD
+  Assets:Bank          -980 JPY
+`,
+  };
+
+  const found = (narration: string) =>
+    build(LEDGER_WITH_TRANSFERS).find(
+      (entry) => entry.narration === narration,
+    )!;
+
+  it("支出は流出として正の値で出る", () => {
+    expect(found("食料品").units).toEqual([{ number: "4200", currency: "JPY" }]);
+  });
+
+  it("収入は流入として負の値で出る (展開した明細と符号が揃う)", () => {
+    expect(found("1月分給与").units).toEqual([
+      { number: "-320000", currency: "JPY" },
+    ]);
+  });
+
+  it("口座間の振替は、支出も収入も動かないので金額を出さない", () => {
+    // 0 と出すと、損益がゼロなのか対象外なのかが見分けられない
+    expect(found("現金の引き出し").units).toEqual([]);
+  });
+
+  it("通貨をまたぐ取引は、通貨ごとに分けて出る", () => {
+    expect(found("売買手数料と昼食").units).toEqual([
+      { number: "5.25", currency: "USD" },
+      { number: "980", currency: "JPY" },
+    ]);
   });
 });
