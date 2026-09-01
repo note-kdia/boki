@@ -1,5 +1,4 @@
 import { useLedger } from "../ledger/ledgerContext";
-import { RAY_OPTION_TYPE } from "../ledger/rayOptions";
 import { useRayOptions } from "../ledger/useRayOptions";
 
 /**
@@ -11,7 +10,7 @@ import { useRayOptions } from "../ledger/useRayOptions";
  */
 
 const STATUS_LABELS = {
-  ledger: "台帳",
+  ledger: "Ledger",
   default: "既定",
   ignored: "無視",
 } as const;
@@ -30,21 +29,13 @@ export function OptionsPage() {
   return (
     <>
       <section>
-        <h2>ray の設定</h2>
-        <p className="notice">
-          台帳に <code>custom &quot;{RAY_OPTION_TYPE}&quot;</code>{" "}
-          として書きます。例:{" "}
-          <code>
-            2026-09-01 custom &quot;{RAY_OPTION_TYPE}&quot;
-            &quot;commodity_format&quot; &quot;1,000&quot;
-          </code>
-        </p>
+        <h2>rayオプション</h2>
         <table className="options">
           <thead>
             <tr>
               <th>キー</th>
               <th>値</th>
-              <th>出どころ</th>
+              <th>ソース</th>
             </tr>
           </thead>
           <tbody>
@@ -65,10 +56,7 @@ export function OptionsPage() {
       </section>
 
       <section>
-        <h2>台帳の設定</h2>
-        <p className="notice">
-          beancount 自身の <code>option</code> から読んだもの。
-        </p>
+        <h2>Beancountオプション</h2>
         <table className="options">
           <tbody>
             <tr>

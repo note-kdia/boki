@@ -46,7 +46,7 @@ describe("設定の一覧を見る", () => {
 
     const commodityFormat = row("commodity_format");
     expect(within(commodityFormat).getByText("1,000")).toBeTruthy();
-    expect(within(commodityFormat).getByText("台帳")).toBeTruthy();
+    expect(within(commodityFormat).getByText("Ledger")).toBeTruthy();
   });
 
   it("書いていない設定は、既定の値と分かる形で並ぶ", async () => {
