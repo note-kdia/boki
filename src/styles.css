@@ -8,6 +8,8 @@
   --accent: #3a6ea5;
   --warn: #a5643a;
   --error: #a53a3a;
+  /* 残高の表明の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
+  --tint-balance: color-mix(in srgb, #3fa45b 14%, var(--bg));
   color-scheme: light dark;
 }
 
@@ -223,6 +225,23 @@ button.row:hover {
   gap: 2px;
   align-items: center;
   align-self: center;
+}
+
+/*
+ * 残高の表明は、台帳のなかで「ここまで合っている」と言い切っている行なので、
+ * 日付・種別・金額の桁だけ地色を変えて、拾い読みできるようにする。
+ */
+.row-balance .cell-date,
+.row-balance .cell-flag,
+.row-balance .cell-number,
+.row-balance .cell-currency {
+  background: var(--tint-balance);
+  /*
+   * 桁と桁のあいだの 0.5rem を地色で埋めて、日付と種別、数値と通貨が
+   * それぞれひと続きに見えるようにする。影は場所を取らないので、桁の幅も
+   * 文字の位置も動かない (padding で広げると日付が桁からはみ出す)。
+   */
+  box-shadow: 0 0 0 0.25rem var(--tint-balance);
 }
 
 /* 畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ */

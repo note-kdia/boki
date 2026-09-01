@@ -171,19 +171,22 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
     </>
   );
 
+  // 種別ごとに地色を変えられるよう、行に種別を持たせる
+  const rowClass = `row entry-head row-${entry.directive.type}`;
+
   return (
     <li className="entry">
       {expandable ? (
         <button
           type="button"
-          className="row entry-head"
+          className={rowClass}
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
           {cells}
         </button>
       ) : (
-        <div className="row entry-head">{cells}</div>
+        <div className={rowClass}>{cells}</div>
       )}
       {expandable && expanded && (
         <ul className="postings">
