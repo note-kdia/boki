@@ -50,6 +50,36 @@ export type JournalEntry = {
   haystack: string;
 };
 
+/**
+ * 種別のトグル。仕訳帳に何を出すかを種別で選ぶ。
+ *
+ * `cleared` と `pending` は取引の flag (`*` と `!`) で、`txn` の下にある。
+ * ここに無い種別 (note, price, pad …) はトグルの対象外で、常に出る。
+ */
+export type EntryToggle =
+  | "open"
+  | "close"
+  | "txn"
+  | "cleared"
+  | "pending"
+  | "balance";
+
+export const ENTRY_TOGGLES: readonly EntryToggle[] = [
+  "open",
+  "close",
+  "txn",
+  "cleared",
+  "pending",
+  "balance",
+];
+
+/** トグルに対応する directive 種別。取引は flag も見るので別扱い。 */
+const TOGGLE_BY_KIND: Partial<Record<DirectiveJson["type"], EntryToggle>> = {
+  open: "open",
+  close: "close",
+  balance: "balance",
+};
+
 export type JournalCriteria = {
   /** 口座名の前方一致。`Expenses` で `Expenses:Food` も含む。 */
   account?: string;
@@ -59,6 +89,8 @@ export type JournalCriteria = {
   to?: string;
   /** 空白区切りの全文検索。すべての語を含む行だけが残る。 */
   text?: string;
+  /** 出さない種別。空なら全部出る。 */
+  hidden?: readonly EntryToggle[];
 };
 
 /**
@@ -305,7 +337,10 @@ export function filterEntries(
     .split(/\s+/)
     .filter((term) => term !== "");
 
+  const hidden = new Set(criteria.hidden ?? []);
+
   return entries.filter((entry) => {
+    if (!isShownKind(entry, hidden)) return false;
     if (criteria.from !== undefined && entry.date < criteria.from) return false;
     if (criteria.to !== undefined && entry.date > criteria.to) return false;
     if (
@@ -317,6 +352,28 @@ export function filterEntries(
     }
     return terms.every((term) => entry.haystack.includes(term));
   });
+}
+
+/**
+ * 種別のトグルで出す行かどうか。
+ *
+ * 取引は `txn` を切ると flag によらず全部消える。`txn` が入ったままなら、
+ * flag ごとのトグル (`*` と `!`) で選ぶ。どちらにも当たらない flag の取引は、
+ * それを切る手立てが無いので出したままにする。
+ */
+function isShownKind(
+  entry: JournalEntry,
+  hidden: ReadonlySet<EntryToggle>,
+): boolean {
+  if (entry.directive.type === "transaction") {
+    if (hidden.has("txn")) return false;
+    if (entry.flag === "*") return !hidden.has("cleared");
+    if (entry.flag === "!") return !hidden.has("pending");
+    return true;
+  }
+
+  const toggle = TOGGLE_BY_KIND[entry.directive.type];
+  return toggle === undefined || !hidden.has(toggle);
 }
 
 /**

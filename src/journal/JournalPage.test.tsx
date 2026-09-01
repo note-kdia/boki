@@ -216,6 +216,71 @@ describe("仕訳帳を絞り込む", () => {
   });
 });
 
+describe("種別のトグルで絞り込む", () => {
+  /** いま出ている行の種別 (取引は flag) を、フラグの桁から読み取る。 */
+  const shownKinds = () =>
+    screen
+      .getAllByRole("listitem")
+      .filter((item) => item.classList.contains("entry"))
+      .map((item) => item.querySelector(".cell-flag")?.textContent ?? "");
+
+  it("Txn を切ると取引が消え、もう一度押すと戻る", async () => {
+    await openJournal();
+    expect(shownKinds()).toContain("*");
+
+    fireEvent.click(screen.getByRole("button", { name: "Txn" }));
+
+    await waitFor(() => {
+      expect(shownKinds()).not.toContain("*");
+    });
+    // 取引以外はそのまま残る
+    expect(shownKinds()).toContain("open");
+
+    fireEvent.click(screen.getByRole("button", { name: "Txn" }));
+
+    await waitFor(() => {
+      expect(shownKinds()).toContain("*");
+    });
+  });
+
+  it("! だけを切ると、未確定の取引だけが消える", async () => {
+    await openJournal();
+
+    fireEvent.click(screen.getByRole("button", { name: "!" }));
+
+    await waitFor(() => {
+      expect(shownKinds()).not.toContain("!");
+    });
+    expect(shownKinds()).toContain("*");
+  });
+
+  it("切ってある種別は、URL に残るので開き直しても同じ見え方になる", async () => {
+    await openJournal(LEDGER, "/journal?hide=open,balance");
+
+    expect(shownKinds()).not.toContain("open");
+    expect(shownKinds()).not.toContain("balance");
+    expect(shownKinds()).toContain("*");
+    // ボタン自身も切れた状態で出る
+    expect(
+      screen.getByRole("button", { name: "Open" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(
+      screen.getByRole("button", { name: "Txn" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("条件を消すと、切ってあった種別も戻る", async () => {
+    await openJournal(LEDGER, "/journal?hide=txn");
+    expect(shownKinds()).not.toContain("*");
+
+    fireEvent.click(screen.getByRole("button", { name: "条件を消す" }));
+
+    await waitFor(() => {
+      expect(shownKinds()).toContain("*");
+    });
+  });
+});
+
 describe("台帳の誤りを見る", () => {
   const BROKEN: FileMap = {
     "main.beancount": `2025-01-01 open Assets:Bank:Yucho JPY

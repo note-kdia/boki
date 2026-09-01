@@ -6,6 +6,7 @@ import {
   collectAccounts,
   filterEntries,
   toJournalEntries,
+  type EntryToggle,
   type JournalEntry,
 } from "./journalEntries";
 
@@ -244,5 +245,101 @@ describe("取引の損益", () => {
       { number: "5.25", currency: "USD" },
       { number: "980", currency: "JPY" },
     ]);
+  });
+});
+
+describe("種別で絞る", () => {
+  /** トグルの対象になる種別を一通り含む台帳。note は対象外の例。 */
+  const LEDGER_OF_EVERY_KIND: FileMap = {
+    "main.beancount": `option "operating_currency" "JPY"
+
+2025-01-01 open Assets:Bank    JPY
+2025-01-01 open Expenses:Food  JPY
+
+2025-01-10 * "スーパー" "食料品"
+  Expenses:Food        4200 JPY
+  Assets:Bank
+
+2025-01-11 ! "コンビニ" "昼食"
+  Expenses:Food         780 JPY
+  Assets:Bank
+
+2025-01-12 note Assets:Bank "通帳に記帳した"
+
+2025-01-31 balance Assets:Bank  -4980 JPY
+
+2025-02-01 close Expenses:Food
+`,
+  };
+
+  /** 残った行を、種別 (取引は flag) の一覧として取り出す。 */
+  const shown = (...hidden: EntryToggle[]) =>
+    filterEntries(build(LEDGER_OF_EVERY_KIND), { hidden }).map(
+      (entry) => entry.kind ?? entry.flag,
+    );
+
+  it("何も切らなければ、すべての種別が出る", () => {
+    expect(shown()).toEqual([
+      "close",
+      "balance",
+      "note",
+      "!",
+      "*",
+      "open",
+      "open",
+    ]);
+  });
+
+  it("Open を切ると、口座を開いた記録だけが消える", () => {
+    expect(shown("open")).toEqual(["close", "balance", "note", "!", "*"]);
+  });
+
+  it("Txn を切ると、確定も未確定も含めて取引が消える", () => {
+    expect(shown("txn")).toEqual([
+      "close",
+      "balance",
+      "note",
+      "open",
+      "open",
+    ]);
+  });
+
+  it("! を切ると、未確定の取引だけが消えて確定の取引は残る", () => {
+    expect(shown("pending")).toEqual([
+      "close",
+      "balance",
+      "note",
+      "*",
+      "open",
+      "open",
+    ]);
+  });
+
+  it("* を切ると、確定の取引だけが消えて未確定の取引は残る", () => {
+    expect(shown("cleared")).toEqual([
+      "close",
+      "balance",
+      "note",
+      "!",
+      "open",
+      "open",
+    ]);
+  });
+
+  it("Balance と Close も、それぞれ切って消せる", () => {
+    expect(shown("balance", "close")).toEqual(["note", "!", "*", "open", "open"]);
+  });
+
+  it("トグルの無い種別 (note など) は、何を切っても残る", () => {
+    expect(shown("open", "close", "txn", "balance")).toEqual(["note"]);
+  });
+
+  it("種別のトグルは、口座や期間の絞り込みと重ねられる", () => {
+    const found = filterEntries(build(LEDGER_OF_EVERY_KIND), {
+      account: "Expenses:Food",
+      hidden: ["open", "close"],
+    });
+
+    expect(found.map((entry) => entry.kind ?? entry.flag)).toEqual(["!", "*"]);
   });
 });

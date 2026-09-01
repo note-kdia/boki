@@ -8,6 +8,8 @@
   --accent: #3a6ea5;
   --warn: #a5643a;
   --error: #a53a3a;
+  /* 種別のトグルを押しているときの地色。白い字が読める濃さに留める */
+  --toggle-on: color-mix(in srgb, #005b93 80%, var(--bg));
   /* 残高の表明の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
   --tint-balance: color-mix(in srgb, #3fa45b 14%, var(--bg));
   color-scheme: light dark;
@@ -106,6 +108,35 @@ body {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
+}
+
+/* 種別のトグル。押されているものが仕訳帳に出る */
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-bottom: 0.75rem;
+}
+
+/* 切ってあるものは灰色の地に置き、消してあることを取り消し線でも示す */
+.toggle {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: line-through;
+  cursor: pointer;
+}
+
+/* 出している種別は、押されているものとして色で立てる */
+.toggle[aria-pressed="true"] {
+  border-color: var(--toggle-on);
+  background: var(--toggle-on);
+  color: #fff;
+  text-decoration: none;
 }
 
 .count,

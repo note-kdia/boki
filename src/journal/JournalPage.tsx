@@ -4,10 +4,12 @@ import { useSearchParams } from "react-router-dom";
 import { useLedger } from "../ledger/ledgerContext";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import {
+  ENTRY_TOGGLES,
   collectAccounts,
   costText,
   filterEntries,
   toJournalEntries,
+  type EntryToggle,
   type JournalCriteria,
   type JournalEntry,
 } from "./journalEntries";
@@ -35,6 +37,7 @@ export function JournalPage() {
       from: params.get("from") ?? undefined,
       to: params.get("to") ?? undefined,
       text: params.get("q") ?? undefined,
+      hidden: readHidden(params),
     }),
     [params],
   );
@@ -66,6 +69,12 @@ export function JournalPage() {
         accounts={collectAccounts(entries)}
         onChange={update}
         onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      />
+      <KindToggles
+        hidden={criteria.hidden ?? []}
+        onToggle={(toggle) =>
+          update("hide", writeHidden(criteria.hidden ?? [], toggle))
+        }
       />
       <p className="count">
         {shown.length} 件 / 全 {entries.length} 件
@@ -137,6 +146,62 @@ function FilterBar({ criteria, accounts, onChange, onClear }: FilterBarProps) {
         条件を消す
       </button>
     </form>
+  );
+}
+
+/** URL に載せる、出さない種別の一覧。 */
+function readHidden(params: URLSearchParams): EntryToggle[] {
+  const listed = new Set((params.get("hide") ?? "").split(","));
+  return ENTRY_TOGGLES.filter((toggle) => listed.has(toggle));
+}
+
+function writeHidden(
+  hidden: readonly EntryToggle[],
+  toggle: EntryToggle,
+): string {
+  const next = hidden.includes(toggle)
+    ? hidden.filter((each) => each !== toggle)
+    : [...hidden, toggle];
+  return ENTRY_TOGGLES.filter((each) => next.includes(each)).join(",");
+}
+
+/** ボタンに出す名前。`*` と `!` は台帳に書く記号そのもの。 */
+const TOGGLE_LABELS: Record<EntryToggle, string> = {
+  open: "Open",
+  close: "Close",
+  txn: "Txn",
+  cleared: "*",
+  pending: "!",
+  balance: "Balance",
+};
+
+/**
+ * 種別のトグル。押されている (aria-pressed) 種別が仕訳帳に出る。
+ *
+ * `*` と `!` は `Txn` の下にある。`Txn` を切っているあいだは取引そのものが
+ * 出ないので、この二つは効かない。
+ */
+function KindToggles({
+  hidden,
+  onToggle,
+}: {
+  hidden: readonly EntryToggle[];
+  onToggle(toggle: EntryToggle): void;
+}) {
+  return (
+    <div className="toggles">
+      {ENTRY_TOGGLES.map((toggle) => (
+        <button
+          key={toggle}
+          type="button"
+          className={`toggle toggle-${toggle}`}
+          aria-pressed={!hidden.includes(toggle)}
+          onClick={() => onToggle(toggle)}
+        >
+          {TOGGLE_LABELS[toggle]}
+        </button>
+      ))}
+    </div>
   );
 }
 
