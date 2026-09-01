@@ -13,10 +13,12 @@ export type Rustledger = typeof rustledger;
 // rustledger の型はそのまま使う (再定義しない)。UI からの import 先を
 // このモジュールに揃えるため、必要なものをここから再エクスポートする。
 export type {
+  AmountValue,
   BeancountError,
   DirectiveJson,
   FileMap,
   LedgerOptions,
+  PostingCostJson,
   PostingJson,
   QueryResult,
   TypedValueJson,

@@ -115,24 +115,36 @@ body {
   color: var(--error);
 }
 
+/*
+ * 仕訳帳は一枚の表。Fava と同じく、行は横並びの帯で、列は決まった幅を持つ。
+ * 仕訳の行も展開した posting の行も同じ帯なので、日付・勘定科目・金額の桁が
+ * 仕訳をまたいで縦に揃う。金額の無い行でも桁は空のまま置く。
+ * 列: 日付 / フラグ / 摘要・勘定科目 / 単位 (数値・通貨) / 原価 / 明細
+ */
 .journal {
-  list-style: none;
+  --col-date: 6.5rem;
+  /* open や balance の綴りが収まる幅。ここが溢れると右の桁が全部ずれる */
+  --col-flag: 5rem;
+  --col-number: 7.5rem;
+  --col-currency: 2.5rem;
+  --col-cost: 7rem;
+  --col-postings: 3rem;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
+  list-style: none;
 }
 
 .entry {
   border-bottom: 1px solid var(--line);
 }
 
-.entry-head {
-  display: grid;
-  grid-template-columns: 6.5rem 2.5rem 1fr auto;
+.row {
+  display: flex;
   gap: 0.5rem;
   align-items: baseline;
   width: 100%;
-  padding: 0.4rem 0.2rem;
+  padding: 0.25rem 0.2rem;
   border: 0;
   background: none;
   color: inherit;
@@ -140,56 +152,112 @@ body {
   text-align: left;
 }
 
-button.entry-head {
+button.row {
   cursor: pointer;
 }
 
-button.entry-head:hover {
+button.row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
-.date {
+/* 桁の中身がはみ出すと隣の列に被るので、固定幅の桁は必ず内側で切る */
+.cell-date,
+.cell-flag,
+.cell-number,
+.cell-currency,
+.cell-cost,
+.cell-postings {
+  overflow: hidden;
+}
+
+.cell-date {
+  flex: 0 0 var(--col-date);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.badge {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.badge-transaction {
+.cell-flag {
+  flex: 0 0 var(--col-flag);
   color: var(--accent);
-  font-size: 1rem;
+  text-align: center;
 }
 
-.marks {
+.cell-main {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  /* 摘要とタグは字の大きさが違う。行の高さに伸ばさず、文字の下端で揃える */
+  align-items: baseline;
   gap: 0.4rem;
-  font-size: 0.75rem;
-  color: var(--accent);
+  min-width: 0;
 }
 
-.postings {
-  width: 100%;
-  margin: 0 0 0.5rem;
-  padding-left: 9rem;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.posting-account {
-  padding-right: 1rem;
-}
-
-.amount {
+.cell-number {
+  flex: 0 0 var(--col-number);
   text-align: right;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.annotation {
-  padding-left: 1rem;
+.cell-currency {
+  flex: 0 0 var(--col-currency);
   color: var(--muted);
+}
+
+.cell-cost {
+  flex: 0 0 var(--col-cost);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.cell-postings {
+  display: flex;
+  flex: 0 0 var(--col-postings);
+  gap: 2px;
+  align-items: center;
+  align-self: center;
+}
+
+/* 畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ */
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.45;
+}
+
+/* 取引でない行の種別 (open, balance …)。取引の記号と同じ桁に置く */
+.kind {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tag,
+.link {
+  color: var(--accent);
+  font-size: 0.75rem;
+}
+
+/* 摘要とタグの間だけ広く取る。タグ同士は詰めたまま並べる */
+.title + .tag,
+.title + .link {
+  margin-left: 0.6rem;
+}
+
+.postings {
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+}
+
+.posting {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.posting .cell-main {
+  padding-left: 1rem;
 }
 
 .errors {

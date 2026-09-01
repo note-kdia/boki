@@ -39,6 +39,8 @@ include "accounts.beancount"
 2025-02-03 ! "コンビニ" "昼食"
   Expenses:Food          780 JPY
   Assets:Bank:Yucho
+
+2025-02-10 balance Assets:Bank:Yucho   230020 JPY
 `,
   "accounts.beancount": `2025-01-01 open Assets:Bank:Yucho   JPY
 2025-01-01 open Income:Salary       JPY
@@ -63,29 +65,31 @@ async function openJournal(files: FileMap = LEDGER, route = "/journal") {
   });
 }
 
-/** 一覧に並んでいる行の見出しを、表示順に取り出す。 */
+/** 一覧に並んでいる仕訳の見出しを、表示順に取り出す。 */
 function listedTitles(): string[] {
   return screen
     .getAllByRole("listitem")
+    .filter((item) => item.classList.contains("entry"))
     .map((item) => item.querySelector(".title")?.textContent ?? "");
 }
 
 describe("仕訳帳を見る", () => {
-  it("台帳を開くと、取引も口座を開いた記録も日付順に並ぶ", async () => {
+  it("台帳を開くと、取引も口座を開いた記録も新しい順に並ぶ", async () => {
     await openJournal();
 
     expect(listedTitles()).toEqual([
-      // 同じ日付のものは台帳に書いた順のまま
-      "Assets:Bank:Yucho (JPY)",
-      "Income:Salary (JPY)",
-      "Expenses:Food (JPY)",
-      "Expenses:Rent (JPY)",
-      "勤務先 — 1月分給与",
-      "大家 — 2月分家賃",
-      "スーパー — 食料品",
+      "Assets:Bank:Yucho",
       "コンビニ — 昼食",
+      "スーパー — 食料品",
+      "大家 — 2月分家賃",
+      "勤務先 — 1月分給与",
+      // 同じ日付のものは台帳に書いた順の逆
+      "Expenses:Rent (JPY)",
+      "Expenses:Food (JPY)",
+      "Income:Salary (JPY)",
+      "Assets:Bank:Yucho (JPY)",
     ]);
-    expect(screen.getByText("8 件 / 全 8 件")).toBeTruthy();
+    expect(screen.getByText("9 件 / 全 9 件")).toBeTruthy();
   });
 
   it("取引を開くと、その仕訳の posting が金額つきで見える", async () => {
@@ -97,9 +101,36 @@ describe("仕訳帳を見る", () => {
       .parentElement!;
     expect(
       within(entry)
-        .getAllByRole("row")
+        .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toEqual(["Assets:Bank:Yucho320000 JPY", "Income:Salary-320000 JPY"]);
+    ).toEqual(["Assets:Bank:Yucho320000JPY", "Income:Salary-320000JPY"]);
+  });
+
+  it("畳んだままでも、明細が何本あるかは点の数で分かる", async () => {
+    await openJournal();
+
+    const salary = screen.getByRole("button", { name: /1月分給与/ });
+    expect(within(salary).getByLabelText("明細 2 件")).toBeTruthy();
+    expect(salary.querySelectorAll(".dot")).toHaveLength(2);
+  });
+
+  it("残高の確認の金額は、仕訳の明細と同じ列に並ぶ", async () => {
+    await openJournal();
+
+    // 展開した明細の金額と、balance の金額が同じ組み方で出る
+    fireEvent.click(screen.getByRole("button", { name: /1月分給与/ }));
+    const posting = screen.getAllByRole("listitem").find((item) =>
+      item.classList.contains("posting"),
+    )!;
+    const balance = screen
+      .getAllByRole("listitem")
+      .find((item) => item.textContent?.startsWith("2025-02-10"))!;
+
+    for (const row of [posting, balance]) {
+      expect(row.querySelector(".cell-number")).toBeTruthy();
+      expect(row.querySelector(".cell-currency")?.textContent).toBe("JPY");
+    }
+    expect(balance.querySelector(".cell-number")?.textContent).toBe("230020");
   });
 
   it("台帳の題名が見出しになる", async () => {
@@ -116,9 +147,9 @@ describe("仕訳帳を絞り込む", () => {
 
     await waitFor(() => {
       expect(listedTitles()).toEqual([
-        "Expenses:Food (JPY)",
-        "スーパー — 食料品",
         "コンビニ — 昼食",
+        "スーパー — 食料品",
+        "Expenses:Food (JPY)",
       ]);
     });
   });
@@ -153,7 +184,7 @@ describe("仕訳帳を絞り込む", () => {
     fireEvent.click(screen.getByRole("button", { name: "条件を消す" }));
 
     await waitFor(() => {
-      expect(listedTitles()).toHaveLength(8);
+      expect(listedTitles()).toHaveLength(9);
     });
   });
 

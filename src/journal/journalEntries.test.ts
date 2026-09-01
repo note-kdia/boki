@@ -61,17 +61,20 @@ beforeAll(async () => {
 });
 
 describe("仕訳帳に並べる", () => {
-  it("取引も、口座を開いた記録も残高の確認も、同じ時系列に混ざって並ぶ", () => {
-    expect(entries.map((entry) => [entry.date, entry.badge])).toEqual([
-      ["2025-01-01", "open"],
-      ["2025-01-01", "open"],
-      ["2025-01-01", "open"],
-      ["2025-01-01", "open"],
-      ["2025-01-25", "*"],
-      ["2025-01-27", "*"],
-      ["2025-01-28", "*"],
-      ["2025-02-03", "!"],
+  it("取引も、口座を開いた記録も残高の確認も、新しい順に混ざって並ぶ", () => {
+    expect(
+      entries.map((entry) => [entry.date, entry.kind ?? entry.flag]),
+    ).toEqual([
       ["2025-02-10", "balance"],
+      ["2025-02-03", "!"],
+      ["2025-01-28", "*"],
+      ["2025-01-27", "*"],
+      ["2025-01-25", "*"],
+      // 同じ日付のものは台帳に書いた順の逆
+      ["2025-01-01", "open"],
+      ["2025-01-01", "open"],
+      ["2025-01-01", "open"],
+      ["2025-01-01", "open"],
     ]);
   });
 
@@ -89,10 +92,12 @@ describe("仕訳帳に並べる", () => {
   });
 
   it("取引でない行は、種別に応じて読める見出しになる", () => {
-    const balance = entries.at(-1)!;
-    const open = entries[0];
+    const balance = entries[0];
+    const open = entries.at(-1)!;
 
-    expect(balance.title).toBe("Assets:Bank:Yucho が 230020 JPY であること");
+    // 金額は posting と同じ列に並べたいので、見出しではなく units に載る
+    expect(balance.title).toBe("Assets:Bank:Yucho");
+    expect(balance.units).toEqual({ number: "230020", currency: "JPY" });
     expect(balance.postings).toEqual([]);
     expect(open.title).toBe("Assets:Bank:Yucho (JPY)");
   });
@@ -116,19 +121,19 @@ describe("仕訳帳を絞り込む", () => {
 
   it("口座で絞ると、その口座に触れた行だけが残る", () => {
     expect(titles(filterEntries(entries, { account: "Expenses:Food" }))).toEqual([
-      "Expenses:Food (JPY)",
-      "スーパー — 食料品",
       "コンビニ — 昼食",
+      "スーパー — 食料品",
+      "Expenses:Food (JPY)",
     ]);
   });
 
   it("親の口座で絞ると、その下の口座もまとめて残る", () => {
     expect(titles(filterEntries(entries, { account: "Expenses" }))).toEqual([
-      "Expenses:Food (JPY)",
-      "Expenses:Rent (JPY)",
-      "大家 — 2月分家賃",
-      "スーパー — 食料品",
       "コンビニ — 昼食",
+      "スーパー — 食料品",
+      "大家 — 2月分家賃",
+      "Expenses:Rent (JPY)",
+      "Expenses:Food (JPY)",
     ]);
   });
 
@@ -143,9 +148,9 @@ describe("仕訳帳を絞り込む", () => {
     });
 
     expect(titles(january)).toEqual([
-      "勤務先 — 1月分給与",
-      "大家 — 2月分家賃",
       "スーパー — 食料品",
+      "大家 — 2月分家賃",
+      "勤務先 — 1月分給与",
     ]);
   });
 

@@ -1,5 +1,7 @@
 import type {
+  AmountValue,
   DirectiveJson,
+  PostingCostJson,
   PostingJson,
   TypedValueJson,
 } from "../ledger/rustledger";
@@ -20,8 +22,12 @@ export type JournalEntry = {
   directive: DirectiveJson;
   /** 一覧の主行に出す見出し。transaction なら payee / narration。 */
   title: string;
-  /** 見出しの前に出す短い符号。transaction なら flag、他は directive 種別。 */
-  badge: string;
+  /** 取引の記号 (`*` や `!`)。取引でない行では空。 */
+  flag: string;
+  /** 取引でない行の directive 種別 (open, balance …)。取引では undefined。 */
+  kind?: string;
+  /** この行そのものが持つ金額。balance と price にはあり、取引にはない。 */
+  units?: AmountValue;
   tags: readonly string[];
   links: readonly string[];
   /** 展開して見せる posting。transaction 以外は空。 */
@@ -44,21 +50,27 @@ export type JournalCriteria = {
 };
 
 /**
- * directive を日付順の仕訳帳の行に均す。
+ * directive を仕訳帳の行に均し、新しいものが上に来るように向きを反転する。
+ * 家計簿で真っ先に見たいのは直近の出入りだから。
  *
- * 日付が同じものは台帳に現れた順を保つ。beancount は同日内の順序に意味を
- * 与えないが、書いた順に見えたほうが編集中に追いやすい。
+ * 並べ替えはしない。並びを決めるのは rustledger で、`Ledger.fromFiles` は
+ * 日付順に並べたものを返す。それはパースエラーのある台帳でも変わらない
+ * (include をまたいでも日付順になることを @rustledger/wasm 0.22.0 で確かめた)。
+ * ここで並べ直すと順序を決める場所が二つになるので、向きを返すだけにする。
+ * 仕訳帳の並びが崩れたら、原因はこの関数ではなく台帳の組み立て側にある。
+ *
+ * 反転なので、日付が同じ行はその日のなかで台帳に書いた順の逆に並ぶ。beancount は
+ * 同日内の順序に意味を与えないので、これは見え方の選択にすぎない。日付の順は
+ * `journalEntries.test.ts` が実際の台帳で押さえている。
  */
 export function toJournalEntries(
   directives: readonly DirectiveJson[],
 ): JournalEntry[] {
-  return directives
-    .map((directive, index) => toEntry(directive, index))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  return directives.map((directive, index) => toEntry(directive, index)).reverse();
 }
 
 function toEntry(directive: DirectiveJson, index: number): JournalEntry {
-  const { title, accounts, postings } = describe(directive);
+  const { title, accounts, postings, units } = describe(directive);
   const tags = "tags" in directive ? (directive.tags ?? []) : [];
   const links = "links" in directive ? (directive.links ?? []) : [];
 
@@ -67,7 +79,9 @@ function toEntry(directive: DirectiveJson, index: number): JournalEntry {
     date: directive.date,
     directive,
     title,
-    badge: directive.type === "transaction" ? directive.flag : directive.type,
+    flag: directive.type === "transaction" ? directive.flag : "",
+    kind: directive.type === "transaction" ? undefined : directive.type,
+    units,
     tags,
     links,
     postings,
@@ -83,11 +97,12 @@ function toEntry(directive: DirectiveJson, index: number): JournalEntry {
   };
 }
 
-/** 行の見出し・口座・posting を directive 種別ごとに取り出す。 */
+/** 行の見出し・口座・金額・posting を directive 種別ごとに取り出す。 */
 function describe(directive: DirectiveJson): {
   title: string;
   accounts: string[];
   postings: PostingJson[];
+  units?: AmountValue;
 } {
   switch (directive.type) {
     case "transaction":
@@ -99,10 +114,12 @@ function describe(directive: DirectiveJson): {
         postings: directive.postings,
       };
     case "balance":
+      // 金額は posting と同じ列に置きたいので、見出しには混ぜない
       return {
-        title: `${directive.account} が ${amountText(directive.amount)} であること`,
+        title: directive.account,
         accounts: [directive.account],
         postings: [],
+        units: directive.amount,
       };
     case "open":
       return {
@@ -137,9 +154,10 @@ function describe(directive: DirectiveJson): {
       return { title: directive.currency, accounts: [], postings: [] };
     case "price":
       return {
-        title: `${directive.currency} = ${amountText(directive.amount)}`,
+        title: directive.currency,
         accounts: [],
         postings: [],
+        units: directive.amount,
       };
     case "event":
       return {
@@ -171,11 +189,44 @@ function customValueText(value: TypedValueJson): string {
   return String(value.value);
 }
 
-export function amountText(amount: {
-  number: string;
-  currency: string;
-}): string {
+export function amountText(amount: AmountValue): string {
   return `${amount.number} ${amount.currency}`;
+}
+
+/**
+ * posting の原価と価格注記を beancount の書き方のまま組み立てる。
+ *
+ * 台帳のテキストと同じ形で見えるほうが、編集して直すときに迷わない。
+ * 一単位あたりは `{}`、総額は `{{}}`、価格注記は `@`。
+ */
+export function costText(posting: PostingJson): string {
+  const parts: string[] = [];
+  if (posting.cost) parts.push(braced(posting.cost));
+  if (posting.price) parts.push(`@ ${amountText(posting.price)}`);
+  return parts.join(" ");
+}
+
+function braced(cost: PostingCostJson): string {
+  const inside = [costNumberText(cost), cost.date, cost.label && `"${cost.label}"`]
+    .filter((part) => part !== undefined && part !== "")
+    .join(", ");
+  // 総額指定だけは二重の波括弧で書く
+  return cost.number?.kind === "total" ? `{{${inside}}}` : `{${inside}}`;
+}
+
+function costNumberText(cost: PostingCostJson): string {
+  const currency = cost.currency ?? "";
+  const number = cost.number;
+  if (number === undefined) return currency;
+
+  switch (number.kind) {
+    case "compound":
+      return `${number.per_unit} # ${number.total} ${currency}`;
+    case "per_unit_from_total":
+      return `${number.per_unit} ${currency}`;
+    default:
+      return `${number.value} ${currency}`;
+  }
 }
 
 /**

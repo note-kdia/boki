@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
-import type { PostingJson } from "../ledger/rustledger";
+import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import {
-  amountText,
   collectAccounts,
+  costText,
   filterEntries,
   toJournalEntries,
   type JournalCriteria,
@@ -14,6 +14,10 @@ import {
 
 /**
  * 仕訳帳。日付順に台帳の中身をそのまま並べ、取引は posting まで展開できる。
+ *
+ * 一覧全体が一枚の表になっていて、仕訳の行も展開した posting の行も同じ列に
+ * 乗る。金額の桁と勘定科目が仕訳をまたいで揃い、縦に読めるようにするため。
+ * 列は 日付 / フラグ / 摘要 (展開時は勘定科目) / 単位 / 原価 / 明細。
  *
  * 絞り込みの条件は URL に置く。リロードしても、他の画面から戻っても同じ
  * 見え方になり、条件をそのまま人に渡せる。
@@ -140,16 +144,16 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
 
-  const head = (
+  const cells = (
     <>
-      <time className="date" dateTime={entry.date}>
+      <time className="cell-date" dateTime={entry.date}>
         {entry.date}
       </time>
-      <span className={`badge badge-${entry.directive.type}`}>
-        {entry.badge}
+      <span className="cell-flag">
+        {entry.kind ? <span className="kind">{entry.kind}</span> : entry.flag}
       </span>
-      <span className="title">{entry.title}</span>
-      <span className="marks">
+      <span className="cell-main">
+        <span className="title">{entry.title}</span>
         {entry.tags.map((tag) => (
           <span key={tag} className="tag">
             #{tag}
@@ -161,6 +165,9 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
           </span>
         ))}
       </span>
+      <Units units={entry.units} />
+      <span className="cell-cost" />
+      <PostingCount count={expandable ? entry.postings.length : 0} />
     </>
   );
 
@@ -169,39 +176,65 @@ function EntryRow({ entry }: { entry: JournalEntry }) {
       {expandable ? (
         <button
           type="button"
-          className="entry-head"
+          className="row entry-head"
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
-          {head}
+          {cells}
         </button>
       ) : (
-        <div className="entry-head">{head}</div>
+        <div className="row entry-head">{cells}</div>
       )}
-      {expandable && expanded && <PostingTable postings={entry.postings} />}
+      {expandable && expanded && (
+        <ul className="postings">
+          {entry.postings.map((posting, index) => (
+            <PostingRow key={`${posting.account}-${index}`} posting={posting} />
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
 
-function PostingTable({ postings }: { postings: readonly PostingJson[] }) {
+function PostingRow({ posting }: { posting: PostingJson }) {
   return (
-    <table className="postings">
-      <tbody>
-        {postings.map((posting, index) => (
-          <tr key={`${posting.account}-${index}`}>
-            <td className="posting-account">
-              {posting.flag && <span className="badge">{posting.flag}</span>}
-              {posting.account}
-            </td>
-            <td className="amount">
-              {posting.units ? amountText(posting.units) : ""}
-            </td>
-            <td className="annotation">
-              {posting.price && `@ ${amountText(posting.price)}`}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <li className="row posting">
+      {/* 日付は空のまま置く。列を詰めると下の行と桁がずれる */}
+      <span className="cell-date" />
+      <span className="cell-flag">{posting.flag}</span>
+      <span className="cell-main account">{posting.account}</span>
+      <Units units={posting.units} />
+      <span className="cell-cost">{costText(posting)}</span>
+      <span className="cell-postings" />
+    </li>
+  );
+}
+
+/**
+ * 単位の列。数値と通貨は別の桁に置く。`320000 JPY` を一塊で右に寄せると、
+ * 通貨の綴りの長さで数字の桁がずれてしまうため。
+ * 金額の無い行でも桁だけは置く。列は行をまたいで同じ幅で並ぶ。
+ */
+function Units({ units }: { units?: AmountValue }) {
+  return (
+    <>
+      <span className="cell-number">{units?.number}</span>
+      <span className="cell-currency">{units?.currency}</span>
+    </>
+  );
+}
+
+/**
+ * 明細の列。畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ
+ * (Fava と同じ見せ方)。
+ */
+function PostingCount({ count }: { count: number }) {
+  if (count === 0) return <span className="cell-postings" />;
+  return (
+    <span className="cell-postings" aria-label={`明細 ${count} 件`}>
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} className="dot" />
+      ))}
+    </span>
   );
 }
