@@ -16,6 +16,8 @@ export type {
   AmountValue,
   BeancountError,
   DirectiveJson,
+  EditorCompletion,
+  EditorCompletionResult,
   FileMap,
   LedgerOptions,
   PostingCostJson,

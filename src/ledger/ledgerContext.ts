@@ -1,6 +1,10 @@
 import { createContext, useContext } from "react";
 
-import type { BeancountError, FileMap } from "./rustledger";
+import type {
+  BeancountError,
+  EditorCompletionResult,
+  FileMap,
+} from "./rustledger";
 import type { LedgerSnapshot } from "./worker/protocol";
 
 /**
@@ -36,6 +40,16 @@ export type LedgerContextValue = {
    * 変えない。エディタが下線を引くためだけのもの。
    */
   check(path: string, content: string): Promise<BeancountError[]>;
+  /**
+   * 書きかけのテキストの、ある位置に入れられるものを挙げる。挙がるのは
+   * 保存済みの台帳を横断した候補なので、書いたばかりの open はまだ入らない。
+   * 行と桁は 0 から数える。
+   */
+  complete(
+    source: string,
+    line: number,
+    character: number,
+  ): Promise<EditorCompletionResult>;
 };
 
 export const LedgerContext = createContext<LedgerContextValue | undefined>(

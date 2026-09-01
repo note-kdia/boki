@@ -1,6 +1,7 @@
 import type {
   BeancountError,
   DirectiveJson,
+  EditorCompletionResult,
   FileMap,
   LedgerOptions,
   QueryResult,
@@ -47,6 +48,12 @@ export type LedgerRequest =
    * 差し替えないので、保存していない内容が仕訳帳や残高に漏れない。
    */
   | { type: "check"; files: FileMap; entryPoint: string }
+  /**
+   * 書きかけのテキストの、ある位置に入れられるものを挙げる。直近に組んだ
+   * 台帳を横断して見るので、別のファイルで open した勘定科目も挙がる。
+   * 行と桁は 0 から数える (rustledger の数え方に合わせる)。
+   */
+  | { type: "complete"; source: string; line: number; character: number }
   /** 直近に組んだ台帳に BQL を投げる。 */
   | { type: "query"; queryString: string }
   /** 直近に組んだ台帳の口座残高を返す。 */
@@ -56,6 +63,7 @@ export type LedgerResponse =
   | { type: "snapshot"; snapshot: LedgerSnapshot }
   | { type: "queryResult"; result: QueryResult }
   | { type: "errors"; errors: BeancountError[] }
+  | { type: "completions"; result: EditorCompletionResult }
   /** 要求を処理できなかった。message はそのまま利用者に見せられる文言。 */
   | { type: "failure"; message: string };
 

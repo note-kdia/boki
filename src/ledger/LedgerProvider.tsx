@@ -8,7 +8,11 @@ import {
   type LedgerResources,
 } from "./ledgerResources";
 import { createRebuildScheduler } from "./rebuildScheduler";
-import type { BeancountError, FileMap } from "./rustledger";
+import type {
+  BeancountError,
+  EditorCompletionResult,
+  FileMap,
+} from "./rustledger";
 
 /**
  * 台帳を読み込み、画面に配る。
@@ -23,6 +27,13 @@ type Rebuild = (path: string, content: string) => Promise<void>;
 /** 書きかけのテキストの誤りを見る処理。読み込みが済んでから差し込まれる。 */
 type Check = (path: string, content: string) => Promise<BeancountError[]>;
 
+/** 補完の候補を挙げる処理。読み込みが済んでから差し込まれる。 */
+type Complete = (
+  source: string,
+  line: number,
+  character: number,
+) => Promise<EditorCompletionResult>;
+
 export type LedgerProviderProps = {
   children: ReactNode;
   open?: () => Promise<LedgerResources>;
@@ -36,6 +47,7 @@ export function LedgerProvider({
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
   const inspect = useRef<Check | undefined>(undefined);
+  const suggest = useRef<Complete | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +90,8 @@ export function LedgerProvider({
       // 書きかけのファイルだけを差し替えて組む。保存も置き換えもしない。
       inspect.current = (path, content) =>
         client.check({ ...latest, [path]: content }, entryPoint);
+      suggest.current = (source, line, character) =>
+        client.complete(source, line, character);
 
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
@@ -92,6 +106,7 @@ export function LedgerProvider({
       cancelled = true;
       rebuild.current = undefined;
       inspect.current = undefined;
+      suggest.current = undefined;
       void started
         .then((scheduler) => scheduler.cancel())
         // 開けたものは、読み込みに失敗していても閉じる
@@ -119,6 +134,13 @@ export function LedgerProvider({
             throw new Error("台帳がまだ読み込まれていないので確かめられません");
           }
           return await look(path, content);
+        },
+        complete: async (source, line, character) => {
+          const list = suggest.current;
+          if (list === undefined) {
+            throw new Error("台帳がまだ読み込まれていないので候補を出せません");
+          }
+          return await list(source, line, character);
         },
       }}
     >

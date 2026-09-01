@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { autocompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
@@ -18,6 +19,7 @@ import type { BeancountError, FileMap } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { beancount } from "./beancountLanguage";
+import { beancountCompletions } from "./completion";
 
 /**
  * 台帳のテキストを直に書く画面。
@@ -137,7 +139,7 @@ function FileEditor({
   onUnsavedChange: (unsaved: boolean) => void;
   m: Messages;
 }) {
-  const { save, check } = useLedger();
+  const { save, check, complete } = useLedger();
   const host = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
   /** 最後に保存したテキスト。ここと違えば書きかけ。 */
@@ -212,13 +214,15 @@ function FileEditor({
   // エディタは作り直さないので、外から来るものは ref 越しに最新を見る
   const latestCommit = useRef(commit);
   const latestInspect = useRef(inspect);
+  const latestComplete = useRef(complete);
   const notify = useRef(onUnsavedChange);
   const initial = useRef(text);
   useEffect(() => {
     latestCommit.current = commit;
     latestInspect.current = inspect;
+    latestComplete.current = complete;
     notify.current = onUnsavedChange;
-  }, [commit, inspect, onUnsavedChange]);
+  }, [commit, complete, inspect, onUnsavedChange]);
 
   useEffect(() => {
     const parent = host.current;
@@ -246,6 +250,13 @@ function FileEditor({
           history(),
           indentUnit.of("  "),
           beancount(),
+          autocompletion({
+            override: [
+              beancountCompletions((source, line, character) =>
+                latestComplete.current(source, line, character),
+              ),
+            ],
+          }),
           keymap.of([
             {
               key: "Mod-s",

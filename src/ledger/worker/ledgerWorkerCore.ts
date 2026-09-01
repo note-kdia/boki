@@ -97,6 +97,15 @@ export function createLedgerWorkerCore(
             return build(request.files, request.entryPoint, request.cache);
           case "check":
             return check(request.files, request.entryPoint);
+          case "complete":
+            return withCurrent((ledger) => ({
+              type: "completions",
+              result: ledger.getCompletions(
+                request.source,
+                request.line,
+                request.character,
+              ),
+            }));
           case "query":
             return withCurrent((ledger) => ({
               type: "queryResult",

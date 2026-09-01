@@ -2,6 +2,11 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  currentCompletions,
+  acceptCompletion,
+  startCompletion,
+} from "@codemirror/autocomplete";
 import { forEachDiagnostic } from "@codemirror/lint";
 import { EditorView } from "@codemirror/view";
 
@@ -184,6 +189,46 @@ describe("台帳のテキストを書く", () => {
     // 見出しの行から始まり、posting の最後の行で終わる
     expect(doc.line(problem.line).text).toContain("1月分給与");
     expect(doc.line(problem.endLine).text).toContain("Income:Bonus");
+  });
+
+  it("posting の勘定科目は、別のファイルで open したものまで候補に出る", async () => {
+    renderApp(openTestLedger);
+    await waitForEditor();
+
+    // 入口ファイルに書きかけの取引を足す。勘定科目は accounts.beancount で
+    // open してあるもので、この main.beancount には現れない。
+    type(`${editor().state.doc.toString()}\n2025-02-05 * "大家" "3月分家賃"\n  Ex`);
+    const view = editor();
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      startCompletion(view);
+    });
+
+    await waitFor(() => {
+      expect(currentCompletions(editor().state).map((c) => c.label)).toContain(
+        "Expenses:Rent",
+      );
+    });
+
+    // 区分まで書いてから選ぶと、続きだけが入って勘定科目が積み上がらない
+    type(`${editor().state.doc.toString().replace(/ {2}Ex$/, "  Expenses:R")}`);
+    const written = editor();
+    act(() => {
+      written.dispatch({ selection: { anchor: written.state.doc.length } });
+      startCompletion(written);
+    });
+    await waitFor(() => {
+      expect(currentCompletions(editor().state).map((c) => c.label)).toContain(
+        "Rent",
+      );
+    });
+
+    // CodeMirror は候補が出た直後の確定を弾く (誤って選ばないための間合い)
+    await new Promise((wake) => setTimeout(wake, 100));
+    act(() => {
+      acceptCompletion(editor());
+    });
+    expect(editor().state.doc.toString()).toMatch(/\n {2}Expenses:Rent$/);
   });
 
   it("未保存のままファイルを切り替えるときは、捨ててよいか尋ねる", async () => {
