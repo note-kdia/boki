@@ -122,7 +122,8 @@ body {
  * 列: 日付 / フラグ / 摘要・勘定科目 / 単位 (数値・通貨) / 原価 / 明細
  */
 .journal {
-  --col-date: 6.5rem;
+  /* YYYY-MM-DD がちょうど収まる幅。余らせるとフラグの左だけ空いて見える */
+  --col-date: 5.6rem;
   /* open や balance の綴りが収まる幅。ここが溢れると右の桁が全部ずれる */
   --col-flag: 5rem;
   --col-number: 7.5rem;
@@ -245,9 +246,11 @@ button.row:hover {
   margin-left: 0.6rem;
 }
 
+/* 展開した明細は、仕訳の行と地の色で分ける (明るさだけで、色味は足さない) */
 .postings {
-  margin: 0 0 0.3rem;
-  padding: 0;
+  margin: 0;
+  padding: 0.15rem 0;
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
   list-style: none;
 }
 
@@ -258,6 +261,11 @@ button.row:hover {
 
 .posting .cell-main {
   padding-left: 1rem;
+}
+
+/* 展開した明細の金額は、仕訳そのものの行より一段落として読ませる */
+.posting .cell-number {
+  color: color-mix(in srgb, var(--fg) 70%, var(--bg));
 }
 
 .errors {
