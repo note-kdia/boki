@@ -100,7 +100,8 @@ function EditorPane({
               >
                 {candidate}
                 {candidate === entryPoint && (
-                  <span className="badge">{m.editor.entryPoint}</span>
+                  // 入口ファイルの目印。beancount の綴りのままにして訳さない
+                  <span className="badge">main</span>
                 )}
               </button>
             </li>

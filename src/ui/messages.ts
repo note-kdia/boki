@@ -41,7 +41,6 @@ const en = {
   },
   editor: {
     files: "Files",
-    entryPoint: "entry",
     save: "Save",
     saving: "Saving…",
     discard: "Discard the unsaved changes to this file?",
@@ -92,7 +91,6 @@ const ja: Messages = {
   },
   editor: {
     files: "ファイル",
-    entryPoint: "入口",
     save: "保存",
     saving: "保存中…",
     discard: "このファイルの未保存の変更を捨てますか？",

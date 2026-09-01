@@ -461,8 +461,9 @@ button.row:hover {
   font-weight: 600;
 }
 
-/* 入口ファイルだけは、一覧の中でそうと分かるようにする */
+/* 入口ファイルだけは、一覧の中でそうと分かるようにする (行の右端に置く) */
 .badge {
+  margin-left: auto;
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 400;
