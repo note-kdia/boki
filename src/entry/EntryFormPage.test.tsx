@@ -295,7 +295,7 @@ describe("書き損じたとき", () => {
 
     expect(await screen.findByText(/保存しました/)).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: /誤り/ }).textContent,
+      screen.getByRole("link", { name: /エラー/ }).textContent,
     ).toContain("1");
   });
 });
@@ -415,7 +415,7 @@ describe("残高を確認する", () => {
     expect(await readInEditor("main.beancount")).toContain(
       "2025-01-29 balance Assets:Bank:Yucho 315800 JPY",
     );
-    expect(screen.getByRole("link", { name: /誤り/ }).textContent).toBe("誤り");
+    expect(screen.getByRole("link", { name: /エラー/ }).textContent).toBe("エラー");
   });
 
   it("食い違っていても記録は残り、誤りとして知らされる", async () => {
@@ -429,7 +429,7 @@ describe("残高を確認する", () => {
     saveEntry();
 
     expect(await screen.findByText(/保存しました/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /誤り/ }).textContent).toContain(
+    expect(screen.getByRole("link", { name: /エラー/ }).textContent).toContain(
       "1",
     );
   });

@@ -138,7 +138,7 @@ const ja: Messages = {
     balances: "残高",
     newEntry: "記入",
     editor: "エディタ",
-    errors: "誤り",
+    errors: "エラー",
     options: "オプション",
   },
   status: {
