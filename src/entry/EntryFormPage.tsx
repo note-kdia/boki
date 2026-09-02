@@ -347,27 +347,30 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               value={form.date}
               onChange={(event) => update({ date: event.target.value })}
               onBlur={() => touch("date")}
-            aria-invalid={invalid("date")}
+              aria-invalid={invalid("date")}
             />
           </label>
 
           {form.kind === "transaction" ? (
             <>
-              <fieldset className="entry-choice entry-flag">
-                <legend>{m.entry.flag}</legend>
-                {(["*", "!"] as const).map((flag) => (
-                  <label key={flag}>
-                    <input
-                      type="radio"
-                      name="flag"
-                      value={flag}
-                      checked={form.flag === flag}
-                      onChange={() => update({ flag })}
-                    />
-                    {flag === "*" ? m.entry.cleared : m.entry.pending}
-                  </label>
-                ))}
-              </fieldset>
+              <div className="entry-flag">
+                {/* 記号は二つしかないので、押すたびに入れ替わる一つのボタンにする。
+                    出るのは台帳に書かれる記号そのもの。名前は読み上げに残す */}
+                <span>{m.entry.flag}</span>
+                <button
+                  type="button"
+                  className="entry-flag-toggle"
+                  aria-pressed={form.flag === "*"}
+                  aria-label={
+                    form.flag === "*" ? m.entry.cleared : m.entry.pending
+                  }
+                  onClick={() =>
+                    update({ flag: form.flag === "*" ? "!" : "*" })
+                  }
+                >
+                  {form.flag}
+                </button>
+              </div>
               <label className="wide">
                 {m.entry.payee}
                 <input
@@ -375,7 +378,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.payee}
                   onChange={(event) => update({ payee: event.target.value })}
                   onBlur={() => touch("payee")}
-            aria-invalid={invalid("payee")}
+                  aria-invalid={invalid("payee")}
                 />
               </label>
               <label className="wide">
@@ -384,7 +387,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.narration}
                   onChange={(event) => update({ narration: event.target.value })}
                   onBlur={() => touch("narration")}
-            aria-invalid={invalid("narration")}
+                  aria-invalid={invalid("narration")}
                 />
               </label>
             </>
@@ -396,7 +399,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 value={form.account}
                 onChange={(event) => update({ account: event.target.value })}
                 onBlur={() => touch("account")}
-            aria-invalid={invalid("account")}
+                aria-invalid={invalid("account")}
               />
             </label>
           )}
@@ -408,7 +411,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 value={form.currencies}
                 onChange={(event) => update({ currencies: event.target.value })}
                 onBlur={() => touch("currencies")}
-            aria-invalid={invalid("currencies")}
+                aria-invalid={invalid("currencies")}
               />
             </label>
           )}
@@ -421,7 +424,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               value={form.source}
               onChange={(event) => update({ source: event.target.value })}
               onBlur={() => touch("source")}
-            aria-invalid={invalid("source")}
+              aria-invalid={invalid("source")}
             />
           </label>
         )}
@@ -435,7 +438,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.amount}
                   onChange={(event) => update({ amount: event.target.value })}
                   onBlur={() => touch("amount")}
-            aria-invalid={invalid("amount")}
+                  aria-invalid={invalid("amount")}
                 />
               </label>
               <label>
@@ -445,7 +448,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.currency}
                   onChange={(event) => update({ currency: event.target.value })}
                   onBlur={() => touch("currency")}
-            aria-invalid={invalid("currency")}
+                  aria-invalid={invalid("currency")}
                 />
               </label>
             </>
@@ -475,7 +478,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { account: event.target.value })
                         }
                         onBlur={() => touch(`account:${index}`)}
-                      aria-invalid={invalid(`account:${index}`)}
+                        aria-invalid={invalid(`account:${index}`)}
                       />
                     </td>
                     <td>
@@ -487,7 +490,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { amount: event.target.value })
                         }
                         onBlur={() => touch(`amount:${index}`)}
-                      aria-invalid={invalid(`amount:${index}`)}
+                        aria-invalid={invalid(`amount:${index}`)}
                       />
                     </td>
                     <td>
@@ -499,7 +502,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { currency: event.target.value })
                         }
                         onBlur={() => touch(`currency:${index}`)}
-                      aria-invalid={invalid(`currency:${index}`)}
+                        aria-invalid={invalid(`currency:${index}`)}
                       />
                     </td>
                     <td>
@@ -540,7 +543,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.tags}
                   onChange={(event) => update({ tags: event.target.value })}
                   onBlur={() => touch("tags")}
-            aria-invalid={invalid("tags")}
+                  aria-invalid={invalid("tags")}
                 />
               </label>
               <label>
@@ -549,7 +552,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.links}
                   onChange={(event) => update({ links: event.target.value })}
                   onBlur={() => touch("links")}
-            aria-invalid={invalid("links")}
+                  aria-invalid={invalid("links")}
                 />
               </label>
             </div>

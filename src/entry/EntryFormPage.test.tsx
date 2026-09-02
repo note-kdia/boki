@@ -193,6 +193,30 @@ describe("一件書いて台帳に入れる", () => {
   });
 });
 
+describe("記号を切り替える", () => {
+  it("押すと未確定になり、台帳にも ! で書かれる", async () => {
+    await openForm();
+
+    // 既定は確定 (*)。押すと未確定 (!) に入れ替わる
+    fireEvent.click(screen.getByRole("button", { name: "確定" }));
+
+    fill({
+      date: "2025-02-05",
+      narration: "コンビニ",
+      postings: [
+        { account: "Expenses:Food", amount: "500", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      '2025-02-05 ! "コンビニ"',
+    );
+  });
+});
+
 describe("書き損じたとき", () => {
   it("勘定科目の綴りが違えば、その欄に直し方が出て保存されない", async () => {
     await openForm();

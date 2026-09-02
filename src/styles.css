@@ -612,25 +612,32 @@ button.row:hover {
   outline-offset: -2px;
 }
 
-.entry-choice {
-  margin: 0;
-  padding: 0 0.5rem 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-
-.entry-choice legend {
+/* 記号。他の欄と同じ「小さな見出し + 本体」の二段にして頭を揃える */
+.entry-flag {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
   color: var(--muted);
   font-size: 0.8rem;
 }
 
-.entry-choice label {
-  display: inline-flex;
-  flex-direction: row;
+/* 入力欄と同じ枠・同じ内寸にして、隣の欄と高さを揃える */
+.entry-flag-toggle {
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
-  margin-right: 0.5rem;
+  justify-content: center;
+  min-width: 2.5rem;
+  /* 日付の欄は入力欄の中で行の高さを詰めるので、こちらも上下を薄くして揃える */
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  /* 記号そのものが状態を示すので、色は分けない */
   color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+  line-height: 1.6;
+  cursor: pointer;
 }
 
 .entry-postings {
