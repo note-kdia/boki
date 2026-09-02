@@ -536,3 +536,164 @@ button.row:hover {
 .editor-host .cm-cursor {
   border-left-color: var(--fg);
 }
+
+/*
+ * 記入のフォーム。台帳のテキストに近い並び (日付・記号・支払先・摘要、その下に
+ * 明細) にして、書いた結果がどうテキストになるかを想像しやすくする。
+ */
+.entry-form {
+  max-width: 44rem;
+  padding-top: 1rem;
+}
+
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.entry-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.entry-form input,
+.entry-form select {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.entry-head label:nth-child(3),
+.entry-head label:nth-child(4) {
+  flex: 1 1 12rem;
+}
+
+.entry-flag {
+  margin: 0;
+  padding: 0 0.5rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.entry-flag legend {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.entry-flag label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.5rem;
+  color: var(--fg);
+}
+
+.entry-postings {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+}
+
+.entry-postings th {
+  padding-bottom: 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.entry-postings td {
+  padding: 0.15rem 0.4rem 0.15rem 0;
+  vertical-align: top;
+}
+
+.entry-postings td input {
+  width: 100%;
+}
+
+.entry-postings tr td:nth-child(1) {
+  width: 50%;
+}
+
+.entry-postings tr td:nth-child(2) {
+  width: 22%;
+}
+
+.entry-postings td input[inputmode="decimal"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+}
+
+.entry-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
+.entry-labels label {
+  flex: 1 1 12rem;
+}
+
+.entry-labels .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.entry-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.entry-bar button[type="submit"] {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--toggle-on);
+  border-radius: 4px;
+  background: var(--toggle-on);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.entry-bar button[type="submit"]:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  color: var(--muted);
+  cursor: default;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.field-error {
+  margin: 0.1rem 0 0;
+  color: var(--error);
+  font-size: 0.8rem;
+}
+
+.entry-form .notice ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}

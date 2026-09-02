@@ -5,6 +5,7 @@ import { useLedger } from "./ledger/ledgerContext";
 import { useRayOptions } from "./ledger/useRayOptions";
 import { useMessages } from "./ui/useMessages";
 import { EditorPage } from "./editor/EditorPage";
+import { EntryFormPage } from "./entry/EntryFormPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
 import { JournalPage } from "./journal/JournalPage";
 import { OptionsPage } from "./options/OptionsPage";
@@ -30,6 +31,7 @@ export function App() {
         <h1>{snapshot?.options.title ?? "ray"}</h1>
         <nav>
           <NavLink to="/journal">{m.nav.journal}</NavLink>
+          <NavLink to="/new">{m.nav.newEntry}</NavLink>
           <NavLink to="/editor">{m.nav.editor}</NavLink>
           <NavLink to="/errors">
             {m.nav.errors}
@@ -43,6 +45,7 @@ export function App() {
       <main>
         <Routes>
           <Route path="/journal" element={<JournalPage />} />
+          <Route path="/new" element={<EntryFormPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
           <Route path="/options" element={<OptionsPage />} />

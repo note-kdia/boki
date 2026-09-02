@@ -120,8 +120,11 @@ plans/options.md に予約してあるもののうち `default_file` (書き込�
 
 ## 段取り
 
-1. `EntryDraft` と `validateDraft`、フォーマッタ、挿入、`addEntry` (画面なし)
-2. 汎用の複式入力フォームと文言 (en / ja)、`default_file`
+1. `EntryDraft` と `validateDraft`、フォーマッタ、挿入、`addEntry` (画面なし) — 済
+2. 汎用の複式入力フォームと文言 (en / ja)、`default_file` — 済
+
+書いたものは `src/entry/` に揃えてある。候補 (勘定科目・通貨・支払先・タグ) は
+台帳の directive から作り、`includedFiles` で書き込み先の候補を絞る。
 
 ## 今回やらないこと
 

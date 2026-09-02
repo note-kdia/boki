@@ -19,6 +19,7 @@ export const DEFAULT_LOCALE: Locale = "en";
 const en = {
   nav: {
     journal: "Journal",
+    newEntry: "New entry",
     editor: "Editor",
     errors: "Errors",
     options: "Options",
@@ -38,6 +39,43 @@ const en = {
     empty: "No entries match these filters.",
     postings: (count: number) =>
       count === 1 ? "1 posting" : `${count} postings`,
+  },
+  entry: {
+    date: "Date",
+    flag: "Flag",
+    cleared: "Cleared",
+    pending: "Pending",
+    payee: "Payee",
+    narration: "Narration",
+    tags: "Tags",
+    links: "Links",
+    labelsHint: "Separate with spaces. ASCII only.",
+    account: "Account",
+    amount: "Amount",
+    currency: "Currency",
+    amountHint: "Leave one amount empty to let beancount balance the entry.",
+    addPosting: "Add a posting",
+    removePosting: "Remove this posting",
+    file: "Write to",
+    save: "Save",
+    saving: "Saving…",
+    savedTo: (file: string) => `Saved to ${file}.`,
+    ledgerBroken:
+      "The ledger text cannot be parsed, so nothing was written. Fix it in the editor first.",
+    generatedBroken:
+      "ray wrote text the ledger could not read. This is a bug in ray; nothing was saved.",
+    problems: {
+      missing: "Fill this in.",
+      date_format: "Write a real date as YYYY-MM-DD.",
+      account_name:
+        "Start with Assets, Liabilities, Equity, Income or Expenses, and capitalise each part.",
+      amount_number: "Write a number.",
+      currency_name: "Write a currency code in capitals, such as JPY.",
+      label_name: "Use letters, digits, - _ / . only.",
+      quote_or_newline: "Double quotes and line breaks cannot be written.",
+      too_few_postings: "An entry needs at least two postings.",
+      too_many_blank_amounts: "Only one amount may be left empty.",
+    },
   },
   editor: {
     files: "Files",
@@ -70,6 +108,7 @@ export type Messages = typeof en;
 const ja: Messages = {
   nav: {
     journal: "仕訳帳",
+    newEntry: "記入",
     editor: "エディタ",
     errors: "誤り",
     options: "オプション",
@@ -88,6 +127,43 @@ const ja: Messages = {
     count: (shown, total) => `${shown} 件 / 全 ${total} 件`,
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,
+  },
+  entry: {
+    date: "日付",
+    flag: "記号",
+    cleared: "確定",
+    pending: "未確定",
+    payee: "支払先",
+    narration: "摘要",
+    tags: "タグ",
+    links: "リンク",
+    labelsHint: "空白で区切ります。ASCII の字だけ書けます。",
+    account: "勘定科目",
+    amount: "金額",
+    currency: "通貨",
+    amountHint: "金額を一つ空けておくと、帳尻は beancount が合わせます。",
+    addPosting: "明細を足す",
+    removePosting: "この明細を消す",
+    file: "書き込み先",
+    save: "保存",
+    saving: "保存中…",
+    savedTo: (file) => `${file} に保存しました。`,
+    ledgerBroken:
+      "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",
+    generatedBroken:
+      "ray が書いたテキストを台帳が読めませんでした。ray の不具合です。保存はしていません。",
+    problems: {
+      missing: "入力してください。",
+      date_format: "YYYY-MM-DD の形で、実在する日付を書いてください。",
+      account_name:
+        "Assets・Liabilities・Equity・Income・Expenses のいずれかで始め、区分の頭は大文字にしてください。",
+      amount_number: "数を書いてください。",
+      currency_name: "JPY のように、大文字の通貨コードを書いてください。",
+      label_name: "英数字と - _ / . だけ使えます。",
+      quote_or_newline: "ダブルクォートと改行は書けません。",
+      too_few_postings: "明細は二つ以上要ります。",
+      too_many_blank_amounts: "金額を空けられる明細は一つだけです。",
+    },
   },
   editor: {
     files: "ファイル",
