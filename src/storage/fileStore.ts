@@ -1,5 +1,6 @@
 import type { FileMap } from "../ledger/rustledger";
 import { isNotFound, openLedgerFs, type LedgerFs } from "./fs";
+import { openRepository, type Repository } from "./repository";
 import {
   FILES_STORE,
   META_STORE,
@@ -18,6 +19,9 @@ import { SAMPLE_ENTRY_POINT, SAMPLE_LEDGER } from "./sampleLedger";
  * 置き場所は fs (`fs.ts`)。台帳一式を一つのディレクトリとして持つので、
  * 履歴を git で持てるし、そのディレクトリだけで台帳として完結する。
  * 入口ファイルもディレクトリの中の `ray.json` に書く。
+ *
+ * 書き込みはそのまま履歴の一こまになる (`repository.ts`)。呼ぶ側から見れば
+ * ただの保存で、git は履歴を見にいくまで表に出ない。
  */
 
 export type LedgerFile = {
@@ -44,13 +48,16 @@ const MIGRATED_KEY = "migratedToFs";
 export type FileStore = {
   /** 全ファイルをパス昇順で返す。 */
   list(): Promise<LedgerFile[]>;
+  /** 台帳の履歴。 */
+  history: Repository;
   read(path: string): Promise<LedgerFile | undefined>;
   /** `Ledger.fromFiles` にそのまま渡せる形で全ファイルを返す。 */
   readAll(): Promise<FileMap>;
-  write(path: string, content: string): Promise<void>;
+  /** `note` は履歴に残す言葉。省くと操作から作る。 */
+  write(path: string, content: string, note?: string): Promise<void>;
   /** 複数ファイルをまとめて書く。インポートと初期投入で使う。 */
-  writeAll(files: FileMap): Promise<void>;
-  remove(path: string): Promise<void>;
+  writeAll(files: FileMap, note?: string): Promise<void>;
+  remove(path: string, note?: string): Promise<void>;
   getEntryPoint(): Promise<string | undefined>;
   setEntryPoint(path: string): Promise<void>;
   /**
@@ -64,15 +71,51 @@ export type FileStore = {
   close(): void;
 };
 
-export async function openFileStore(name = "ray"): Promise<FileStore> {
+export type FileStoreOptions = {
+  /**
+   * 履歴の持ち方。テストから偽物を差し込むためにここで受ける
+   * (`LedgerProvider` の `open` と同じ理由)。
+   */
+  openHistory?: (fs: LedgerFs) => Repository;
+  /**
+   * 履歴を残せなかったときに呼ばれる。保存そのものは成功しているので、
+   * ここで止めない。履歴が一つ欠けるより、書いたテキストが消えるほうが重い。
+   */
+  onHistoryFailure?: (error: unknown) => void;
+};
+
+export async function openFileStore(
+  name = "ray",
+  options: FileStoreOptions = {},
+): Promise<FileStore> {
   const db = await openDatabase(name);
-  const store = createFileStore(openLedgerFs(name), db);
+  const fs = openLedgerFs(name);
+  const store = createFileStore(fs, db, options);
   await migrateFromDatabase(store, db);
   return store;
 }
 
-function createFileStore(fs: LedgerFs, db: IDBDatabase): FileStore {
+function createFileStore(
+  fs: LedgerFs,
+  db: IDBDatabase,
+  {
+    openHistory = openRepository,
+    onHistoryFailure = (error) => console.error(error),
+  }: FileStoreOptions,
+): FileStore {
   const { promises: files } = fs;
+  const history = openHistory(fs);
+
+  /** 書いたものを履歴に残す。残せなくても保存は成功として返す。 */
+  const record = async (note: string) => {
+    try {
+      await history.commit(note);
+    } catch (error) {
+      onHistoryFailure(
+        new Error(`履歴に残せませんでした: ${note}`, { cause: error }),
+      );
+    }
+  };
 
   const readConfig = async (): Promise<Record<string, unknown>> => {
     let text: string;
@@ -99,6 +142,8 @@ function createFileStore(fs: LedgerFs, db: IDBDatabase): FileStore {
   };
 
   return {
+    history,
+
     async list() {
       const paths = await ledgerPaths(files);
       const found = await Promise.all(paths.map((path) => readFile(files, path)));
@@ -116,23 +161,27 @@ function createFileStore(fs: LedgerFs, db: IDBDatabase): FileStore {
       return Object.fromEntries(listed.map((f) => [f.path, f.content]));
     },
 
-    write(path, content) {
-      return writeFile(path, content);
+    async write(path, content, note) {
+      await writeFile(path, content);
+      await record(note ?? `${path} を保存`);
     },
 
-    async writeAll(map) {
-      for (const [path, content] of Object.entries(map)) {
-        await writeFile(path, content);
+    async writeAll(map, note) {
+      const paths = Object.keys(map);
+      for (const path of paths) {
+        await writeFile(path, map[path]);
       }
+      await record(note ?? `${paths.length} ファイルを保存`);
     },
 
-    async remove(path) {
+    async remove(path, note) {
       try {
         await files.unlink(`/${path}`);
       } catch (error) {
         // 消したいものが無いのは、消えている状態に変わりないので通す
         if (!isNotFound(error)) throw error;
       }
+      await record(note ?? `${path} を削除`);
     },
 
     async getEntryPoint() {
@@ -144,6 +193,7 @@ function createFileStore(fs: LedgerFs, db: IDBDatabase): FileStore {
       // 読めなかったキーも書き戻す。後から足した設定を消さないため
       const config = { ...(await readConfig()), entryPoint: path };
       await writeFile(CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`);
+      await record(`入口ファイルを ${path} にする`);
     },
 
     async getSeededSample() {
@@ -298,7 +348,7 @@ export async function seedSampleLedger(store: FileStore): Promise<boolean> {
 }
 
 async function installSample(store: FileStore): Promise<void> {
-  await store.writeAll(SAMPLE_LEDGER);
+  await store.writeAll(SAMPLE_LEDGER, "サンプル家計簿を入れる");
   await store.setEntryPoint(SAMPLE_ENTRY_POINT);
   await store.setSeededSample(SAMPLE_LEDGER);
 }

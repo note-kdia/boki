@@ -57,7 +57,7 @@ export async function importLedgerFiles(
 
   const imported = Object.keys(accepted);
   if (imported.length > 0) {
-    await store.writeAll(accepted);
+    await store.writeAll(accepted, `${imported.length} ファイルを取り込む`);
   }
 
   return {
