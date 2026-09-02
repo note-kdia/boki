@@ -1,0 +1,67 @@
+import type { AmountValue, QueryResult } from "../ledger/rustledger";
+
+/**
+ * 残高を BQL から採るところ。文の組み立てと、返ってきた行の読み取り。
+ *
+ * 自前で directives を足さないのは、`pad` の穴埋めが directives に現れないから。
+ * 足すと誤りも出ないまま残高だけが台帳とずれる。BQL は帳簿として確定した
+ * あとを見るので、台帳の数字とそろう。
+ */
+
+/** 一つの口座と、その通貨ごとの金額。 */
+export type AccountAmounts = {
+  account: string;
+  amounts: AmountValue[];
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 口座ごとの合計を求める BQL。
+ *
+ * `from` を省くと、`to` までの累計 (資産や負債の残高) になる。渡すとその期間の
+ * 増減 (収入や費用) になる。日付をそのまま文に混ぜるので、形は先に確かめる。
+ */
+export function balanceQuery({ from, to }: { from?: string; to: string }): string {
+  for (const date of [from, to]) {
+    if (date !== undefined && !DATE.test(date)) {
+      throw new Error(`日付として扱えない値です: ${date}`);
+    }
+  }
+
+  const conditions = [`date <= ${to}`];
+  if (from !== undefined) conditions.push(`date >= ${from}`);
+
+  return (
+    `SELECT account, sum(position) ` +
+    `WHERE ${conditions.join(" AND ")} ` +
+    `GROUP BY account ORDER BY account`
+  );
+}
+
+/**
+ * `balanceQuery` の結果を読む。
+ *
+ * 投げた文はこちらが決めているので、読めない形が返るのは ray の不具合。
+ * 黙って飛ばさずに例外にする。台帳自体の誤り (`result.errors`) は別で、
+ * それは呼び出し側が見せる。
+ */
+export function readAccountAmounts(result: QueryResult): AccountAmounts[] {
+  return result.rows.map((row) => {
+    const [account, total] = row;
+    if (typeof account !== "string") {
+      throw new Error(`口座名として読めない行があります: ${JSON.stringify(row)}`);
+    }
+    return { account, amounts: readAmounts(total) };
+  });
+}
+
+/** `sum(position)` は `{ positions: [{ units }] }` で返る (通貨ごとに一つ)。 */
+function readAmounts(cell: unknown): AmountValue[] {
+  if (cell === null || typeof cell !== "object" || !("positions" in cell)) {
+    throw new Error(`金額として読めない値です: ${JSON.stringify(cell)}`);
+  }
+
+  const { positions } = cell as { positions: { units: AmountValue }[] };
+  return positions.map((position) => position.units);
+}

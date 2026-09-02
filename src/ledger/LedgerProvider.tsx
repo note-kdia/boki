@@ -12,6 +12,7 @@ import type {
   BeancountError,
   EditorCompletionResult,
   FileMap,
+  QueryResult,
 } from "./rustledger";
 
 /**
@@ -34,6 +35,9 @@ type Complete = (
   character: number,
 ) => Promise<EditorCompletionResult>;
 
+/** 台帳に BQL を投げる処理。読み込みが済んでから差し込まれる。 */
+type Ask = (queryString: string) => Promise<QueryResult>;
+
 export type LedgerProviderProps = {
   children: ReactNode;
   open?: () => Promise<LedgerResources>;
@@ -48,6 +52,7 @@ export function LedgerProvider({
   const rebuild = useRef<Rebuild | undefined>(undefined);
   const inspect = useRef<Check | undefined>(undefined);
   const suggest = useRef<Complete | undefined>(undefined);
+  const ask = useRef<Ask | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +97,7 @@ export function LedgerProvider({
         client.check({ ...latest, [path]: content }, entryPoint);
       suggest.current = (source, line, character) =>
         client.complete(source, line, character);
+      ask.current = (queryString) => client.query(queryString);
 
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
@@ -107,6 +113,7 @@ export function LedgerProvider({
       rebuild.current = undefined;
       inspect.current = undefined;
       suggest.current = undefined;
+      ask.current = undefined;
       void started
         .then((scheduler) => scheduler.cancel())
         // 開けたものは、読み込みに失敗していても閉じる
@@ -141,6 +148,13 @@ export function LedgerProvider({
             throw new Error("台帳がまだ読み込まれていないので候補を出せません");
           }
           return await list(source, line, character);
+        },
+        query: async (queryString) => {
+          const run = ask.current;
+          if (run === undefined) {
+            throw new Error("台帳がまだ読み込まれていないので問い合わせできません");
+          }
+          return await run(queryString);
         },
       }}
     >

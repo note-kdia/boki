@@ -4,6 +4,7 @@ import type {
   BeancountError,
   EditorCompletionResult,
   FileMap,
+  QueryResult,
 } from "./rustledger";
 import type { LedgerSnapshot } from "./worker/protocol";
 
@@ -50,6 +51,12 @@ export type LedgerContextValue = {
     line: number,
     character: number,
   ): Promise<EditorCompletionResult>;
+  /**
+   * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を
+   * 自前で足すと、`pad` の穴埋めのように台帳の側でしか分からないものを
+   * 取りこぼす)。台帳としての誤りは例外ではなく `result.errors` に返る。
+   */
+  query(queryString: string): Promise<QueryResult>;
 };
 
 export const LedgerContext = createContext<LedgerContextValue | undefined>(
