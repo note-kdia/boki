@@ -363,6 +363,31 @@ describe("残高を確認する", () => {
   });
 });
 
+describe("残高を調整する", () => {
+  const pad = (account: string, source: string): EntryDraft => ({
+    type: "pad",
+    date: "2025-01-01",
+    account,
+    source,
+  });
+
+  it("差額を入れる先と出どころがあれば書ける", () => {
+    expect(validate(pad("Assets:Cash", "Equity:Opening-Balances"))).toEqual([]);
+  });
+
+  it("出どころが空なら書けない", () => {
+    expect(validate(pad("Assets:Cash", ""))).toEqual([
+      { field: "source", reason: "missing" },
+    ]);
+  });
+
+  it("出どころの勘定科目も、綴りは取引のときと同じ", () => {
+    expect(validate(pad("Assets:Cash", "Equity:opening"))).toEqual([
+      { field: "source", reason: "account_name" },
+    ]);
+  });
+});
+
 describe("根の名前を変えた台帳", () => {
   const roots = readAccountRoots(
     {

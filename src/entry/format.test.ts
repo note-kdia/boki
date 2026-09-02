@@ -313,6 +313,50 @@ describe("口座を開き、閉じ、残高を確かめる", () => {
     expect(errors).toEqual([]);
   });
 
+  it("残高調整は、二つの勘定科目を並べて書く", () => {
+    const text = formatEntry({
+      type: "pad",
+      date: "2025-01-01",
+      account: "Assets:Bank:Yucho",
+      source: "Equity:Opening-Balances",
+    });
+
+    expect(text).toBe(
+      "2025-01-01 pad Assets:Bank:Yucho Equity:Opening-Balances\n",
+    );
+  });
+
+  it("残高調整と残高の確認を組にすると、開始残高が入る", () => {
+    // 台帳の始めに、口座の残高だけが分かっているときの書き方
+    const { directives, errors } = read(
+      [
+        formatEntry({
+          type: "open",
+          date: "2024-01-01",
+          account: "Equity:Opening-Balances",
+          currencies: [],
+        }),
+        formatEntry({
+          type: "pad",
+          date: "2025-01-01",
+          account: "Assets:Bank:Yucho",
+          source: "Equity:Opening-Balances",
+        }),
+        formatEntry({
+          type: "balance",
+          date: "2025-01-02",
+          account: "Assets:Bank:Yucho",
+          amount: "230020",
+          currency: "JPY",
+        }),
+      ].join("\n"),
+    );
+
+    // 差額を埋める取引が作られるので、残高は食い違わない
+    expect(errors).toEqual([]);
+    expect(directives.some((directive) => directive.type === "pad")).toBe(true);
+  });
+
   it("残高が食い違えば、台帳の誤りとして知らされる", () => {
     const { errors } = read(
       [

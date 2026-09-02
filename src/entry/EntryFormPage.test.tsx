@@ -95,7 +95,7 @@ function fill(entry: {
 
 /** 何を書くかを選ぶ。選ぶと欄が入れ替わる。 */
 function chooseKind(kind: string) {
-  fireEvent.click(screen.getByLabelText(kind));
+  fireEvent.click(screen.getByRole("tab", { name: kind }));
 }
 
 /** 種別を選んだあとの、日付と勘定科目だけの欄を埋める。 */
@@ -351,7 +351,7 @@ describe("残高を確認する", () => {
   it("通帳と合っていれば、そのまま書けて誤りも増えない", async () => {
     await openForm();
 
-    chooseKind("残高の確認");
+    chooseKind("残高");
     fillHead("2025-01-29", "Assets:Bank:Yucho");
     // 通貨は台帳の運用通貨が入っているので、打たずに保存できる
     fireEvent.change(screen.getByLabelText("金額"), {
@@ -370,7 +370,7 @@ describe("残高を確認する", () => {
   it("食い違っていても記録は残り、誤りとして知らされる", async () => {
     await openForm();
 
-    chooseKind("残高の確認");
+    chooseKind("残高");
     fillHead("2025-01-29", "Assets:Bank:Yucho");
     fireEvent.change(screen.getByLabelText("金額"), {
       target: { value: "300000" },
@@ -386,8 +386,41 @@ describe("残高を確認する", () => {
   it("金額を打ち忘れたら、その欄で止まる", async () => {
     await openForm();
 
-    chooseKind("残高の確認");
+    chooseKind("残高");
     fillHead("2025-01-29", "Assets:Bank:Yucho");
+    saveEntry();
+
+    expect(screen.getByText("入力してください。")).toBeTruthy();
+    expect(screen.queryByText(/保存しました/)).toBeNull();
+  });
+});
+
+describe("残高を調整する", () => {
+  it("補填元を選んで書くと、pad の行が台帳に入る", async () => {
+    await openForm();
+
+    chooseKind("残高調整");
+
+    // 金額は打たない。差額は次の残高の確認との差から台帳が決める
+    expect(screen.queryByLabelText("金額")).toBeNull();
+
+    fillHead("2025-01-01", "Assets:Bank:Yucho");
+    fireEvent.change(screen.getByLabelText("補填元"), {
+      target: { value: "Equity:Opening-Balances" },
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-01-01 pad Assets:Bank:Yucho Equity:Opening-Balances",
+    );
+  });
+
+  it("補填元が空のままでは書かせない", async () => {
+    await openForm();
+
+    chooseKind("残高調整");
+    fillHead("2025-01-01", "Assets:Bank:Yucho");
     saveEntry();
 
     expect(screen.getByText("入力してください。")).toBeTruthy();
@@ -399,11 +432,26 @@ describe("種別を選び直す", () => {
   it("取引に戻すと、明細の表がまた出る", async () => {
     await openForm();
 
-    chooseKind("残高の確認");
+    chooseKind("残高");
     expect(screen.queryByLabelText("勘定科目 1")).toBeNull();
 
     chooseKind("取引");
     expect(screen.getByLabelText("勘定科目 1")).toBeTruthy();
+  });
+
+  it("矢印キーで隣の種別へ移れる", async () => {
+    await openForm();
+
+    const transaction = screen.getByRole("tab", { name: "取引" });
+    transaction.focus();
+    fireEvent.keyDown(transaction, { key: "ArrowRight" });
+
+    const balance = screen.getByRole("tab", { name: "残高" });
+    expect(balance.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(balance);
+    // 残高の欄に入れ替わっている
+    expect(screen.getByLabelText("勘定科目")).toBeTruthy();
+    expect(screen.queryByLabelText("勘定科目 1")).toBeNull();
   });
 
   it("日付は種別を変えても残る (同じ日の記入を続けて打てる)", async () => {

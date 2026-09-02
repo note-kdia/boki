@@ -19,7 +19,8 @@ export type EntryDraft =
   | TransactionDraft
   | OpenDraft
   | CloseDraft
-  | BalanceDraft;
+  | BalanceDraft
+  | PadDraft;
 
 export type TransactionDraft = {
   type: "transaction";
@@ -61,6 +62,21 @@ export type BalanceDraft = {
   currency: string;
 };
 
+/**
+ * 残高の差額を、もう一つの勘定科目から補う。
+ *
+ * 金額は書かない。次の balance との差を beancount が計算して、その額の取引を
+ * 自動で作る。開始残高を入れるときによく使う。
+ */
+export type PadDraft = {
+  type: "pad";
+  date: string;
+  /** 差額を入れる先。 */
+  account: string;
+  /** 差額の出どころ (`Equity:Opening-Balances` など)。 */
+  source: string;
+};
+
 export type PostingDraft = {
   account: string;
   /** 打った文字列のまま。空なら金額を省いて書き、貸借の帳尻は beancount に任せる。 */
@@ -84,6 +100,8 @@ export type DraftField =
   | "links"
   /** open に書く通貨の並び。 */
   | "currencies"
+  /** pad の、差額の出どころ。 */
+  | "source"
   /** posting の並び全体に関わるもの。 */
   | "postings"
   | "account"
@@ -170,6 +188,15 @@ function checkBody(draft: EntryDraft, roots: AccountRoots): DraftProblem[] {
       return [
         ...checkAccount(draft.account, roots),
         ...checkAmount(draft.amount, draft.currency),
+      ];
+    case "pad":
+      return [
+        ...checkAccount(draft.account, roots),
+        // 二つ目の勘定科目も同じ見方をする。誤りだけ別の欄に付け替える。
+        ...checkAccount(draft.source, roots).map((problem) => ({
+          ...problem,
+          field: "source" as const,
+        })),
       ];
   }
 }

@@ -32,6 +32,8 @@ export function formatEntry(draft: EntryDraft): string {
       return line(draft.date, "open", draft.account, draft.currencies.join(","));
     case "close":
       return line(draft.date, "close", draft.account);
+    case "pad":
+      return line(draft.date, "pad", draft.account, draft.source);
     case "balance":
       return line(
         draft.date,

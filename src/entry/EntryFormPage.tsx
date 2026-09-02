@@ -24,8 +24,8 @@ import { chooseTarget } from "./target";
  * だけにする。将来の簡易入力フォームも同じ draft を作るところまでが仕事になり、
  * 下の層は変わらない。
  *
- * 種別 (取引・口座を開く・閉じる・残高の確認) は先に選ぶ。選ぶと欄が入れ替わる
- * ので、常に四つ見えている形にして、何が書けるかが分かるようにする。
+ * 種別 (取引・残高・残高調整・口座を開く・閉じる) は先に選ぶ。選ぶと欄が入れ替わる
+ * ので、四つが常に見えていて、いま何を書いているかも分かるタブにする。
  *
  * 保存しても画面は閉じない。家計簿は続けて記入するのが普通なので、日付・種別・
  * 書き込み先を残して、中身だけを空にする。
@@ -34,9 +34,38 @@ import { chooseTarget } from "./target";
 /** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
 const TARGET_KEY = "ray.entry.target";
 
-const KINDS = ["transaction", "open", "close", "balance"] as const;
+const KINDS = ["transaction", "balance", "pad", "open", "close"] as const;
 
 type Kind = (typeof KINDS)[number];
+
+/** タブと、それが出している欄の組を結ぶための id。 */
+const PANEL_ID = "entry-panel";
+
+function tabId(kind: Kind): string {
+  return `entry-tab-${kind}`;
+}
+
+/**
+ * 矢印キーで隣の種別へ。タブの作法 (WAI-ARIA) に合わせ、端では折り返す。
+ * タブ以外のキーなら undefined を返し、そのキーはそのまま通す。
+ */
+function neighbour(kind: Kind, key: string): Kind | undefined {
+  const at = KINDS.indexOf(kind);
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      return KINDS[(at + 1) % KINDS.length];
+    case "ArrowLeft":
+    case "ArrowUp":
+      return KINDS[(at - 1 + KINDS.length) % KINDS.length];
+    case "Home":
+      return KINDS[0];
+    case "End":
+      return KINDS[KINDS.length - 1];
+    default:
+      return undefined;
+  }
+}
 
 /** 欄ごとの誤りを引くための鍵。posting の欄は位置まで含める。 */
 function keyOf(problem: DraftProblem): string {
@@ -63,6 +92,8 @@ type FormState = {
   postings: PostingDraft[];
   /** 取引以外の勘定科目。 */
   account: string;
+  /** 残高調整の、差額の出どころ。 */
+  source: string;
   /** 口座を開くときの通貨。空白かカンマで切る。 */
   currencies: string;
   /** 残高の確認の金額。 */
@@ -89,6 +120,7 @@ function initialForm(currency: string): FormState {
     links: "",
     postings: [emptyPosting(currency), emptyPosting()],
     account: "",
+    source: "",
     currencies: currency,
     amount: "",
     currency,
@@ -126,6 +158,13 @@ function toDraft(form: FormState): EntryDraft {
       };
     case "close":
       return { type: "close", date: form.date, account: form.account.trim() };
+    case "pad":
+      return {
+        type: "pad",
+        date: form.date,
+        account: form.account.trim(),
+        source: form.source.trim(),
+      };
     case "balance":
       return {
         type: "balance",
@@ -215,6 +254,11 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     setTouched((current) =>
       current.includes(key) ? current : [...current, key],
     );
+  const chooseKindTab = (kind: Kind) => {
+    update({ kind });
+    // 別の種別で押した保存の跡を、新しい欄に持ち越さない
+    setAttempted(false);
+  };
 
   const submit = async () => {
     setAttempted(true);
@@ -257,230 +301,261 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     >
       <Datalists suggestions={suggestions} />
 
-      <fieldset className="entry-choice entry-kind">
-        <legend>{m.entry.kind}</legend>
+      <div
+        className="entry-kind"
+        role="tablist"
+        aria-label={m.entry.kind}
+        onKeyDown={(event) => {
+          const next = neighbour(form.kind, event.key);
+          if (next === undefined) return;
+          event.preventDefault();
+          chooseKindTab(next);
+          // 選んだタブへ焦点を移す (roving tabindex)
+          document.getElementById(tabId(next))?.focus();
+        }}
+      >
         {KINDS.map((kind) => (
-          <label key={kind}>
-            <input
-              type="radio"
-              name="kind"
-              value={kind}
-              checked={form.kind === kind}
-              onChange={() => {
-                update({ kind });
-                // 別の種別で押した保存の跡を、新しい欄に持ち越さない
-                setAttempted(false);
-              }}
-            />
+          <button
+            key={kind}
+            type="button"
+            id={tabId(kind)}
+            role="tab"
+            aria-selected={form.kind === kind}
+            aria-controls={PANEL_ID}
+            // 選んでいるタブだけが Tab で入れる場所になる
+            tabIndex={form.kind === kind ? 0 : -1}
+            onClick={() => chooseKindTab(kind)}
+          >
             {m.entry.kinds[kind]}
-          </label>
+          </button>
         ))}
-      </fieldset>
+      </div>
 
-      <div className="entry-head">
-        <label>
-          {m.entry.date}
-          <input
-            type="date"
-            value={form.date}
-            onChange={(event) => update({ date: event.target.value })}
-            onBlur={() => touch("date")}
-          />
-          <Problem problem={shown("date")} m={m} roots={roots} />
-        </label>
+      <div
+        className="entry-panel"
+        id={PANEL_ID}
+        role="tabpanel"
+        aria-labelledby={tabId(form.kind)}
+      >
+        <div className="entry-head">
+          <label>
+            {m.entry.date}
+            <input
+              type="date"
+              value={form.date}
+              onChange={(event) => update({ date: event.target.value })}
+              onBlur={() => touch("date")}
+            />
+            <Problem problem={shown("date")} m={m} roots={roots} />
+          </label>
 
-        {form.kind === "transaction" ? (
-          <>
-            <fieldset className="entry-choice entry-flag">
-              <legend>{m.entry.flag}</legend>
-              {(["*", "!"] as const).map((flag) => (
-                <label key={flag}>
-                  <input
-                    type="radio"
-                    name="flag"
-                    value={flag}
-                    checked={form.flag === flag}
-                    onChange={() => update({ flag })}
-                  />
-                  {flag === "*" ? m.entry.cleared : m.entry.pending}
-                </label>
-              ))}
-            </fieldset>
+          {form.kind === "transaction" ? (
+            <>
+              <fieldset className="entry-choice entry-flag">
+                <legend>{m.entry.flag}</legend>
+                {(["*", "!"] as const).map((flag) => (
+                  <label key={flag}>
+                    <input
+                      type="radio"
+                      name="flag"
+                      value={flag}
+                      checked={form.flag === flag}
+                      onChange={() => update({ flag })}
+                    />
+                    {flag === "*" ? m.entry.cleared : m.entry.pending}
+                  </label>
+                ))}
+              </fieldset>
+              <label className="wide">
+                {m.entry.payee}
+                <input
+                  list="entry-payees"
+                  value={form.payee}
+                  onChange={(event) => update({ payee: event.target.value })}
+                  onBlur={() => touch("payee")}
+                />
+                <Problem problem={shown("payee")} m={m} roots={roots} />
+              </label>
+              <label className="wide">
+                {m.entry.narration}
+                <input
+                  value={form.narration}
+                  onChange={(event) => update({ narration: event.target.value })}
+                  onBlur={() => touch("narration")}
+                />
+                <Problem problem={shown("narration")} m={m} roots={roots} />
+              </label>
+            </>
+          ) : (
             <label className="wide">
-              {m.entry.payee}
+              {m.entry.account}
               <input
-                list="entry-payees"
-                value={form.payee}
-                onChange={(event) => update({ payee: event.target.value })}
-                onBlur={() => touch("payee")}
+                list="entry-accounts"
+                value={form.account}
+                onChange={(event) => update({ account: event.target.value })}
+                onBlur={() => touch("account")}
               />
-              <Problem problem={shown("payee")} m={m} roots={roots} />
+              <Problem problem={shown("account")} m={m} roots={roots} />
             </label>
+          )}
+
+          {form.kind === "open" && (
             <label className="wide">
-              {m.entry.narration}
+              {m.entry.currencies}
               <input
-                value={form.narration}
-                onChange={(event) => update({ narration: event.target.value })}
-                onBlur={() => touch("narration")}
+                value={form.currencies}
+                onChange={(event) => update({ currencies: event.target.value })}
+                onBlur={() => touch("currencies")}
               />
-              <Problem problem={shown("narration")} m={m} roots={roots} />
+              <Problem problem={shown("currencies")} m={m} roots={roots} />
             </label>
-          </>
-        ) : (
+          )}
+
+          {form.kind === "pad" && (
           <label className="wide">
-            {m.entry.account}
+            {m.entry.source}
             <input
               list="entry-accounts"
-              value={form.account}
-              onChange={(event) => update({ account: event.target.value })}
-              onBlur={() => touch("account")}
+              value={form.source}
+              onChange={(event) => update({ source: event.target.value })}
+              onBlur={() => touch("source")}
             />
-            <Problem problem={shown("account")} m={m} roots={roots} />
-          </label>
-        )}
-
-        {form.kind === "open" && (
-          <label className="wide">
-            {m.entry.currencies}
-            <input
-              value={form.currencies}
-              onChange={(event) => update({ currencies: event.target.value })}
-              onBlur={() => touch("currencies")}
-            />
-            <Problem problem={shown("currencies")} m={m} roots={roots} />
+            <Problem problem={shown("source")} m={m} roots={roots} />
           </label>
         )}
 
         {form.kind === "balance" && (
+            <>
+              <label>
+                {m.entry.amount}
+                <input
+                  inputMode="decimal"
+                  value={form.amount}
+                  onChange={(event) => update({ amount: event.target.value })}
+                  onBlur={() => touch("amount")}
+                />
+                <Problem problem={shown("amount")} m={m} roots={roots} />
+              </label>
+              <label>
+                {m.entry.currency}
+                <input
+                  list="entry-currencies"
+                  value={form.currency}
+                  onChange={(event) => update({ currency: event.target.value })}
+                  onBlur={() => touch("currency")}
+                />
+                <Problem problem={shown("currency")} m={m} roots={roots} />
+              </label>
+            </>
+          )}
+        </div>
+
+        {form.kind === "transaction" && (
           <>
-            <label>
-              {m.entry.amount}
-              <input
-                inputMode="decimal"
-                value={form.amount}
-                onChange={(event) => update({ amount: event.target.value })}
-                onBlur={() => touch("amount")}
-              />
-              <Problem problem={shown("amount")} m={m} roots={roots} />
-            </label>
-            <label>
-              {m.entry.currency}
-              <input
-                list="entry-currencies"
-                value={form.currency}
-                onChange={(event) => update({ currency: event.target.value })}
-                onBlur={() => touch("currency")}
-              />
-              <Problem problem={shown("currency")} m={m} roots={roots} />
-            </label>
+            <table className="entry-postings">
+              <thead>
+                <tr>
+                  <th>{m.entry.account}</th>
+                  <th>{m.entry.amount}</th>
+                  <th>{m.entry.currency}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {form.postings.map((posting, index) => (
+                  <tr key={index}>
+                    <td>
+                      <input
+                        list="entry-accounts"
+                        aria-label={`${m.entry.account} ${index + 1}`}
+                        value={posting.account}
+                        onChange={(event) =>
+                          updatePosting(index, { account: event.target.value })
+                        }
+                        onBlur={() => touch(`account:${index}`)}
+                      />
+                      <Problem problem={shown(`account:${index}`)} m={m} roots={roots} />
+                    </td>
+                    <td>
+                      <input
+                        inputMode="decimal"
+                        aria-label={`${m.entry.amount} ${index + 1}`}
+                        value={posting.amount}
+                        onChange={(event) =>
+                          updatePosting(index, { amount: event.target.value })
+                        }
+                        onBlur={() => touch(`amount:${index}`)}
+                      />
+                      <Problem problem={shown(`amount:${index}`)} m={m} roots={roots} />
+                    </td>
+                    <td>
+                      <input
+                        list="entry-currencies"
+                        aria-label={`${m.entry.currency} ${index + 1}`}
+                        value={posting.currency}
+                        onChange={(event) =>
+                          updatePosting(index, { currency: event.target.value })
+                        }
+                        onBlur={() => touch(`currency:${index}`)}
+                      />
+                      <Problem problem={shown(`currency:${index}`)} m={m} roots={roots} />
+                    </td>
+                    <td>
+                      {form.postings.length > 2 && (
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() =>
+                            update({
+                              postings: form.postings.filter(
+                                (_, at) => at !== index,
+                              ),
+                            })
+                          }
+                        >
+                          {m.entry.removePosting}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Problem problem={shown("postings")} m={m} roots={roots} />
+            <button
+              type="button"
+              className="link-button"
+              onClick={() =>
+                update({ postings: [...form.postings, emptyPosting()] })
+              }
+            >
+              {m.entry.addPosting}
+            </button>
+
+            <div className="entry-labels">
+              <label>
+                {m.entry.tags}
+                <input
+                  value={form.tags}
+                  onChange={(event) => update({ tags: event.target.value })}
+                  onBlur={() => touch("tags")}
+                />
+                <Problem problem={shown("tags")} m={m} roots={roots} />
+              </label>
+              <label>
+                {m.entry.links}
+                <input
+                  value={form.links}
+                  onChange={(event) => update({ links: event.target.value })}
+                  onBlur={() => touch("links")}
+                />
+                <Problem problem={shown("links")} m={m} roots={roots} />
+              </label>
+            </div>
           </>
         )}
+
       </div>
-
-      {form.kind === "transaction" && (
-        <>
-          <table className="entry-postings">
-            <thead>
-              <tr>
-                <th>{m.entry.account}</th>
-                <th>{m.entry.amount}</th>
-                <th>{m.entry.currency}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {form.postings.map((posting, index) => (
-                <tr key={index}>
-                  <td>
-                    <input
-                      list="entry-accounts"
-                      aria-label={`${m.entry.account} ${index + 1}`}
-                      value={posting.account}
-                      onChange={(event) =>
-                        updatePosting(index, { account: event.target.value })
-                      }
-                      onBlur={() => touch(`account:${index}`)}
-                    />
-                    <Problem problem={shown(`account:${index}`)} m={m} roots={roots} />
-                  </td>
-                  <td>
-                    <input
-                      inputMode="decimal"
-                      aria-label={`${m.entry.amount} ${index + 1}`}
-                      value={posting.amount}
-                      onChange={(event) =>
-                        updatePosting(index, { amount: event.target.value })
-                      }
-                      onBlur={() => touch(`amount:${index}`)}
-                    />
-                    <Problem problem={shown(`amount:${index}`)} m={m} roots={roots} />
-                  </td>
-                  <td>
-                    <input
-                      list="entry-currencies"
-                      aria-label={`${m.entry.currency} ${index + 1}`}
-                      value={posting.currency}
-                      onChange={(event) =>
-                        updatePosting(index, { currency: event.target.value })
-                      }
-                      onBlur={() => touch(`currency:${index}`)}
-                    />
-                    <Problem problem={shown(`currency:${index}`)} m={m} roots={roots} />
-                  </td>
-                  <td>
-                    {form.postings.length > 2 && (
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() =>
-                          update({
-                            postings: form.postings.filter(
-                              (_, at) => at !== index,
-                            ),
-                          })
-                        }
-                      >
-                        {m.entry.removePosting}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Problem problem={shown("postings")} m={m} roots={roots} />
-          <button
-            type="button"
-            className="link-button"
-            onClick={() =>
-              update({ postings: [...form.postings, emptyPosting()] })
-            }
-          >
-            {m.entry.addPosting}
-          </button>
-
-          <div className="entry-labels">
-            <label>
-              {m.entry.tags}
-              <input
-                value={form.tags}
-                onChange={(event) => update({ tags: event.target.value })}
-                onBlur={() => touch("tags")}
-              />
-              <Problem problem={shown("tags")} m={m} roots={roots} />
-            </label>
-            <label>
-              {m.entry.links}
-              <input
-                value={form.links}
-                onChange={(event) => update({ links: event.target.value })}
-                onBlur={() => touch("links")}
-              />
-              <Problem problem={shown("links")} m={m} roots={roots} />
-            </label>
-          </div>
-        </>
-      )}
 
       <div className="entry-bar">
         <label>
