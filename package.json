@@ -19,6 +19,7 @@
     "@codemirror/lint": "^6.9.7",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.9",
+    "@isomorphic-git/lightning-fs": "^4.7.0",
     "@lezer/highlight": "^1.2.3",
     "@rustledger/wasm": "^0.22.0",
     "decimal.js": "^10.6.0",

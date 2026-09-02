@@ -1,4 +1,5 @@
 import type { FileMap } from "../ledger/rustledger";
+import { isNotFound, openLedgerFs, type LedgerFs } from "./fs";
 import {
   FILES_STORE,
   META_STORE,
@@ -13,6 +14,10 @@ import { SAMPLE_ENTRY_POINT, SAMPLE_LEDGER } from "./sampleLedger";
  *
  * ray が保存するのは beancount のテキストと、どのファイルが入口かだけ。
  * パース結果・残高・集計はここには置かず、常にテキストから作り直す。
+ *
+ * 置き場所は fs (`fs.ts`)。台帳一式を一つのディレクトリとして持つので、
+ * 履歴を git で持てるし、そのディレクトリだけで台帳として完結する。
+ * 入口ファイルもディレクトリの中の `ray.json` に書く。
  */
 
 export type LedgerFile = {
@@ -22,8 +27,19 @@ export type LedgerFile = {
   updatedAt: number;
 };
 
-const ENTRY_POINT_KEY = "entryPoint";
+/** 台帳として扱う拡張子。これ以外はディレクトリにあっても台帳に含めない。 */
+export const LEDGER_EXTENSIONS = [".beancount", ".bean"];
+
+export function isLedgerFile(name: string): boolean {
+  return LEDGER_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
+}
+
+/** 台帳の設定を書くファイル。台帳のテキストではないので、仕訳には現れない。 */
+const CONFIG_FILE = "ray.json";
 const SEEDED_SAMPLE_KEY = "seededSample";
+/** 移行前の保存領域で入口ファイルを置いていたキー。 */
+const ENTRY_POINT_KEY = "entryPoint";
+const MIGRATED_KEY = "migratedToFs";
 
 export type FileStore = {
   /** 全ファイルをパス昇順で返す。 */
@@ -32,7 +48,7 @@ export type FileStore = {
   /** `Ledger.fromFiles` にそのまま渡せる形で全ファイルを返す。 */
   readAll(): Promise<FileMap>;
   write(path: string, content: string): Promise<void>;
-  /** 複数ファイルを 1 トランザクションで書く。インポートと初期投入で使う。 */
+  /** 複数ファイルをまとめて書く。インポートと初期投入で使う。 */
   writeAll(files: FileMap): Promise<void>;
   remove(path: string): Promise<void>;
   getEntryPoint(): Promise<string | undefined>;
@@ -40,80 +56,94 @@ export type FileStore = {
   /**
    * 直近に投入したサンプル家計簿。台帳がまだサンプルのままかを判じるためだけに
    * 置いてある目印で、正ではない。消えてもサンプルの入れ替えを見送るだけ。
+   *
+   * これは閲覧者の側の覚え書きなので、台帳のディレクトリには置かない。
    */
   getSeededSample(): Promise<FileMap | undefined>;
   setSeededSample(files: FileMap): Promise<void>;
   close(): void;
 };
 
-export function openFileStore(name = "ray"): Promise<FileStore> {
-  return openDatabase(name).then(createFileStore);
+export async function openFileStore(name = "ray"): Promise<FileStore> {
+  const db = await openDatabase(name);
+  const store = createFileStore(openLedgerFs(name), db);
+  await migrateFromDatabase(store, db);
+  return store;
 }
 
-function createFileStore(db: IDBDatabase): FileStore {
-  const now = () => Date.now();
+function createFileStore(fs: LedgerFs, db: IDBDatabase): FileStore {
+  const { promises: files } = fs;
+
+  const readConfig = async (): Promise<Record<string, unknown>> => {
+    let text: string;
+    try {
+      text = await files.readFile(`/${CONFIG_FILE}`, "utf8");
+    } catch (error) {
+      if (isNotFound(error)) return {};
+      throw error;
+    }
+    // 人が直せるファイルなので、壊れていることはある。既定で動かす
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return typeof parsed === "object" && parsed !== null
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const writeFile = async (path: string, content: string) => {
+    await makeParents(files, path);
+    await files.writeFile(`/${path}`, content, "utf8");
+  };
 
   return {
     async list() {
-      const tx = db.transaction(FILES_STORE, "readonly");
-      const files = await requestResult<LedgerFile[]>(
-        tx.objectStore(FILES_STORE).getAll(),
-        "ファイル一覧の取得",
-      );
-      return files.sort((a, b) => a.path.localeCompare(b.path));
+      const paths = await ledgerPaths(files);
+      const found = await Promise.all(paths.map((path) => readFile(files, path)));
+      return found
+        .filter((file): file is LedgerFile => file !== undefined)
+        .sort((a, b) => a.path.localeCompare(b.path));
     },
 
-    async read(path) {
-      const tx = db.transaction(FILES_STORE, "readonly");
-      return await requestResult<LedgerFile | undefined>(
-        tx.objectStore(FILES_STORE).get(path),
-        `${path} の読み込み`,
-      );
+    read(path) {
+      return readFile(files, path);
     },
 
     async readAll() {
-      const tx = db.transaction(FILES_STORE, "readonly");
-      const files = await requestResult<LedgerFile[]>(
-        tx.objectStore(FILES_STORE).getAll(),
-        "ファイル一覧の取得",
-      );
-      return Object.fromEntries(files.map((f) => [f.path, f.content]));
+      const listed = await this.list();
+      return Object.fromEntries(listed.map((f) => [f.path, f.content]));
     },
 
-    async write(path, content) {
-      const tx = db.transaction(FILES_STORE, "readwrite");
-      tx.objectStore(FILES_STORE).put({ path, content, updatedAt: now() });
-      await transactionDone(tx, `${path} の保存`);
+    write(path, content) {
+      return writeFile(path, content);
     },
 
-    async writeAll(files) {
-      const tx = db.transaction(FILES_STORE, "readwrite");
-      const store = tx.objectStore(FILES_STORE);
-      const updatedAt = now();
-      for (const [path, content] of Object.entries(files)) {
-        store.put({ path, content, updatedAt });
+    async writeAll(map) {
+      for (const [path, content] of Object.entries(map)) {
+        await writeFile(path, content);
       }
-      await transactionDone(tx, "ファイルの保存");
     },
 
     async remove(path) {
-      const tx = db.transaction(FILES_STORE, "readwrite");
-      tx.objectStore(FILES_STORE).delete(path);
-      await transactionDone(tx, `${path} の削除`);
+      try {
+        await files.unlink(`/${path}`);
+      } catch (error) {
+        // 消したいものが無いのは、消えている状態に変わりないので通す
+        if (!isNotFound(error)) throw error;
+      }
     },
 
     async getEntryPoint() {
-      const tx = db.transaction(META_STORE, "readonly");
-      return await requestResult<string | undefined>(
-        tx.objectStore(META_STORE).get(ENTRY_POINT_KEY),
-        "入口ファイルの取得",
-      );
+      const entryPoint = (await readConfig()).entryPoint;
+      return typeof entryPoint === "string" ? entryPoint : undefined;
     },
 
     async setEntryPoint(path) {
-      const tx = db.transaction(META_STORE, "readwrite");
-      tx.objectStore(META_STORE).put(path, ENTRY_POINT_KEY);
-      await transactionDone(tx, "入口ファイルの保存");
+      // 読めなかったキーも書き戻す。後から足した設定を消さないため
+      const config = { ...(await readConfig()), entryPoint: path };
+      await writeFile(CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`);
     },
 
     async getSeededSample() {
@@ -124,9 +154,9 @@ function createFileStore(db: IDBDatabase): FileStore {
       );
     },
 
-    async setSeededSample(files) {
+    async setSeededSample(map) {
       const tx = db.transaction(META_STORE, "readwrite");
-      tx.objectStore(META_STORE).put(files, SEEDED_SAMPLE_KEY);
+      tx.objectStore(META_STORE).put(map, SEEDED_SAMPLE_KEY);
       await transactionDone(tx, "投入済みサンプルの記録");
     },
 
@@ -134,6 +164,105 @@ function createFileStore(db: IDBDatabase): FileStore {
       db.close();
     },
   };
+}
+
+async function readFile(
+  files: LedgerFs["promises"],
+  path: string,
+): Promise<LedgerFile | undefined> {
+  try {
+    const [content, stat] = await Promise.all([
+      files.readFile(`/${path}`, "utf8"),
+      files.stat(`/${path}`),
+    ]);
+    return { path, content, updatedAt: stat.mtimeMs };
+  } catch (error) {
+    if (isNotFound(error)) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * 台帳を成すファイルのパスを、ディレクトリを辿って集める。
+ *
+ * 台帳の拡張子のものだけを拾う。`.git` や `ray.json`、将来ディレクトリに
+ * 置かれる README のようなものを、台帳のテキストとして rustledger に
+ * 渡さないため。
+ */
+async function ledgerPaths(
+  files: LedgerFs["promises"],
+  directory = "",
+): Promise<string[]> {
+  const entries = await files.readdir(`/${directory}`);
+  const found: string[] = [];
+
+  for (const entry of entries) {
+    if (entry === ".git") continue;
+    const path = directory === "" ? entry : `${directory}/${entry}`;
+    const stat = await files.stat(`/${path}`);
+    if (stat.isDirectory()) found.push(...(await ledgerPaths(files, path)));
+    else if (isLedgerFile(entry)) found.push(path);
+  }
+
+  return found;
+}
+
+/** 親ディレクトリを順に作る。fs には mkdir -p が無い。 */
+async function makeParents(
+  files: LedgerFs["promises"],
+  path: string,
+): Promise<void> {
+  const segments = path.split("/").slice(0, -1);
+  let directory = "";
+
+  for (const segment of segments) {
+    directory = directory === "" ? segment : `${directory}/${segment}`;
+    try {
+      await files.mkdir(`/${directory}`);
+    } catch {
+      // 既にあるだけ。無ければこの後の writeFile が失敗して知らせる
+    }
+  }
+}
+
+/**
+ * fs に移る前の保存領域 (IndexedDB の `files` store) から一度だけ移す。
+ *
+ * 移し終えたら元は消す。台帳のテキストが二箇所にある状態を残さないため。
+ * 途中で止まっても、fs に何か入っていれば移送済みとみなして触らない。
+ */
+async function migrateFromDatabase(
+  store: FileStore,
+  db: IDBDatabase,
+): Promise<void> {
+  const meta = () => db.transaction(META_STORE, "readonly").objectStore(META_STORE);
+  const done = await requestResult<boolean | undefined>(
+    meta().get(MIGRATED_KEY),
+    "移送済みかの確認",
+  );
+  if (done === true) return;
+
+  const rows = await requestResult<LedgerFile[]>(
+    db.transaction(FILES_STORE, "readonly").objectStore(FILES_STORE).getAll(),
+    "移送元のファイルの取得",
+  );
+
+  if (rows.length > 0 && Object.keys(await store.readAll()).length === 0) {
+    const entryPoint = await requestResult<string | undefined>(
+      meta().get(ENTRY_POINT_KEY),
+      "移送元の入口ファイルの取得",
+    );
+    await store.writeAll(
+      Object.fromEntries(rows.map((row) => [row.path, row.content])),
+    );
+    if (entryPoint !== undefined) await store.setEntryPoint(entryPoint);
+  }
+
+  const tx = db.transaction([FILES_STORE, META_STORE], "readwrite");
+  tx.objectStore(FILES_STORE).clear();
+  tx.objectStore(META_STORE).delete(ENTRY_POINT_KEY);
+  tx.objectStore(META_STORE).put(true, MIGRATED_KEY);
+  await transactionDone(tx, "移送の記録");
 }
 
 /**

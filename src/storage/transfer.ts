@@ -1,7 +1,7 @@
 import { unzipSync, zipSync } from "fflate";
 
 import type { FileMap } from "../ledger/rustledger";
-import type { FileStore } from "./fileStore";
+import { isLedgerFile, LEDGER_EXTENSIONS, type FileStore } from "./fileStore";
 
 /**
  * 台帳の出し入れ。
@@ -25,12 +25,7 @@ export type ImportResult = {
   entryPoint: string | undefined;
 };
 
-const LEDGER_EXTENSIONS = [".beancount", ".bean"];
 const CONVENTIONAL_ENTRY_POINT = "main.beancount";
-
-function isLedgerFile(name: string): boolean {
-  return LEDGER_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
-}
 
 /**
  * 手元の beancount ファイルを取り込む。
