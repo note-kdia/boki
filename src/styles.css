@@ -700,3 +700,39 @@ button.row:hover {
   margin: 0.3rem 0 0;
   padding-left: 1.2rem;
 }
+
+/* 勘定科目ツリー。仕訳帳と同じ列の組みで、金額を縦にそろえる。 */
+.tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tree-row .cell-main {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tree-row a:hover {
+  text-decoration: underline;
+}
+
+/* 根はその種別の見出しでもあるので、少し強く出す。 */
+.tree-row.depth-0 {
+  font-weight: 600;
+}

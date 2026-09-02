@@ -19,6 +19,7 @@ export const DEFAULT_LOCALE: Locale = "en";
 const en = {
   nav: {
     journal: "Journal",
+    balances: "Balances",
     newEntry: "New entry",
     editor: "Editor",
     errors: "Errors",
@@ -38,6 +39,11 @@ const en = {
     empty: "No entries match these filters.",
     postings: (count: number) =>
       count === 1 ? "1 posting" : `${count} postings`,
+  },
+  balances: {
+    from: "From",
+    to: "To",
+    empty: "Nothing recorded in this period.",
   },
   entry: {
     kind: "Kind",
@@ -113,6 +119,7 @@ export type Messages = typeof en;
 const ja: Messages = {
   nav: {
     journal: "仕訳帳",
+    balances: "残高",
     newEntry: "記入",
     editor: "エディタ",
     errors: "誤り",
@@ -131,6 +138,11 @@ const ja: Messages = {
     count: (shown, total) => `${shown} 件 / 全 ${total} 件`,
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,
+  },
+  balances: {
+    from: "開始",
+    to: "終了",
+    empty: "この期間の記録はありません。",
   },
   entry: {
     kind: "種別",

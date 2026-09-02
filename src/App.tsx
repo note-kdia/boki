@@ -4,6 +4,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useLedger } from "./ledger/ledgerContext";
 import { useRayOptions } from "./ledger/useRayOptions";
 import { useMessages } from "./ui/useMessages";
+import { BalancesPage } from "./balances/BalancesPage";
 import { EditorPage } from "./editor/EditorPage";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
@@ -31,6 +32,7 @@ export function App() {
         <h1>{snapshot?.options.title ?? "ray"}</h1>
         <nav>
           <NavLink to="/journal">{m.nav.journal}</NavLink>
+          <NavLink to="/balances">{m.nav.balances}</NavLink>
           <NavLink to="/new">{m.nav.newEntry}</NavLink>
           <NavLink to="/editor">{m.nav.editor}</NavLink>
           <NavLink to="/errors">
@@ -45,6 +47,7 @@ export function App() {
       <main>
         <Routes>
           <Route path="/journal" element={<JournalPage />} />
+          <Route path="/balances" element={<BalancesPage />} />
           <Route path="/new" element={<EntryFormPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
