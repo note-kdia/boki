@@ -235,10 +235,12 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     entryPoint: snapshot.entryPoint,
   });
   const problems = validateDraft(toDraft(form), roots);
-  const shown = (key: string) =>
-    attempted || touched.includes(key)
-      ? problems.find((problem) => keyOf(problem) === key)
-      : undefined;
+  // 打っている最中の欄は責めない。触り終えた欄と、保存を押したあとだけ見せる。
+  const isShown = (problem: DraftProblem) =>
+    attempted || touched.includes(keyOf(problem));
+  /** その欄に、いま見せている誤りがあるか。枠の色に使う。 */
+  const invalid = (key: string) =>
+    problems.some((problem) => keyOf(problem) === key && isShown(problem));
 
   const update = (patch: Partial<FormState>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -345,8 +347,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               value={form.date}
               onChange={(event) => update({ date: event.target.value })}
               onBlur={() => touch("date")}
+            aria-invalid={invalid("date")}
             />
-            <Problem problem={shown("date")} m={m} roots={roots} />
           </label>
 
           {form.kind === "transaction" ? (
@@ -373,8 +375,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.payee}
                   onChange={(event) => update({ payee: event.target.value })}
                   onBlur={() => touch("payee")}
+            aria-invalid={invalid("payee")}
                 />
-                <Problem problem={shown("payee")} m={m} roots={roots} />
               </label>
               <label className="wide">
                 {m.entry.narration}
@@ -382,8 +384,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.narration}
                   onChange={(event) => update({ narration: event.target.value })}
                   onBlur={() => touch("narration")}
+            aria-invalid={invalid("narration")}
                 />
-                <Problem problem={shown("narration")} m={m} roots={roots} />
               </label>
             </>
           ) : (
@@ -394,8 +396,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 value={form.account}
                 onChange={(event) => update({ account: event.target.value })}
                 onBlur={() => touch("account")}
+            aria-invalid={invalid("account")}
               />
-              <Problem problem={shown("account")} m={m} roots={roots} />
             </label>
           )}
 
@@ -406,8 +408,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 value={form.currencies}
                 onChange={(event) => update({ currencies: event.target.value })}
                 onBlur={() => touch("currencies")}
+            aria-invalid={invalid("currencies")}
               />
-              <Problem problem={shown("currencies")} m={m} roots={roots} />
             </label>
           )}
 
@@ -419,8 +421,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               value={form.source}
               onChange={(event) => update({ source: event.target.value })}
               onBlur={() => touch("source")}
+            aria-invalid={invalid("source")}
             />
-            <Problem problem={shown("source")} m={m} roots={roots} />
           </label>
         )}
 
@@ -433,8 +435,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.amount}
                   onChange={(event) => update({ amount: event.target.value })}
                   onBlur={() => touch("amount")}
+            aria-invalid={invalid("amount")}
                 />
-                <Problem problem={shown("amount")} m={m} roots={roots} />
               </label>
               <label>
                 {m.entry.currency}
@@ -443,8 +445,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.currency}
                   onChange={(event) => update({ currency: event.target.value })}
                   onBlur={() => touch("currency")}
+            aria-invalid={invalid("currency")}
                 />
-                <Problem problem={shown("currency")} m={m} roots={roots} />
               </label>
             </>
           )}
@@ -473,8 +475,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { account: event.target.value })
                         }
                         onBlur={() => touch(`account:${index}`)}
+                      aria-invalid={invalid(`account:${index}`)}
                       />
-                      <Problem problem={shown(`account:${index}`)} m={m} roots={roots} />
                     </td>
                     <td>
                       <input
@@ -485,8 +487,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { amount: event.target.value })
                         }
                         onBlur={() => touch(`amount:${index}`)}
+                      aria-invalid={invalid(`amount:${index}`)}
                       />
-                      <Problem problem={shown(`amount:${index}`)} m={m} roots={roots} />
                     </td>
                     <td>
                       <input
@@ -497,8 +499,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           updatePosting(index, { currency: event.target.value })
                         }
                         onBlur={() => touch(`currency:${index}`)}
+                      aria-invalid={invalid(`currency:${index}`)}
                       />
-                      <Problem problem={shown(`currency:${index}`)} m={m} roots={roots} />
                     </td>
                     <td>
                       {form.postings.length > 2 && (
@@ -521,7 +523,6 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 ))}
               </tbody>
             </table>
-            <Problem problem={shown("postings")} m={m} roots={roots} />
             <button
               type="button"
               className="link-button"
@@ -539,8 +540,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.tags}
                   onChange={(event) => update({ tags: event.target.value })}
                   onBlur={() => touch("tags")}
+            aria-invalid={invalid("tags")}
                 />
-                <Problem problem={shown("tags")} m={m} roots={roots} />
               </label>
               <label>
                 {m.entry.links}
@@ -548,8 +549,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   value={form.links}
                   onChange={(event) => update({ links: event.target.value })}
                   onBlur={() => touch("links")}
+            aria-invalid={invalid("links")}
                 />
-                <Problem problem={shown("links")} m={m} roots={roots} />
               </label>
             </div>
           </>
@@ -580,28 +581,56 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         </button>
       </div>
 
+      <Problems problems={problems.filter(isShown)} m={m} roots={roots} />
+
       {result && <Outcome result={result} m={m} />}
     </form>
   );
 }
 
-function Problem({
-  problem,
+/**
+ * 誤りの一覧。欄の中には出さず、保存ボタンの下にまとめて出す。
+ *
+ * 欄ごとに文言を挿し込むと、打つたびに行が増えて下の欄が動く。どの欄のことかは
+ * 欄の名前を頭に付けて示し、欄そのものは枠の色 (aria-invalid) で示す。
+ */
+function Problems({
+  problems,
   m,
   roots,
 }: {
-  problem?: DraftProblem;
+  problems: readonly DraftProblem[];
   m: Messages;
   roots: AccountRoots;
 }) {
-  if (problem === undefined) return null;
+  if (problems.length === 0) return null;
+
+  return (
+    <ul className="entry-problems" role="alert">
+      {problems.map((problem) => (
+        <li key={keyOf(problem)}>
+          <span>{fieldLabel(problem, m)}:</span>{" "}
+          <span>{problemText(problem, m, roots)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** どの欄のことか。posting の欄は何行目かまで言う。 */
+function fieldLabel(problem: DraftProblem, m: Messages): string {
+  const name = m.entry.fields[problem.field];
+  return problem.index === undefined ? name : `${name} ${problem.index + 1}`;
+}
+
+function problemText(
+  problem: DraftProblem,
+  m: Messages,
+  roots: AccountRoots,
+): string {
   // 勘定科目の文言だけは、その台帳が使っている根の名前を差し込む
   const text = m.entry.problems[problem.reason];
-  return (
-    <p className="field-error">
-      {typeof text === "function" ? text(rootNames(roots)) : text}
-    </p>
-  );
+  return typeof text === "function" ? text(rootNames(roots)) : text;
 }
 
 function Outcome({

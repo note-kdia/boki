@@ -723,11 +723,19 @@ button.row:hover {
   cursor: pointer;
 }
 
-.field-error {
-  margin: 0.1rem 0 0;
+/* 誤りのある欄。文言は保存ボタンの下にまとめて出し、ここでは枠だけを示す */
+.entry-form [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+/* 保存ボタンの下にまとめて出す誤り。行が増えても欄の位置は動かない */
+.entry-problems {
+  margin: 3rem 0 0;
+  padding-left: 1.2rem;
   color: var(--error);
   font-size: 0.8rem;
 }
+
 
 .entry-form .notice ul {
   margin: 0.3rem 0 0;

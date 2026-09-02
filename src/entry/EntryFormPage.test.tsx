@@ -211,6 +211,33 @@ describe("書き損じたとき", () => {
     expect(screen.queryByText(/保存しました/)).toBeNull();
   });
 
+  it("誤りは保存ボタンの下にまとまり、その欄は枠で示される", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      narration: "昼食",
+      postings: [
+        // 勘定科目を打ち忘れたまま保存を押す
+        { account: "", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+
+    // 何番目の欄のことかが分かる形で、一箇所にまとまって出る
+    expect(screen.getByRole("alert").textContent).toContain(
+      "勘定科目 1: 入力してください。",
+    );
+    // 欄そのものには文言を挿し込まない (下の欄が動かないように)
+    expect(
+      screen.getByLabelText("勘定科目 1").getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(
+      screen.getByLabelText("勘定科目 2").getAttribute("aria-invalid"),
+    ).toBe("false");
+  });
+
   it("日本語のタグは書けないと分かる (台帳が受け付けないため)", async () => {
     await openForm();
 

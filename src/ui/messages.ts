@@ -76,6 +76,20 @@ const en = {
     ledgerBroken:
       "The ledger text cannot be parsed, so nothing was written. Fix it in the editor first.",
     generatedBroken: "Parse error.",
+    /** 誤りの一覧で、どの欄のことかを言うための名前。 */
+    fields: {
+      date: "Date",
+      payee: "Payee",
+      narration: "Narration",
+      tags: "Tags",
+      links: "Links",
+      currencies: "Currencies",
+      postings: "Postings",
+      account: "Account",
+      amount: "Amount",
+      currency: "Currency",
+      source: "Padded from",
+    },
     problems: {
       missing: "Fill this in.",
       date_format: "Write a real date as YYYY-MM-DD.",
@@ -177,6 +191,19 @@ const ja: Messages = {
     ledgerBroken:
       "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",
     generatedBroken: "パースエラーです。",
+    fields: {
+      date: "日付",
+      payee: "支払先",
+      narration: "摘要",
+      tags: "タグ",
+      links: "リンク",
+      currencies: "通貨",
+      postings: "明細",
+      account: "勘定科目",
+      amount: "金額",
+      currency: "通貨",
+      source: "補填元",
+    },
     problems: {
       missing: "入力してください。",
       date_format: "YYYY-MM-DD の形で、実在する日付を書いてください。",
