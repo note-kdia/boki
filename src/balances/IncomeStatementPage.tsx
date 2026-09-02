@@ -5,15 +5,18 @@ import { useRayOptions } from "../ledger/useRayOptions";
 import { useMessages } from "../ui/useMessages";
 import { AccountTreeTable, NetRow } from "./AccountTreeTable";
 import { StatementNotices } from "./statementView";
-import { endOfThisMonth, startOfThisMonth } from "./period";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
 /**
  * 損益計算書。その期間にいくら入って、いくら出ていったか。
  *
- * 時点ではなく期間なので、欄は `from` と `to`。符号は計算書の作法に合わせ、
- * 収入も正で出す。締めの一行は 収入 − 費用 の当期純利益。
+ * 時点ではなく期間なので、欄は `from` と `to`。どちらも既定では空にして、
+ * 台帳の全部を見せる。こちらが今月などを決め打ちにすると、それ以外の期間を
+ * 見にきた人が、まず条件を消すところから始めることになる。
+ *
+ * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用 の
+ * 当期純利益。
  */
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
@@ -37,11 +40,11 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
   const m = useMessages();
   const [params, setParams] = useSearchParams();
 
-  const from = params.get("from") ?? startOfThisMonth();
-  const to = params.get("to") ?? endOfThisMonth();
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
-    from,
-    to,
+    from: from === "" ? undefined : from,
+    to: to === "" ? undefined : to,
   });
   const statement =
     rows === undefined
@@ -88,7 +91,9 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             nodes={statement.sections.flatMap((section) => section.nodes)}
             separator={options.thousandsSeparator}
             journalLink={(account) =>
-              `/journal?account=${encodeURIComponent(account)}&from=${from}&to=${to}`
+              `/journal?account=${encodeURIComponent(account)}` +
+              (from === "" ? "" : `&from=${from}`) +
+              (to === "" ? "" : `&to=${to}`)
             }
           />
           <NetRow

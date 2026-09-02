@@ -5,7 +5,6 @@ import { useRayOptions } from "../ledger/useRayOptions";
 import { useMessages } from "../ui/useMessages";
 import { AccountTreeTable, NetRow } from "./AccountTreeTable";
 import { StatementNotices } from "./statementView";
-import { endOfThisMonth } from "./period";
 import { balanceSheet } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
@@ -13,7 +12,10 @@ import { useStatementRows } from "./useStatementRows";
  * 貸借対照表。その日の時点で、何をどれだけ持っていて、どれだけ借りているか。
  *
  * 期間ではなく時点なので、欄は `to` だけ。数字は台帳の最初からその日までの
- * 累計になる。符号は計算書の作法に合わせ、負債と純資産も正で出す。
+ * 累計になる。既定では空にして、台帳の全部を見せる。まず見たいのは今の残高で、
+ * こちらが月末などを決め打ちにすると、書いたばかりの記録が消えて見える。
+ *
+ * 符号は計算書の作法に合わせ、負債と純資産も正で出す。
  *
  * 締めの一行は 資産 − 負債 の Net。当期損益の行は作らない (`plans/account_tree.md`
  * の「符号と合計」)。
@@ -40,8 +42,10 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const m = useMessages();
   const [params, setParams] = useSearchParams();
 
-  const to = params.get("to") ?? endOfThisMonth();
-  const { rows, errors, failure } = useStatementRows(ledger.snapshot, { to });
+  const to = params.get("to") ?? "";
+  const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
+    to: to === "" ? undefined : to,
+  });
   const statement =
     rows === undefined
       ? undefined
@@ -78,7 +82,8 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             separator={options.thousandsSeparator}
             // 残高は累計なので、明細も期間で切らずにその日までを見せる
             journalLink={(account) =>
-              `/journal?account=${encodeURIComponent(account)}&to=${to}`
+              `/journal?account=${encodeURIComponent(account)}` +
+              (to === "" ? "" : `&to=${to}`)
             }
           />
           <NetRow

@@ -48,7 +48,7 @@ option "operating_currency" "JPY"
 `,
 };
 
-const JANUARY = "/is?from=2025-01-01&to=2025-01-31";
+const JANUARY = "/income-statement?from=2025-01-01&to=2025-01-31";
 
 async function openIncomeStatement(
   route = JANUARY,
@@ -126,8 +126,17 @@ describe("その月の損益計算書を見る", () => {
     expect(rows.some((row) => row.startsWith("Income"))).toBe(false);
   });
 
+  it("期間を入れずに開くと、台帳の全部が入る", async () => {
+    await openIncomeStatement("/income-statement");
+
+    expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("終了").value).toBe("");
+    // 去年の買い物 3000 も食料品に入る
+    expect(await listedRows()).toContain("Groceries 7200");
+  });
+
   it("その期間に何も無ければ、その旨が出る", async () => {
-    await openIncomeStatement("/is?from=2020-01-01&to=2020-12-31");
+    await openIncomeStatement("/income-statement?from=2020-01-01&to=2020-12-31");
 
     expect(await screen.findByText("この期間の記録はありません。")).toBeTruthy();
   });

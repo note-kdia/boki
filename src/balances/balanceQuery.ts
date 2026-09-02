@@ -19,22 +19,27 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * 口座ごとの合計を求める BQL。
  *
- * `from` を省くと、`to` までの累計 (資産や負債の残高) になる。渡すとその期間の
- * 増減 (収入や費用) になる。日付をそのまま文に混ぜるので、形は先に確かめる。
+ * 日付はどちらも任意。`to` を省くと台帳の終わりまで、`from` を省くと台帳の
+ * 最初からになる。両方省けば全期間の合計 (資産や負債なら現在の残高)。
+ * 日付をそのまま文に混ぜるので、形は先に確かめる。
  */
-export function balanceQuery({ from, to }: { from?: string; to: string }): string {
+export function balanceQuery({
+  from,
+  to,
+}: { from?: string; to?: string } = {}): string {
   for (const date of [from, to]) {
     if (date !== undefined && !DATE.test(date)) {
       throw new Error(`日付として扱えない値です: ${date}`);
     }
   }
 
-  const conditions = [`date <= ${to}`];
+  const conditions: string[] = [];
+  if (to !== undefined) conditions.push(`date <= ${to}`);
   if (from !== undefined) conditions.push(`date >= ${from}`);
 
   return (
     `SELECT account, sum(position) ` +
-    `WHERE ${conditions.join(" AND ")} ` +
+    (conditions.length === 0 ? "" : `WHERE ${conditions.join(" AND ")} `) +
     `GROUP BY account ORDER BY account`
   );
 }

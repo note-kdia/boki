@@ -12,7 +12,8 @@ import { balanceQuery, readAccountAmounts, type AccountAmounts } from "./balance
  * 前の台帳の数字が画面に残らないようにするため。
  *
  * `from` を省くと `to` までの累計 (貸借対照表)、渡すとその期間の増減
- * (損益計算書) になる。どちらを採るかは呼ぶ側が決める。
+ * (損益計算書) になる。どちらを採るかは呼ぶ側が決める。日付そのものも任意で、
+ * 省いた側は台帳の端まで採る。
  */
 
 export type StatementRows = {
@@ -26,7 +27,7 @@ export type StatementRows = {
 
 export function useStatementRows(
   snapshot: LedgerSnapshot,
-  range: { from?: string; to: string },
+  range: { from?: string; to?: string },
 ): StatementRows {
   const { query } = useLedger();
   const { from, to } = range;

@@ -47,7 +47,7 @@ option "operating_currency" "JPY"
 };
 
 async function openBalanceSheet(
-  route = "/bs?to=2025-01-31",
+  route = "/balance-sheet?to=2025-01-31",
   files: FileMap = LEDGER,
 ) {
   render(
@@ -124,8 +124,15 @@ describe("その日の貸借対照表を見る", () => {
     expect(rows.some((row) => row.startsWith("Liabilities"))).toBe(false);
   });
 
+  it("時点を入れずに開くと、台帳の全部を足した今の残高が出る", async () => {
+    await openBalanceSheet("/balance-sheet");
+
+    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe("");
+    expect(await listedRows()).toContain("Yucho 635000");
+  });
+
   it("何も記録が無ければ、その旨が出る", async () => {
-    await openBalanceSheet("/bs?to=2020-12-31");
+    await openBalanceSheet("/balance-sheet?to=2020-12-31");
 
     expect(await screen.findByText("この期間の記録はありません。")).toBeTruthy();
   });

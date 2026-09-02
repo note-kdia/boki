@@ -37,8 +37,8 @@ export function App() {
         {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
         <nav>
           <div className="nav-group">
-            <NavLink to="/bs">{m.nav.balanceSheet}</NavLink>
-            <NavLink to="/is">{m.nav.incomeStatement}</NavLink>
+            <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
+            <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
             <NavLink to="/journal">{m.nav.journal}</NavLink>
           </div>
           <div className="nav-group">
@@ -59,8 +59,8 @@ export function App() {
       <main>
         <Routes>
           <Route path="/journal" element={<JournalPage />} />
-          <Route path="/bs" element={<BalanceSheetPage />} />
-          <Route path="/is" element={<IncomeStatementPage />} />
+          <Route path="/balance-sheet" element={<BalanceSheetPage />} />
+          <Route path="/income-statement" element={<IncomeStatementPage />} />
           <Route path="/new" element={<EntryFormPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
