@@ -44,6 +44,7 @@ describe("台帳に書いた設定を読む", () => {
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
       { key: "language", value: "en", status: "default" },
+      { key: "default_file", value: "", status: "default" },
     ]);
   });
 
@@ -81,6 +82,7 @@ describe("読めない設定の扱い", () => {
     expect(rows).toMatchObject([
       { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
       { key: "language", status: "default" },
+      { key: "default_file", status: "default" },
     ]);
     // 直し方は画面側で訳せるよう、理由を符号で返す
     expect(rows[0].reason).toBe("format_sample");
@@ -94,9 +96,10 @@ describe("読めない設定の扱い", () => {
     expect(rows).toMatchObject([
       { key: "commodity_format", status: "default" },
       { key: "language", status: "default" },
+      { key: "default_file", status: "default" },
       { key: "sidebar_width", value: "20rem", status: "ignored" },
     ]);
-    expect(rows[2].reason).toBe("unknown_key");
+    expect(rows[3].reason).toBe("unknown_key");
   });
 
   it("表示の言語も台帳から決まり、既定は英語", () => {
@@ -119,6 +122,7 @@ describe("読めない設定の扱い", () => {
     expect(rows).toMatchObject([
       { key: "commodity_format", status: "default" },
       { key: "language", value: "fr", status: "ignored", reason: "unknown_language" },
+      { key: "default_file", status: "default" },
     ]);
   });
 
@@ -130,6 +134,21 @@ describe("読めない設定の扱い", () => {
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
       { key: "language", value: "en", status: "default" },
+      { key: "default_file", value: "", status: "default" },
     ]);
+  });
+});
+
+describe("新しい記入の書き込み先", () => {
+  it("default_file に書いたファイルが書き込み先になる", () => {
+    const { options } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "default_file" "2025.beancount"\n'),
+    );
+
+    expect(options.defaultFile).toBe("2025.beancount");
+  });
+
+  it("書かなければ空のまま (書き込み先を選ぶ側が入口に落とす)", () => {
+    expect(readRayOptions(build("")).options.defaultFile).toBe("");
   });
 });

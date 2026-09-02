@@ -54,7 +54,7 @@ export function OptionsPage() {
                   <code>{row.key}</code>
                 </td>
                 <td>
-                  <code>{row.value}</code>
+                  <code>{row.value === "" ? m.options.none : row.value}</code>
                   {row.reason && <p className="hint">{reasons[row.reason]}</p>}
                 </td>
                 <td>{statusLabels[row.status]}</td>

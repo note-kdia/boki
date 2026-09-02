@@ -23,12 +23,19 @@ export type RayOptions = {
   thousandsSeparator: string;
   /** 画面の言語。 */
   language: Locale;
+  /**
+   * 新しい記入の書き込み先。空なら入口ファイルに書く。ここに書かれた値が
+   * 台帳のファイルを指しているかは、台帳のテキストを見ないと分からないので
+   * 確かめない。指していなければ書き込み先を選ぶ側が入口に落とす。
+   */
+  defaultFile: string;
 };
 
 export const DEFAULT_RAY_OPTIONS: RayOptions = {
   commodityFormat: "1000",
   thousandsSeparator: "",
   language: DEFAULT_LOCALE,
+  defaultFile: "",
 };
 
 /** 設定一覧に出す一行。どの値がどこから来たのかを見せるためのもの。 */
@@ -53,7 +60,7 @@ export type RayOptionsView = {
 };
 
 /** ray が解釈するキーと、その既定値の出どころ。 */
-const KNOWN_KEYS = ["commodity_format", "language"] as const;
+const KNOWN_KEYS = ["commodity_format", "language", "default_file"] as const;
 
 export function readRayOptions(
   directives: readonly DirectiveJson[],
@@ -114,6 +121,10 @@ function apply(
       options.language = value;
       return undefined;
     }
+    case "default_file": {
+      options.defaultFile = value;
+      return undefined;
+    }
   }
 }
 
@@ -140,6 +151,8 @@ function shownValue(key: (typeof KNOWN_KEYS)[number], options: RayOptions) {
       return options.commodityFormat;
     case "language":
       return options.language;
+    case "default_file":
+      return options.defaultFile;
   }
 }
 
