@@ -1,0 +1,103 @@
+import { useSearchParams } from "react-router-dom";
+
+import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import { useRayOptions } from "../ledger/useRayOptions";
+import { useMessages } from "../ui/useMessages";
+import { AccountTreeTable, NetRow } from "./AccountTreeTable";
+import { StatementNotices } from "./statementView";
+import { endOfThisMonth, startOfThisMonth } from "./period";
+import { incomeStatement } from "./statement";
+import { useStatementRows } from "./useStatementRows";
+
+/**
+ * 損益計算書。その期間にいくら入って、いくら出ていったか。
+ *
+ * 時点ではなく期間なので、欄は `from` と `to`。符号は計算書の作法に合わせ、
+ * 収入も正で出す。締めの一行は 収入 − 費用 の当期純利益。
+ */
+
+type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
+
+export function IncomeStatementPage() {
+  const { state } = useLedger();
+  const m = useMessages();
+
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
+  if (state.status === "failed") {
+    return <p className="notice error">{state.message}</p>;
+  }
+
+  return <IncomeStatement ledger={state} />;
+}
+
+function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
+  const { options } = useRayOptions();
+  const m = useMessages();
+  const [params, setParams] = useSearchParams();
+
+  const from = params.get("from") ?? startOfThisMonth();
+  const to = params.get("to") ?? endOfThisMonth();
+  const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
+    from,
+    to,
+  });
+  const statement =
+    rows === undefined
+      ? undefined
+      : incomeStatement(rows, ledger.snapshot.accountRoots);
+
+  const update = (key: "from" | "to", value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === "") next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  return (
+    <>
+      <form className="filters" onSubmit={(event) => event.preventDefault()}>
+        <label>
+          {m.statement.from}
+          <input
+            type="date"
+            value={from}
+            onChange={(event) => update("from", event.target.value)}
+          />
+        </label>
+        <label>
+          {m.statement.to}
+          <input
+            type="date"
+            value={to}
+            onChange={(event) => update("to", event.target.value)}
+          />
+        </label>
+      </form>
+
+      <StatementNotices errors={errors} failure={failure} />
+
+      {statement === undefined ? (
+        <p className="notice">{m.status.loading}</p>
+      ) : statement.sections.length === 0 ? (
+        <p className="notice">{m.statement.empty}</p>
+      ) : (
+        <>
+          <AccountTreeTable
+            nodes={statement.sections.flatMap((section) => section.nodes)}
+            separator={options.thousandsSeparator}
+            journalLink={(account) =>
+              `/journal?account=${encodeURIComponent(account)}&from=${from}&to=${to}`
+            }
+          />
+          <NetRow
+            label={m.statement.netIncome}
+            units={statement.net}
+            separator={options.thousandsSeparator}
+          />
+        </>
+      )}
+    </>
+  );
+}

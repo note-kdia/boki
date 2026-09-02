@@ -1,0 +1,93 @@
+import { useSearchParams } from "react-router-dom";
+
+import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import { useRayOptions } from "../ledger/useRayOptions";
+import { useMessages } from "../ui/useMessages";
+import { AccountTreeTable, NetRow } from "./AccountTreeTable";
+import { StatementNotices } from "./statementView";
+import { endOfThisMonth } from "./period";
+import { balanceSheet } from "./statement";
+import { useStatementRows } from "./useStatementRows";
+
+/**
+ * 貸借対照表。その日の時点で、何をどれだけ持っていて、どれだけ借りているか。
+ *
+ * 期間ではなく時点なので、欄は `to` だけ。数字は台帳の最初からその日までの
+ * 累計になる。符号は計算書の作法に合わせ、負債と純資産も正で出す。
+ *
+ * 締めの一行は 資産 − 負債 の Net。当期損益の行は作らない (`plans/account_tree.md`
+ * の「符号と合計」)。
+ */
+
+type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
+
+export function BalanceSheetPage() {
+  const { state } = useLedger();
+  const m = useMessages();
+
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
+  if (state.status === "failed") {
+    return <p className="notice error">{state.message}</p>;
+  }
+
+  return <BalanceSheet ledger={state} />;
+}
+
+function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
+  const { options } = useRayOptions();
+  const m = useMessages();
+  const [params, setParams] = useSearchParams();
+
+  const to = params.get("to") ?? endOfThisMonth();
+  const { rows, errors, failure } = useStatementRows(ledger.snapshot, { to });
+  const statement =
+    rows === undefined
+      ? undefined
+      : balanceSheet(rows, ledger.snapshot.accountRoots);
+
+  return (
+    <>
+      <form className="filters" onSubmit={(event) => event.preventDefault()}>
+        <label>
+          {m.statement.asOf}
+          <input
+            type="date"
+            value={to}
+            onChange={(event) => {
+              const next = new URLSearchParams(params);
+              if (event.target.value === "") next.delete("to");
+              else next.set("to", event.target.value);
+              setParams(next, { replace: true });
+            }}
+          />
+        </label>
+      </form>
+
+      <StatementNotices errors={errors} failure={failure} />
+
+      {statement === undefined ? (
+        <p className="notice">{m.status.loading}</p>
+      ) : statement.sections.length === 0 ? (
+        <p className="notice">{m.statement.empty}</p>
+      ) : (
+        <>
+          <AccountTreeTable
+            nodes={statement.sections.flatMap((section) => section.nodes)}
+            separator={options.thousandsSeparator}
+            // 残高は累計なので、明細も期間で切らずにその日までを見せる
+            journalLink={(account) =>
+              `/journal?account=${encodeURIComponent(account)}&to=${to}`
+            }
+          />
+          <NetRow
+            label={m.statement.net}
+            units={statement.net}
+            separator={options.thousandsSeparator}
+          />
+        </>
+      )}
+    </>
+  );
+}

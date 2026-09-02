@@ -32,6 +32,17 @@ export function add(left: string, right: string): string {
   return new Decimal(a).plus(b).toFixed(scale);
 }
 
+/**
+ * 符号を反転する。桁は `add` と同じく落とさない。
+ *
+ * 台帳では収入・負債・純資産が負で立つ。計算書として読むときだけ正に直す
+ * (`src/balances/statement.ts`)。台帳の数字そのものは動かさない。
+ */
+export function negate(number: string): string {
+  const value = clean(number);
+  return new Decimal(value).negated().toFixed(decimals(value));
+}
+
 /** 台帳には桁区切り付きの `1,000.00` も書ける。 */
 function clean(text: string): string {
   return text.replace(/[,\s]/g, "");

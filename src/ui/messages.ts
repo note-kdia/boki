@@ -19,7 +19,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 const en = {
   nav: {
     journal: "Journal",
-    balances: "Balances",
+    balanceSheet: "B/S",
+    incomeStatement: "I/S",
     newEntry: "New entry",
     editor: "Editor",
     errors: "Errors",
@@ -49,9 +50,15 @@ const en = {
     postings: (count: number) =>
       count === 1 ? "1 posting" : `${count} postings`,
   },
-  balances: {
+  statement: {
+    /** 貸借対照表は時点、損益計算書は期間。 */
+    asOf: "As of",
     from: "From",
     to: "To",
+    /** 資産 − 負債。手元にいくら残っているか。 */
+    net: "Net",
+    /** 収入 − 費用。 */
+    netIncome: "Net income",
     empty: "Nothing recorded in this period.",
   },
   entry: {
@@ -144,7 +151,8 @@ export type Messages = typeof en;
 const ja: Messages = {
   nav: {
     journal: "仕訳帳",
-    balances: "残高",
+    balanceSheet: "貸借対照表",
+    incomeStatement: "損益計算書",
     newEntry: "記入",
     editor: "エディタ",
     errors: "エラー",
@@ -172,9 +180,12 @@ const ja: Messages = {
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,
   },
-  balances: {
+  statement: {
+    asOf: "時点",
     from: "開始",
     to: "終了",
+    net: "Net",
+    netIncome: "当期純利益",
     empty: "この期間の記録はありません。",
   },
   entry: {

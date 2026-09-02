@@ -919,3 +919,13 @@ button.row:hover {
 .tree-row.depth-0 {
   font-weight: 600;
 }
+
+/* 計算書の締めの一行。ツリーと同じ桁組みのまま、二重線で区切って立てる */
+.statement-net {
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0;
+  border-top: 3px double var(--line);
+  font-weight: 600;
+}

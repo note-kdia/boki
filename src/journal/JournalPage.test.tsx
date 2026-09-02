@@ -228,7 +228,7 @@ describe("前回の絞り込みを覚えている", () => {
     });
 
     // ナビの行き先には条件が付いていないが、開くと前回の条件で出る
-    fireEvent.click(screen.getByRole("link", { name: "Balances" }));
+    fireEvent.click(screen.getByRole("link", { name: "B/S" }));
     fireEvent.click(screen.getByRole("link", { name: "Journal" }));
 
     await waitFor(() => {
@@ -243,7 +243,7 @@ describe("前回の絞り込みを覚えている", () => {
     await openJournal(LEDGER, "/journal?q=昼食");
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    fireEvent.click(screen.getByRole("link", { name: "Balances" }));
+    fireEvent.click(screen.getByRole("link", { name: "B/S" }));
     fireEvent.click(screen.getByRole("link", { name: "Journal" }));
 
     await waitFor(() => {

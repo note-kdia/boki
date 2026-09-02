@@ -8,10 +8,9 @@ import type { FileMap } from "../ledger/rustledger";
 import { openTestLedger } from "../test/ledgerHarness";
 
 /**
- * 残高の画面。家計簿を付ける人が「今月いくら使ったか」「いくら残っているか」を
- * 見にくる場面をなぞる。
+ * 損益計算書。「今月いくら入って、いくら使ったか」を見にくる場面をなぞる。
  *
- * 資産はその日までの残高、費用はその期間に使った分、という読み分けが中心。
+ * 数字はその期間の増減で、収入は計算書の作法に合わせて正で並ぶ。
  */
 
 const LEDGER: FileMap = {
@@ -26,11 +25,10 @@ option "operating_currency" "JPY"
 2024-12-01 open Expenses:Food JPY
 2024-12-01 open Expenses:Food:Groceries JPY
 2024-12-01 open Expenses:Rent JPY
-2024-12-01 open Equity:Opening JPY
 
-2024-12-01 * "開始残高"
-  Assets:Bank:Yucho  100000 JPY
-  Equity:Opening
+2024-12-20 * "スーパー" "去年の買い物"
+  Expenses:Food:Groceries  3000 JPY
+  Assets:Cash
 
 2025-01-25 * "勤務先" "1月分給与"
   Assets:Bank:Yucho  320000 JPY
@@ -50,9 +48,12 @@ option "operating_currency" "JPY"
 `,
 };
 
-const JANUARY = "/balances?from=2025-01-01&to=2025-01-31";
+const JANUARY = "/is?from=2025-01-01&to=2025-01-31";
 
-async function openBalances(route = JANUARY, files: FileMap = LEDGER) {
+async function openIncomeStatement(
+  route = JANUARY,
+  files: FileMap = LEDGER,
+) {
   render(
     <MemoryRouter initialEntries={[route]}>
       <LedgerProvider
@@ -62,7 +63,6 @@ async function openBalances(route = JANUARY, files: FileMap = LEDGER) {
       </LedgerProvider>
     </MemoryRouter>,
   );
-  // 台帳を読むと、そこに書いてある language が効いて画面が日本語になる
   await screen.findByRole("link", { name: "仕訳帳" });
 }
 
@@ -78,51 +78,56 @@ async function listedRows(): Promise<string[]> {
     });
 }
 
-describe("その月の残高を見る", () => {
-  it("資産は残高、費用はその月に使った分として並ぶ", async () => {
-    await openBalances();
+describe("その月の損益計算書を見る", () => {
+  it("収入と費用が、計算書の符号で並ぶ", async () => {
+    await openIncomeStatement();
 
     expect(await listedRows()).toEqual([
-      "Assets 330020",
-      "Bank 335000",
-      "Yucho 335000",
-      "Cash -4980",
-      "Equity -100000",
-      "Opening -100000",
-      "Income -320000",
-      "Salary -320000",
+      // 台帳では貸方の負だが、計算書では正で出す
+      "Income 320000",
+      "Salary 320000",
       "Expenses 89980",
+      // 食費そのものの 780 と、子の食料品 4200
       "Food 4980",
       "Groceries 4200",
       "Rent 85000",
     ]);
   });
 
-  it("親の行には子の合計が出る", async () => {
-    await openBalances();
+  it("期間の外の記録は入らない", async () => {
+    await openIncomeStatement();
 
+    // 去年の買い物 3000 は食料品に入らない
     const rows = await listedRows();
-    // 食費 780 と食料品 4200 を合わせた 4980 が Food の行に出る
-    expect(rows).toContain("Food 4980");
     expect(rows).toContain("Groceries 4200");
   });
 
+  it("締めの一行は、収入から費用を引いた当期純利益", async () => {
+    await openIncomeStatement();
+    await listedRows();
+
+    const net = document.querySelector(".statement-net");
+    expect(net?.querySelector(".cell-main")?.textContent).toBe("当期純利益");
+    // 320000 - 89980
+    expect(net?.querySelector(".cell-number")?.textContent).toBe("230020");
+  });
+
   it("期間を変えると、その期間の数字になる", async () => {
-    await openBalances();
+    await openIncomeStatement();
 
     fireEvent.change(screen.getByLabelText("開始"), {
       target: { value: "2025-01-29" },
     });
 
-    // 29日以降に使ったのは昼食の 780 だけ。資産は残高なのでそのまま
+    // 29日以降に使ったのは昼食の 780 だけで、給与も入らない
     await screen.findAllByText("780");
     const rows = await listedRows();
     expect(rows).toContain("Expenses 780");
-    expect(rows).toContain("Yucho 335000");
+    expect(rows.some((row) => row.startsWith("Income"))).toBe(false);
   });
 
   it("その期間に何も無ければ、その旨が出る", async () => {
-    await openBalances("/balances?from=2020-01-01&to=2020-12-31");
+    await openIncomeStatement("/is?from=2020-01-01&to=2020-12-31");
 
     expect(await screen.findByText("この期間の記録はありません。")).toBeTruthy();
   });
@@ -130,18 +135,17 @@ describe("その月の残高を見る", () => {
 
 describe("集計から明細へ降りる", () => {
   it("口座の行から、その口座と期間で絞った仕訳帳へ飛べる", async () => {
-    await openBalances();
+    await openIncomeStatement();
 
     fireEvent.click(await screen.findByRole("link", { name: "Rent" }));
 
-    // 仕訳帳が、その口座とその期間で絞られた状態で開く
-    expect(
-      screen.getByLabelText<HTMLInputElement>("口座").value,
-    ).toBe("Expenses:Rent");
+    expect(screen.getByLabelText<HTMLInputElement>("口座").value).toBe(
+      "Expenses:Rent",
+    );
     expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(
       "2025-01-01",
     );
-    expect(screen.getByText(/2月分家賃|1月分家賃/)).toBeTruthy();
+    expect(screen.getByText("1月分家賃")).toBeTruthy();
   });
 });
 
@@ -149,25 +153,30 @@ describe("台帳の書き方に沿う", () => {
   it("根の名前を変えた台帳では、その名前の根が並ぶ", async () => {
     const renamed: FileMap = {
       "main.beancount": `option "operating_currency" "JPY"
-option "name_assets" "資産"
+option "name_income" "収入"
 option "name_expenses" "費用"
 
 1999-01-01 custom "ray-option" "language" "ja"
 
-2024-12-01 open 資産:銀行 JPY
+2024-12-01 open Assets:Bank JPY
+2024-12-01 open 収入:給与 JPY
 2024-12-01 open 費用:食費 JPY
+
+2025-01-25 * "勤務先" "1月分給与"
+  Assets:Bank  320000 JPY
+  収入:給与
 
 2025-01-28 * "スーパー" "食料品"
   費用:食費   4200 JPY
-  資産:銀行
+  Assets:Bank
 `,
     };
 
-    await openBalances(JANUARY, renamed);
+    await openIncomeStatement(JANUARY, renamed);
 
     expect(await listedRows()).toEqual([
-      "資産 -4200",
-      "銀行 -4200",
+      "収入 320000",
+      "給与 320000",
       "費用 4200",
       "食費 4200",
     ]);

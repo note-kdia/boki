@@ -1,9 +1,4 @@
-import {
-  accountTypeOf,
-  BALANCE_SHEET_TYPES,
-  rootNames,
-  type AccountRoots,
-} from "../ledger/accountRoots";
+import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { sumByCurrency } from "../journal/amounts";
 import type { AmountValue } from "../ledger/rustledger";
 import type { AccountAmounts } from "./balanceQuery";
@@ -26,26 +21,6 @@ export type AccountNode = {
   amounts: AmountValue[];
   children: AccountNode[];
 };
-
-/**
- * 根ごとに、どちらの集計を採るかを選ぶ。
- *
- * 資産・負債・純資産はその日までの残高 (ストック)、収入・費用はその期間の
- * 増減 (フロー)。同じツリーに並べても読み違えないのは、beancount 上でも
- * この二つの違いしかないため。
- */
-export function combineByType(
-  cumulative: readonly AccountAmounts[],
-  period: readonly AccountAmounts[],
-  roots: AccountRoots,
-): AccountAmounts[] {
-  const isStock = (row: AccountAmounts) => {
-    const type = accountTypeOf(row.account, roots);
-    return type !== undefined && BALANCE_SHEET_TYPES.includes(type);
-  };
-
-  return [...cumulative.filter(isStock), ...period.filter((row) => !isStock(row))];
-}
 
 /**
  * 口座ごとの金額をツリーにする。根は台帳が使っている五つの名前の順に並び、

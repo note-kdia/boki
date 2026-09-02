@@ -4,7 +4,8 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useLedger } from "./ledger/ledgerContext";
 import { useRayOptions } from "./ledger/useRayOptions";
 import { useMessages } from "./ui/useMessages";
-import { BalancesPage } from "./balances/BalancesPage";
+import { BalanceSheetPage } from "./balances/BalanceSheetPage";
+import { IncomeStatementPage } from "./balances/IncomeStatementPage";
 import { EditorPage } from "./editor/EditorPage";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
@@ -36,7 +37,8 @@ export function App() {
         {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
         <nav>
           <div className="nav-group">
-            <NavLink to="/balances">{m.nav.balances}</NavLink>
+            <NavLink to="/bs">{m.nav.balanceSheet}</NavLink>
+            <NavLink to="/is">{m.nav.incomeStatement}</NavLink>
             <NavLink to="/journal">{m.nav.journal}</NavLink>
           </div>
           <div className="nav-group">
@@ -57,7 +59,8 @@ export function App() {
       <main>
         <Routes>
           <Route path="/journal" element={<JournalPage />} />
-          <Route path="/balances" element={<BalancesPage />} />
+          <Route path="/bs" element={<BalanceSheetPage />} />
+          <Route path="/is" element={<IncomeStatementPage />} />
           <Route path="/new" element={<EntryFormPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
