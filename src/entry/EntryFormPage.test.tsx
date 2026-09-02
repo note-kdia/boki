@@ -93,6 +93,19 @@ function fill(entry: {
   });
 }
 
+/** 何を書くかを選ぶ。選ぶと欄が入れ替わる。 */
+function chooseKind(kind: string) {
+  fireEvent.click(screen.getByLabelText(kind));
+}
+
+/** 種別を選んだあとの、日付と勘定科目だけの欄を埋める。 */
+function fillHead(date: string, account: string) {
+  fireEvent.change(screen.getByLabelText("日付"), { target: { value: date } });
+  fireEvent.change(screen.getByLabelText("勘定科目"), {
+    target: { value: account },
+  });
+}
+
 function saveEntry() {
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
 }
@@ -257,5 +270,150 @@ describe("台帳のテキストが壊れているとき", () => {
       await screen.findByText(/先にエディタで直してください/),
     ).toBeTruthy();
     expect(screen.queryByText(/保存しました/)).toBeNull();
+  });
+});
+
+describe("口座を開く", () => {
+  it("開いた口座は台帳に書かれ、次の記入では候補に出る", async () => {
+    await openForm();
+
+    chooseKind("口座を開く");
+    fillHead("2025-01-02", "Assets:Cash");
+    fireEvent.change(screen.getByLabelText("通貨"), {
+      target: { value: "JPY" },
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-01-02 open Assets:Cash JPY",
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "記入" }));
+    const accounts = [
+      ...document.querySelectorAll("#entry-accounts option"),
+    ].map((option) => option.getAttribute("value"));
+    expect(accounts).toContain("Assets:Cash");
+  });
+
+  it("通貨は複数書ける (空白でもカンマでも区切れる)", async () => {
+    await openForm();
+
+    chooseKind("口座を開く");
+    fillHead("2025-01-02", "Assets:Bank:Foreign");
+    fireEvent.change(screen.getByLabelText("通貨"), {
+      target: { value: "JPY USD" },
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-01-02 open Assets:Bank:Foreign JPY,USD",
+    );
+  });
+
+  it("通貨を書かなければ、その口座の通貨は限らない", async () => {
+    await openForm();
+
+    chooseKind("口座を開く");
+    fillHead("2025-01-02", "Assets:Cash");
+    fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "" } });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    const text = await readInEditor("main.beancount");
+    expect(text).toContain("2025-01-02 open Assets:Cash");
+    expect(text).not.toContain("Assets:Cash JPY");
+  });
+});
+
+describe("口座を閉じる", () => {
+  it("日付と勘定科目だけで書ける", async () => {
+    await openForm();
+
+    chooseKind("口座を閉じる");
+
+    // 取引の欄は出ていない
+    expect(screen.queryByLabelText("支払先")).toBeNull();
+    expect(screen.queryByLabelText("金額")).toBeNull();
+
+    fillHead("2025-06-30", "Expenses:Rent");
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-06-30 close Expenses:Rent",
+    );
+  });
+});
+
+describe("残高を確認する", () => {
+  it("通帳と合っていれば、そのまま書けて誤りも増えない", async () => {
+    await openForm();
+
+    chooseKind("残高の確認");
+    fillHead("2025-01-29", "Assets:Bank:Yucho");
+    // 通貨は台帳の運用通貨が入っているので、打たずに保存できる
+    fireEvent.change(screen.getByLabelText("金額"), {
+      target: { value: "315,800" },
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    // 打ち込んだ桁区切りは落として書く
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-01-29 balance Assets:Bank:Yucho 315800 JPY",
+    );
+    expect(screen.getByRole("link", { name: /誤り/ }).textContent).toBe("誤り");
+  });
+
+  it("食い違っていても記録は残り、誤りとして知らされる", async () => {
+    await openForm();
+
+    chooseKind("残高の確認");
+    fillHead("2025-01-29", "Assets:Bank:Yucho");
+    fireEvent.change(screen.getByLabelText("金額"), {
+      target: { value: "300000" },
+    });
+    saveEntry();
+
+    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /誤り/ }).textContent).toContain(
+      "1",
+    );
+  });
+
+  it("金額を打ち忘れたら、その欄で止まる", async () => {
+    await openForm();
+
+    chooseKind("残高の確認");
+    fillHead("2025-01-29", "Assets:Bank:Yucho");
+    saveEntry();
+
+    expect(screen.getByText("入力してください。")).toBeTruthy();
+    expect(screen.queryByText(/保存しました/)).toBeNull();
+  });
+});
+
+describe("種別を選び直す", () => {
+  it("取引に戻すと、明細の表がまた出る", async () => {
+    await openForm();
+
+    chooseKind("残高の確認");
+    expect(screen.queryByLabelText("勘定科目 1")).toBeNull();
+
+    chooseKind("取引");
+    expect(screen.getByLabelText("勘定科目 1")).toBeTruthy();
+  });
+
+  it("日付は種別を変えても残る (同じ日の記入を続けて打てる)", async () => {
+    await openForm();
+
+    fireEvent.change(screen.getByLabelText("日付"), {
+      target: { value: "2025-02-05" },
+    });
+    chooseKind("口座を開く");
+
+    expect(screen.getByLabelText("日付")).toHaveProperty("value", "2025-02-05");
   });
 });

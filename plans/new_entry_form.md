@@ -7,8 +7,8 @@ Fava や hledger-web にあるような、台帳に directive を書き足すフ
 「directive を1つ書き足す」の形にしておく。簡易フォームは draft を作る
 関数が1つ増えるだけで、下の層は変えない。
 
-まず transaction だけを書けるようにする。balance など他の種別は、型の形を
-そろえたまま後から変種を足す。
+transaction を先に作り、そのあと open / close / balance を同じ形の変種として
+足した。
 
 ## 層
 
@@ -16,7 +16,8 @@ Fava や hledger-web にあるような、台帳に directive を書き足すフ
 書き足しの手順は台帳を配る口の関心ではないし、既存の `check` と `save` の
 組み合わせで足りるため。
 
-- `src/entry/draft.ts` — 入力の型 `EntryDraft` と `validateDraft`。
+- `src/entry/draft.ts` — 入力の型 `EntryDraft` (種別ごとの union) と
+  `validateDraft`。日付・勘定科目・「金額と通貨」の検査は種別で共有する。
 - `src/entry/format.ts` — `EntryDraft` から beancount のテキストを書く。
   インデント幅・桁揃え・タグ・メタの並べ方はここに閉じ込める。
 - `src/entry/insert.ts` — ファイル本文にテキストを差し込んだ新しい本文を返す。
@@ -122,13 +123,28 @@ plans/options.md に予約してあるもののうち `default_file` (書き込�
 
 1. `EntryDraft` と `validateDraft`、フォーマッタ、挿入、`addEntry` (画面なし) — 済
 2. 汎用の複式入力フォームと文言 (en / ja)、`default_file` — 済
+3. open / close / balance — 済
 
 書いたものは `src/entry/` に揃えてある。候補 (勘定科目・通貨・支払先・タグ) は
 台帳の directive から作り、`includedFiles` で書き込み先の候補を絞る。
 
+## 種別を足したときのこと
+
+`EntryDraft` は種別ごとの union で、書けない組み合わせ (close に金額) は型で
+作れない。`insert.ts` と `addEntry.ts` は無変更で足りた。差し込みは日付しか
+見ておらず、守り (パースの通る台帳にしか書かない) も種別に依らないため。
+
+画面では種別を先に選ぶ。選ぶと欄が入れ替わるので、常に四つ見えている radio に
+した。欄の状態は種別ごとに分けず一つに持ち、draft を組むときに要る欄だけを
+読む。切り替えで打ったものが消えないようにするため。
+
+書式は実 rustledger への往復テストで確かめた (`format.test.ts`)。open の通貨は
+カンマ区切りで、書かなければ通貨を限らない。balance は書いた金額で実際に
+突き合わされ、食い違えば台帳の誤りになる。止めはしない (保存はする)。
+
 ## 今回やらないこと
 
-- transaction 以外の directive。型の形はそろえておき、変種として後から足す。
+- `pad`、booking method、balance の許容誤差 (`~`)。同じ union に足せる。
 - 簡易支出フォーム。上の API の上に、draft を作る関数として後から足す。
 - 既存エントリの編集フォーム。テキスト上の位置が要るので、並び替えと同じ調査に乗る。
 - 誤り一覧からエディタの該当行へ飛ぶ導線。いつでも足せる。

@@ -195,3 +195,145 @@ describe("書いたテキストを台帳が読み返せる", () => {
     });
   });
 });
+
+describe("口座を開き、閉じ、残高を確かめる", () => {
+  it("口座を開く記入は、日付・種別・勘定科目・通貨の一行になる", () => {
+    const text = formatEntry({
+      type: "open",
+      date: "2025-01-01",
+      account: "Assets:Bank:Yucho",
+      currencies: ["JPY"],
+    });
+
+    expect(text).toBe("2025-01-01 open Assets:Bank:Yucho JPY\n");
+  });
+
+  it("通貨を複数書くとカンマで並ぶ", () => {
+    const text = formatEntry({
+      type: "open",
+      date: "2025-01-01",
+      account: "Assets:Bank:Foreign",
+      currencies: ["JPY", "USD"],
+    });
+
+    expect(text).toBe("2025-01-01 open Assets:Bank:Foreign JPY,USD\n");
+  });
+
+  it("通貨を書かなければ、勘定科目までで終わる", () => {
+    const text = formatEntry({
+      type: "open",
+      date: "2025-01-01",
+      account: "Assets:Cash",
+      currencies: [],
+    });
+
+    expect(text).toBe("2025-01-01 open Assets:Cash\n");
+  });
+
+  it("口座を閉じる記入も一行", () => {
+    const text = formatEntry({
+      type: "close",
+      date: "2025-03-31",
+      account: "Assets:Bank:Yucho",
+    });
+
+    expect(text).toBe("2025-03-31 close Assets:Bank:Yucho\n");
+  });
+
+  it("残高の確認は、金額の桁区切りを落として書く", () => {
+    const text = formatEntry({
+      type: "balance",
+      date: "2025-02-01",
+      account: "Assets:Bank:Yucho",
+      amount: "230,020",
+      currency: "JPY",
+    });
+
+    expect(text).toBe("2025-02-01 balance Assets:Bank:Yucho 230020 JPY\n");
+  });
+
+  it("開いた口座は、台帳が通貨の制約つきで読み返せる", () => {
+    const { directives, errors } = read(
+      formatEntry({
+        type: "open",
+        date: "2024-06-01",
+        account: "Assets:Bank:Foreign",
+        currencies: ["JPY", "USD"],
+      }),
+    );
+
+    expect(errors).toEqual([]);
+    expect(directives.at(-1)).toMatchObject({
+      type: "open",
+      date: "2024-06-01",
+      account: "Assets:Bank:Foreign",
+      currencies: ["JPY", "USD"],
+    });
+  });
+
+  it("閉じた口座も読み返せる", () => {
+    const { directives, errors } = read(
+      formatEntry({
+        type: "close",
+        date: "2025-03-31",
+        account: "Income:Salary",
+      }),
+    );
+
+    expect(errors).toEqual([]);
+    expect(directives.at(-1)).toMatchObject({
+      type: "close",
+      date: "2025-03-31",
+      account: "Income:Salary",
+    });
+  });
+
+  it("残高の確認は、書いた金額で実際に突き合わされる", () => {
+    // 給与を入れた翌日に、その残高を宣言する。合っていれば誤りは出ない
+    const { errors } = read(
+      [
+        formatEntry({
+          ...shopping,
+          date: "2025-01-25",
+          postings: [
+            { account: "Assets:Bank:Yucho", amount: "320000", currency: "JPY" },
+            { account: "Income:Salary", amount: "", currency: "" },
+          ],
+        }),
+        formatEntry({
+          type: "balance",
+          date: "2025-01-26",
+          account: "Assets:Bank:Yucho",
+          amount: "320000",
+          currency: "JPY",
+        }),
+      ].join("\n"),
+    );
+
+    expect(errors).toEqual([]);
+  });
+
+  it("残高が食い違えば、台帳の誤りとして知らされる", () => {
+    const { errors } = read(
+      [
+        formatEntry({
+          ...shopping,
+          date: "2025-01-25",
+          postings: [
+            { account: "Assets:Bank:Yucho", amount: "320000", currency: "JPY" },
+            { account: "Income:Salary", amount: "", currency: "" },
+          ],
+        }),
+        formatEntry({
+          type: "balance",
+          date: "2025-01-26",
+          account: "Assets:Bank:Yucho",
+          amount: "1",
+          currency: "JPY",
+        }),
+      ].join("\n"),
+    );
+
+    expect(errors).toHaveLength(1);
+  });
+});

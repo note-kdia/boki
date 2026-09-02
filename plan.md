@@ -15,8 +15,8 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 - エディタ: CodeMirror 6。beancount のハイライト (StreamLanguage による簡易
   実装)、保存ボタンと Ctrl+S による手動保存、書きかけに対する誤りの下線、
   勘定科目などの補完。
-- 記入フォーム: 複式のまま一件書く画面。日付順の場所にテキストとして差し込み、
-  書き込み先は台帳を構成するファイルから選ぶ。
+- 記入フォーム: 取引・口座を開く・閉じる・残高の確認を一件書く画面。日付順の
+  場所にテキストとして差し込み、書き込み先は台帳を構成するファイルから選ぶ。
 - 表示言語は切り替え可能（現在は台帳に設定を記載）。既定は英語。
 
 ## 設計方針
@@ -49,4 +49,4 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 - [ray のオプション](plans/options.md) — 台帳に書く ray 自身の設定
   (`custom "ray-option"`) のキーと取り決め
 - [エントリの追加フォーム](plans/new_entry_form.md) — directive を書き足す
-  API と、その上に載せる汎用フォーム
+  API と、その上に載せるフォーム (取引・open・close・balance)

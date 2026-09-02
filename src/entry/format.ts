@@ -1,4 +1,9 @@
-import { stripGrouping, type EntryDraft, type PostingDraft } from "./draft";
+import {
+  stripGrouping,
+  type EntryDraft,
+  type PostingDraft,
+  type TransactionDraft,
+} from "./draft";
 
 /**
  * draft を beancount のテキストに直す。
@@ -19,6 +24,31 @@ const INDENT = "  ";
  * どこにどう置くかは差し込む側が決める。
  */
 export function formatEntry(draft: EntryDraft): string {
+  switch (draft.type) {
+    case "transaction":
+      return formatTransaction(draft);
+    case "open":
+      // 通貨を書かなければ、この口座の通貨は限らない
+      return line(draft.date, "open", draft.account, draft.currencies.join(","));
+    case "close":
+      return line(draft.date, "close", draft.account);
+    case "balance":
+      return line(
+        draft.date,
+        "balance",
+        draft.account,
+        stripGrouping(draft.amount),
+        draft.currency,
+      );
+  }
+}
+
+/** 一行で終わる directive。空の欄は書かずに詰める。 */
+function line(...parts: string[]): string {
+  return `${parts.filter((part) => part !== "").join(" ")}\n`;
+}
+
+function formatTransaction(draft: TransactionDraft): string {
   const header = [
     draft.date,
     draft.flag,

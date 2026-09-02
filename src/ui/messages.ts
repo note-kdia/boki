@@ -41,6 +41,13 @@ const en = {
       count === 1 ? "1 posting" : `${count} postings`,
   },
   entry: {
+    kind: "Kind",
+    kinds: {
+      transaction: "Transaction",
+      open: "Open an account",
+      close: "Close an account",
+      balance: "Balance assertion",
+    },
     date: "Date",
     flag: "Flag",
     cleared: "Cleared",
@@ -52,6 +59,7 @@ const en = {
     account: "Account",
     amount: "Amount",
     currency: "Currency",
+    currencies: "Currencies",
     addPosting: "Add a posting",
     removePosting: "Remove this posting",
     file: "Write to",
@@ -126,6 +134,13 @@ const ja: Messages = {
     postings: (count) => `明細 ${count} 件`,
   },
   entry: {
+    kind: "種別",
+    kinds: {
+      transaction: "取引",
+      open: "口座を開く",
+      close: "口座を閉じる",
+      balance: "残高の確認",
+    },
     date: "日付",
     flag: "記号",
     cleared: "確定",
@@ -137,6 +152,7 @@ const ja: Messages = {
     account: "勘定科目",
     amount: "金額",
     currency: "通貨",
+    currencies: "通貨",
     addPosting: "明細を足す",
     removePosting: "この明細を消す",
     file: "書き込み先",

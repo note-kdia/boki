@@ -9,10 +9,15 @@
  * しておき、テキストに直すのは `format.ts`、確かめるのは `validateDraft`。
  * 汎用フォームも将来の簡易入力フォームも、この型を作るところまでが仕事になる。
  *
- * いまは transaction だけ。他の種別は `type` で分かれる変種として足す。
+ * 種別は `type` で分かれる。どの種別も日付を持ち、それ以外の欄は種別ごとに
+ * 違う。書けない組み合わせ (close に金額) は型で作れないようにしてある。
  */
 
-export type EntryDraft = TransactionDraft;
+export type EntryDraft =
+  | TransactionDraft
+  | OpenDraft
+  | CloseDraft
+  | BalanceDraft;
 
 export type TransactionDraft = {
   type: "transaction";
@@ -26,6 +31,32 @@ export type TransactionDraft = {
   /** `^` を含まない名前。 */
   links: string[];
   postings: PostingDraft[];
+};
+
+/** 口座を開く。 */
+export type OpenDraft = {
+  type: "open";
+  date: string;
+  account: string;
+  /** 空ならこの口座の通貨を限らない。 */
+  currencies: string[];
+};
+
+/** 口座を閉じる。以後その口座には書けなくなる。 */
+export type CloseDraft = {
+  type: "close";
+  date: string;
+  account: string;
+};
+
+/** その日の残高を宣言し、台帳の計算と突き合わせる。 */
+export type BalanceDraft = {
+  type: "balance";
+  date: string;
+  account: string;
+  /** 打った文字列のまま。省けない (突き合わせる相手が要る)。 */
+  amount: string;
+  currency: string;
 };
 
 export type PostingDraft = {
@@ -49,6 +80,8 @@ export type DraftField =
   | "narration"
   | "tags"
   | "links"
+  /** open に書く通貨の並び。 */
+  | "currencies"
   /** posting の並び全体に関わるもの。 */
   | "postings"
   | "account"
@@ -102,43 +135,103 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
  * 組み直したあとの誤り一覧に出る。
  */
 export function validateDraft(draft: EntryDraft): DraftProblem[] {
+  return [...checkDate(draft.date), ...checkBody(draft)];
+}
+
+function checkBody(draft: EntryDraft): DraftProblem[] {
+  switch (draft.type) {
+    case "transaction":
+      return checkTransaction(draft);
+    case "open":
+      return [
+        ...checkAccount(draft.account),
+        ...draft.currencies.flatMap((currency) =>
+          CURRENCY.test(currency)
+            ? []
+            : [{ field: "currencies", reason: "currency_name" } as const],
+        ),
+      ];
+    case "close":
+      return checkAccount(draft.account);
+    case "balance":
+      return [
+        ...checkAccount(draft.account),
+        ...checkAmount(draft.amount, draft.currency),
+      ];
+  }
+}
+
+function checkDate(date: string): DraftProblem[] {
+  if (date === "") return [{ field: "date", reason: "missing" }];
+  if (!isRealDate(date)) return [{ field: "date", reason: "date_format" }];
+  return [];
+}
+
+function checkAccount(account: string, index?: number): DraftProblem[] {
+  const at = index === undefined ? {} : { index };
+  if (account === "") return [{ field: "account", ...at, reason: "missing" }];
+  if (!ACCOUNT.test(account))
+    return [{ field: "account", ...at, reason: "account_name" }];
+  return [];
+}
+
+/** 金額と通貨の組。省けない場所で使う (取引は空欄を許すので自前で見る)。 */
+function checkAmount(
+  amount: string,
+  currency: string,
+  index?: number,
+): DraftProblem[] {
+  const at = index === undefined ? {} : { index };
   const problems: DraftProblem[] = [];
-  const add = (field: DraftField, reason: DraftProblemReason, index?: number) =>
-    problems.push(index === undefined ? { field, reason } : { field, index, reason });
 
-  if (draft.date === "") add("date", "missing");
-  else if (!isRealDate(draft.date)) add("date", "date_format");
+  if (amount === "") problems.push({ field: "amount", ...at, reason: "missing" });
+  else if (!isNumber(amount))
+    problems.push({ field: "amount", ...at, reason: "amount_number" });
 
-  if (hasQuoteOrNewline(draft.payee)) add("payee", "quote_or_newline");
-  if (hasQuoteOrNewline(draft.narration)) add("narration", "quote_or_newline");
+  if (currency === "")
+    problems.push({ field: "currency", ...at, reason: "missing" });
+  else if (!CURRENCY.test(currency))
+    problems.push({ field: "currency", ...at, reason: "currency_name" });
+
+  return problems;
+}
+
+function checkTransaction(draft: TransactionDraft): DraftProblem[] {
+  const problems: DraftProblem[] = [];
+
+  if (hasQuoteOrNewline(draft.payee))
+    problems.push({ field: "payee", reason: "quote_or_newline" });
+  if (hasQuoteOrNewline(draft.narration))
+    problems.push({ field: "narration", reason: "quote_or_newline" });
 
   for (const tag of draft.tags) {
-    if (!LABEL.test(tag)) add("tags", "label_name");
+    if (!LABEL.test(tag)) problems.push({ field: "tags", reason: "label_name" });
   }
   for (const link of draft.links) {
-    if (!LABEL.test(link)) add("links", "label_name");
+    if (!LABEL.test(link))
+      problems.push({ field: "links", reason: "label_name" });
   }
 
-  if (draft.postings.length < 2) add("postings", "too_few_postings");
+  if (draft.postings.length < 2)
+    problems.push({ field: "postings", reason: "too_few_postings" });
 
   let blanks = 0;
   draft.postings.forEach((posting, index) => {
-    if (posting.account === "") add("account", "missing", index);
-    else if (!ACCOUNT.test(posting.account)) add("account", "account_name", index);
+    problems.push(...checkAccount(posting.account, index));
 
     if (posting.amount === "") {
       blanks++;
       // 金額を省いた posting に通貨だけ書いてある。書けないので金額を求める。
-      if (posting.currency !== "") add("amount", "missing", index);
+      if (posting.currency !== "")
+        problems.push({ field: "amount", index, reason: "missing" });
       return;
     }
 
-    if (!isNumber(posting.amount)) add("amount", "amount_number", index);
-    if (posting.currency === "") add("currency", "missing", index);
-    else if (!CURRENCY.test(posting.currency)) add("currency", "currency_name", index);
+    problems.push(...checkAmount(posting.amount, posting.currency, index));
   });
 
-  if (blanks > 1) add("postings", "too_many_blank_amounts");
+  if (blanks > 1)
+    problems.push({ field: "postings", reason: "too_many_blank_amounts" });
 
   return problems;
 }

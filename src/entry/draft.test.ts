@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { validateDraft, type EntryDraft } from "./draft";
+import {
+  validateDraft,
+  type BalanceDraft,
+  type EntryDraft,
+  type OpenDraft,
+  type TransactionDraft,
+} from "./draft";
 
 /**
  * フォームに書き込まれたものを、テキストに直す前に確かめる仕様。
@@ -11,7 +17,7 @@ import { validateDraft, type EntryDraft } from "./draft";
  */
 
 /** 買い物を一件書いた、ごく普通の記入。 */
-function shopping(override: Partial<EntryDraft> = {}): EntryDraft {
+function shopping(override: Partial<TransactionDraft> = {}): TransactionDraft {
   return {
     type: "transaction",
     date: "2025-01-28",
@@ -248,5 +254,100 @@ describe("支払先と摘要", () => {
     expect(validateDraft(shopping({ payee: "スーパー\n本店" }))).toEqual([
       { field: "payee", reason: "quote_or_newline" },
     ]);
+  });
+});
+
+describe("口座を開く", () => {
+  const open = (override: Partial<Omit<OpenDraft, "type">> = {}): EntryDraft => ({
+    type: "open",
+    date: "2025-01-01",
+    account: "Assets:Bank:Yucho",
+    currencies: ["JPY"],
+    ...override,
+  });
+
+  it("日付と勘定科目と通貨があれば書ける", () => {
+    expect(validateDraft(open())).toEqual([]);
+  });
+
+  it("通貨は書かなくてよい (口座の通貨を限らないという意味になる)", () => {
+    expect(validateDraft(open({ currencies: [] }))).toEqual([]);
+  });
+
+  it("通貨を複数書ける", () => {
+    expect(validateDraft(open({ currencies: ["JPY", "USD"] }))).toEqual([]);
+  });
+
+  it("通貨コードとして読めないものは撥ねる", () => {
+    expect(validateDraft(open({ currencies: ["JPY", "円"] }))).toEqual([
+      { field: "currencies", reason: "currency_name" },
+    ]);
+  });
+
+  it("勘定科目は取引のときと同じ綴りを求める", () => {
+    expect(validateDraft(open({ account: "Bank:Yucho" }))).toEqual([
+      { field: "account", reason: "account_name" },
+    ]);
+  });
+
+  it("日付の検査も取引と同じ", () => {
+    expect(validateDraft(open({ date: "" }))).toEqual([
+      { field: "date", reason: "missing" },
+    ]);
+  });
+});
+
+describe("口座を閉じる", () => {
+  const close = (account: string): EntryDraft => ({
+    type: "close",
+    date: "2025-03-31",
+    account,
+  });
+
+  it("日付と勘定科目だけで書ける", () => {
+    expect(validateDraft(close("Assets:Bank:Yucho"))).toEqual([]);
+  });
+
+  it("勘定科目が空なら書けない", () => {
+    expect(validateDraft(close(""))).toEqual([
+      { field: "account", reason: "missing" },
+    ]);
+  });
+});
+
+describe("残高を確認する", () => {
+  const balance = (
+    override: Partial<Omit<BalanceDraft, "type">> = {},
+  ): EntryDraft => ({
+    type: "balance",
+    date: "2025-02-01",
+    account: "Assets:Bank:Yucho",
+    amount: "230020",
+    currency: "JPY",
+    ...override,
+  });
+
+  it("勘定科目と金額と通貨があれば書ける", () => {
+    expect(validateDraft(balance())).toEqual([]);
+  });
+
+  it("桁区切りを打ち込んでも数として受け取る", () => {
+    expect(validateDraft(balance({ amount: "230,020" }))).toEqual([]);
+  });
+
+  it("金額は省けない (突き合わせる相手が要るため)", () => {
+    expect(validateDraft(balance({ amount: "" }))).toEqual([
+      { field: "amount", reason: "missing" },
+    ]);
+  });
+
+  it("通貨も省けない", () => {
+    expect(validateDraft(balance({ currency: "" }))).toEqual([
+      { field: "currency", reason: "missing" },
+    ]);
+  });
+
+  it("残高が 0 の確認も書ける", () => {
+    expect(validateDraft(balance({ amount: "0" }))).toEqual([]);
   });
 });

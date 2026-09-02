@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 
-import { useLedger } from "../ledger/ledgerContext";
+import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
 import { useRayOptions } from "../ledger/useRayOptions";
-import type { FileMap } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
@@ -12,26 +11,31 @@ import {
   type DraftProblem,
   type EntryDraft,
   type PostingDraft,
+  type TransactionDraft,
 } from "./draft";
 import { collectSuggestions, type EntrySuggestions } from "./suggestions";
 import { chooseTarget } from "./target";
 
 /**
- * 複式のまま一件書く画面。
+ * 台帳に一件書き足す画面。
  *
  * 台帳に書き足すのは `addEntry` の仕事で、ここは欄を並べて draft を組み立てる
  * だけにする。将来の簡易入力フォームも同じ draft を作るところまでが仕事になり、
  * 下の層は変わらない。
  *
- * 保存しても画面は閉じない。家計簿は続けて記入するのが普通なので、日付と
- * 書き込み先を残して、摘要と金額だけを空にする。
+ * 種別 (取引・口座を開く・閉じる・残高の確認) は先に選ぶ。選ぶと欄が入れ替わる
+ * ので、常に四つ見えている形にして、何が書けるかが分かるようにする。
+ *
+ * 保存しても画面は閉じない。家計簿は続けて記入するのが普通なので、日付・種別・
+ * 書き込み先を残して、中身だけを空にする。
  */
-
-/** 台帳をまだ読めていないあいだのファイル群。 */
-const EMPTY_FILES: FileMap = {};
 
 /** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
 const TARGET_KEY = "ray.entry.target";
+
+const KINDS = ["transaction", "open", "close", "balance"] as const;
+
+type Kind = (typeof KINDS)[number];
 
 /** 欄ごとの誤りを引くための鍵。posting の欄は位置まで含める。 */
 function keyOf(problem: DraftProblem): string {
@@ -40,15 +44,29 @@ function keyOf(problem: DraftProblem): string {
     : `${problem.field}:${problem.index}`;
 }
 
+/**
+ * 画面の状態。種別ごとの欄をまとめて持つ。
+ *
+ * 種別を切り替えても打ったものが消えないようにするため、欄は消さずに持ったまま
+ * にして、draft を組むときに種別の要る欄だけを読む。
+ */
 type FormState = {
+  kind: Kind;
   date: string;
-  flag: EntryDraft["flag"];
+  flag: TransactionDraft["flag"];
   payee: string;
   narration: string;
   /** 打ったままの一行。draft にするときに空白で切る。 */
   tags: string;
   links: string;
   postings: PostingDraft[];
+  /** 取引以外の勘定科目。 */
+  account: string;
+  /** 口座を開くときの通貨。空白かカンマで切る。 */
+  currencies: string;
+  /** 残高の確認の金額。 */
+  amount: string;
+  currency: string;
 };
 
 function emptyPosting(currency = ""): PostingDraft {
@@ -61,6 +79,7 @@ function today(): string {
 
 function initialForm(currency: string): FormState {
   return {
+    kind: "transaction",
     date: today(),
     flag: "*",
     payee: "",
@@ -68,45 +87,92 @@ function initialForm(currency: string): FormState {
     tags: "",
     links: "",
     postings: [emptyPosting(currency), emptyPosting()],
+    account: "",
+    currencies: currency,
+    amount: "",
+    currency,
   };
+}
+
+/** 空白かカンマで区切って並びにする。打ちやすさのため両方を受ける。 */
+function split(text: string): string[] {
+  return text.split(/[\s,]+/).filter((part) => part !== "");
 }
 
 function toDraft(form: FormState): EntryDraft {
-  return {
-    type: "transaction",
-    date: form.date,
-    flag: form.flag,
-    payee: form.payee.trim(),
-    narration: form.narration.trim(),
-    tags: form.tags.split(/\s+/).filter((tag) => tag !== ""),
-    links: form.links.split(/\s+/).filter((link) => link !== ""),
-    postings: form.postings.map((posting) => ({
-      account: posting.account.trim(),
-      amount: posting.amount.trim(),
-      currency: posting.currency.trim(),
-    })),
-  };
+  switch (form.kind) {
+    case "transaction":
+      return {
+        type: "transaction",
+        date: form.date,
+        flag: form.flag,
+        payee: form.payee.trim(),
+        narration: form.narration.trim(),
+        tags: split(form.tags),
+        links: split(form.links),
+        postings: form.postings.map((posting) => ({
+          account: posting.account.trim(),
+          amount: posting.amount.trim(),
+          currency: posting.currency.trim(),
+        })),
+      };
+    case "open":
+      return {
+        type: "open",
+        date: form.date,
+        account: form.account.trim(),
+        currencies: split(form.currencies),
+      };
+    case "close":
+      return { type: "close", date: form.date, account: form.account.trim() };
+    case "balance":
+      return {
+        type: "balance",
+        date: form.date,
+        account: form.account.trim(),
+        amount: form.amount.trim(),
+        currency: form.currency.trim(),
+      };
+  }
 }
 
+/** 台帳が読めているときの状態。フォームはこれが揃ってから組み立てる。 */
+type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
+
+/**
+ * 台帳が読めるまでは、フォームを組み立てない。
+ *
+ * 欄の初期値 (通貨) は台帳から採るので、読み込み中に組み立ててしまうと空の
+ * まま残ってしまう。待つ側と欄を持つ側を分けて、初期値の要る側が台帳の
+ * 揃ったあとにだけ現れるようにする。
+ */
 export function EntryFormPage() {
-  const { state, check, save } = useLedger();
+  const { state } = useLedger();
+  const m = useMessages();
+
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
+  if (state.status === "failed") {
+    return <p className="notice error">{state.message}</p>;
+  }
+
+  return <EntryForm ledger={state} />;
+}
+
+function EntryForm({ ledger }: { ledger: ReadyLedger }) {
+  const { check, save } = useLedger();
   const { options } = useRayOptions();
   const m = useMessages();
 
-  const snapshot = state.status === "ready" ? state.snapshot : undefined;
-  // 台帳を読めていないあいだは空。参照を保って、候補の作り直しを起こさない。
-  const files = useMemo(
-    () => (state.status === "ready" ? state.files : EMPTY_FILES),
-    [state],
-  );
+  const { snapshot, files } = ledger;
 
   const suggestions = useMemo(
-    () => collectSuggestions(snapshot?.directives ?? [], snapshot?.options),
+    () => collectSuggestions(snapshot.directives, snapshot.options),
     [snapshot],
   );
   const candidates = useMemo(
-    () =>
-      snapshot === undefined ? [] : includedFiles(files, snapshot.entryPoint),
+    () => includedFiles(files, snapshot.entryPoint),
     [files, snapshot],
   );
 
@@ -122,17 +188,10 @@ export function EntryFormPage() {
     (AddEntryResult & { file?: string }) | undefined
   >(undefined);
 
-  if (state.status === "loading") {
-    return <p className="notice">{m.status.loading}</p>;
-  }
-  if (state.status === "failed") {
-    return <p className="notice error">{state.message}</p>;
-  }
-
   const target = chooseTarget(candidates, {
     chosen,
     defaultFile: options.defaultFile,
-    entryPoint: state.snapshot.entryPoint,
+    entryPoint: snapshot.entryPoint,
   });
   const problems = validateDraft(toDraft(form));
   const shown = (key: string) =>
@@ -164,15 +223,16 @@ export function EntryFormPage() {
       const outcome = await addEntry(toDraft(form), {
         files,
         target,
-        errors: state.snapshot.errors,
+        errors: snapshot.errors,
         check,
         save,
       });
       setResult({ ...outcome, file: target });
       if (outcome.status === "saved") {
-        // 続けて記入できるよう、日付と書き込み先は残す
+        // 続けて記入できるよう、日付と種別は残す
         setForm((current) => ({
           ...initialForm(suggestions.currencies[0] ?? ""),
+          kind: current.kind,
           date: current.date,
           flag: current.flag,
         }));
@@ -194,6 +254,26 @@ export function EntryFormPage() {
     >
       <Datalists suggestions={suggestions} />
 
+      <fieldset className="entry-choice entry-kind">
+        <legend>{m.entry.kind}</legend>
+        {KINDS.map((kind) => (
+          <label key={kind}>
+            <input
+              type="radio"
+              name="kind"
+              value={kind}
+              checked={form.kind === kind}
+              onChange={() => {
+                update({ kind });
+                // 別の種別で押した保存の跡を、新しい欄に持ち越さない
+                setAttempted(false);
+              }}
+            />
+            {m.entry.kinds[kind]}
+          </label>
+        ))}
+      </fieldset>
+
       <div className="entry-head">
         <label>
           {m.entry.date}
@@ -205,140 +285,199 @@ export function EntryFormPage() {
           />
           <Problem problem={shown("date")} m={m} />
         </label>
-        <fieldset className="entry-flag">
-          <legend>{m.entry.flag}</legend>
-          {(["*", "!"] as const).map((flag) => (
-            <label key={flag}>
+
+        {form.kind === "transaction" ? (
+          <>
+            <fieldset className="entry-choice entry-flag">
+              <legend>{m.entry.flag}</legend>
+              {(["*", "!"] as const).map((flag) => (
+                <label key={flag}>
+                  <input
+                    type="radio"
+                    name="flag"
+                    value={flag}
+                    checked={form.flag === flag}
+                    onChange={() => update({ flag })}
+                  />
+                  {flag === "*" ? m.entry.cleared : m.entry.pending}
+                </label>
+              ))}
+            </fieldset>
+            <label className="wide">
+              {m.entry.payee}
               <input
-                type="radio"
-                name="flag"
-                value={flag}
-                checked={form.flag === flag}
-                onChange={() => update({ flag })}
+                list="entry-payees"
+                value={form.payee}
+                onChange={(event) => update({ payee: event.target.value })}
+                onBlur={() => touch("payee")}
               />
-              {flag === "*" ? m.entry.cleared : m.entry.pending}
+              <Problem problem={shown("payee")} m={m} />
             </label>
-          ))}
-        </fieldset>
-        <label>
-          {m.entry.payee}
-          <input
-            list="entry-payees"
-            value={form.payee}
-            onChange={(event) => update({ payee: event.target.value })}
-            onBlur={() => touch("payee")}
-          />
-          <Problem problem={shown("payee")} m={m} />
-        </label>
-        <label>
-          {m.entry.narration}
-          <input
-            value={form.narration}
-            onChange={(event) => update({ narration: event.target.value })}
-            onBlur={() => touch("narration")}
-          />
-          <Problem problem={shown("narration")} m={m} />
-        </label>
+            <label className="wide">
+              {m.entry.narration}
+              <input
+                value={form.narration}
+                onChange={(event) => update({ narration: event.target.value })}
+                onBlur={() => touch("narration")}
+              />
+              <Problem problem={shown("narration")} m={m} />
+            </label>
+          </>
+        ) : (
+          <label className="wide">
+            {m.entry.account}
+            <input
+              list="entry-accounts"
+              value={form.account}
+              onChange={(event) => update({ account: event.target.value })}
+              onBlur={() => touch("account")}
+            />
+            <Problem problem={shown("account")} m={m} />
+          </label>
+        )}
+
+        {form.kind === "open" && (
+          <label className="wide">
+            {m.entry.currencies}
+            <input
+              value={form.currencies}
+              onChange={(event) => update({ currencies: event.target.value })}
+              onBlur={() => touch("currencies")}
+            />
+            <Problem problem={shown("currencies")} m={m} />
+          </label>
+        )}
+
+        {form.kind === "balance" && (
+          <>
+            <label>
+              {m.entry.amount}
+              <input
+                inputMode="decimal"
+                value={form.amount}
+                onChange={(event) => update({ amount: event.target.value })}
+                onBlur={() => touch("amount")}
+              />
+              <Problem problem={shown("amount")} m={m} />
+            </label>
+            <label>
+              {m.entry.currency}
+              <input
+                list="entry-currencies"
+                value={form.currency}
+                onChange={(event) => update({ currency: event.target.value })}
+                onBlur={() => touch("currency")}
+              />
+              <Problem problem={shown("currency")} m={m} />
+            </label>
+          </>
+        )}
       </div>
 
-      <table className="entry-postings">
-        <thead>
-          <tr>
-            <th>{m.entry.account}</th>
-            <th>{m.entry.amount}</th>
-            <th>{m.entry.currency}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {form.postings.map((posting, index) => (
-            <tr key={index}>
-              <td>
-                <input
-                  list="entry-accounts"
-                  aria-label={`${m.entry.account} ${index + 1}`}
-                  value={posting.account}
-                  onChange={(event) =>
-                    updatePosting(index, { account: event.target.value })
-                  }
-                  onBlur={() => touch(`account:${index}`)}
-                />
-                <Problem problem={shown(`account:${index}`)} m={m} />
-              </td>
-              <td>
-                <input
-                  inputMode="decimal"
-                  aria-label={`${m.entry.amount} ${index + 1}`}
-                  value={posting.amount}
-                  onChange={(event) =>
-                    updatePosting(index, { amount: event.target.value })
-                  }
-                  onBlur={() => touch(`amount:${index}`)}
-                />
-                <Problem problem={shown(`amount:${index}`)} m={m} />
-              </td>
-              <td>
-                <input
-                  list="entry-currencies"
-                  aria-label={`${m.entry.currency} ${index + 1}`}
-                  value={posting.currency}
-                  onChange={(event) =>
-                    updatePosting(index, { currency: event.target.value })
-                  }
-                  onBlur={() => touch(`currency:${index}`)}
-                />
-                <Problem problem={shown(`currency:${index}`)} m={m} />
-              </td>
-              <td>
-                {form.postings.length > 2 && (
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() =>
-                      update({
-                        postings: form.postings.filter((_, at) => at !== index),
-                      })
-                    }
-                  >
-                    {m.entry.removePosting}
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Problem problem={shown("postings")} m={m} />
-      <button
-        type="button"
-        className="link-button"
-        onClick={() =>
-          update({ postings: [...form.postings, emptyPosting()] })
-        }
-      >
-        {m.entry.addPosting}
-      </button>
+      {form.kind === "transaction" && (
+        <>
+          <table className="entry-postings">
+            <thead>
+              <tr>
+                <th>{m.entry.account}</th>
+                <th>{m.entry.amount}</th>
+                <th>{m.entry.currency}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {form.postings.map((posting, index) => (
+                <tr key={index}>
+                  <td>
+                    <input
+                      list="entry-accounts"
+                      aria-label={`${m.entry.account} ${index + 1}`}
+                      value={posting.account}
+                      onChange={(event) =>
+                        updatePosting(index, { account: event.target.value })
+                      }
+                      onBlur={() => touch(`account:${index}`)}
+                    />
+                    <Problem problem={shown(`account:${index}`)} m={m} />
+                  </td>
+                  <td>
+                    <input
+                      inputMode="decimal"
+                      aria-label={`${m.entry.amount} ${index + 1}`}
+                      value={posting.amount}
+                      onChange={(event) =>
+                        updatePosting(index, { amount: event.target.value })
+                      }
+                      onBlur={() => touch(`amount:${index}`)}
+                    />
+                    <Problem problem={shown(`amount:${index}`)} m={m} />
+                  </td>
+                  <td>
+                    <input
+                      list="entry-currencies"
+                      aria-label={`${m.entry.currency} ${index + 1}`}
+                      value={posting.currency}
+                      onChange={(event) =>
+                        updatePosting(index, { currency: event.target.value })
+                      }
+                      onBlur={() => touch(`currency:${index}`)}
+                    />
+                    <Problem problem={shown(`currency:${index}`)} m={m} />
+                  </td>
+                  <td>
+                    {form.postings.length > 2 && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() =>
+                          update({
+                            postings: form.postings.filter(
+                              (_, at) => at !== index,
+                            ),
+                          })
+                        }
+                      >
+                        {m.entry.removePosting}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Problem problem={shown("postings")} m={m} />
+          <button
+            type="button"
+            className="link-button"
+            onClick={() =>
+              update({ postings: [...form.postings, emptyPosting()] })
+            }
+          >
+            {m.entry.addPosting}
+          </button>
 
-      <div className="entry-labels">
-        <label>
-          {m.entry.tags}
-          <input
-            value={form.tags}
-            onChange={(event) => update({ tags: event.target.value })}
-            onBlur={() => touch("tags")}
-          />
-          <Problem problem={shown("tags")} m={m} />
-        </label>
-        <label>
-          {m.entry.links}
-          <input
-            value={form.links}
-            onChange={(event) => update({ links: event.target.value })}
-            onBlur={() => touch("links")}
-          />
-          <Problem problem={shown("links")} m={m} />
-        </label>
-      </div>
+          <div className="entry-labels">
+            <label>
+              {m.entry.tags}
+              <input
+                value={form.tags}
+                onChange={(event) => update({ tags: event.target.value })}
+                onBlur={() => touch("tags")}
+              />
+              <Problem problem={shown("tags")} m={m} />
+            </label>
+            <label>
+              {m.entry.links}
+              <input
+                value={form.links}
+                onChange={(event) => update({ links: event.target.value })}
+                onBlur={() => touch("links")}
+              />
+              <Problem problem={shown("links")} m={m} />
+            </label>
+          </div>
+        </>
+      )}
 
       <div className="entry-bar">
         <label>

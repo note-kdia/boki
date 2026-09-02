@@ -571,24 +571,27 @@ button.row:hover {
   font: inherit;
 }
 
-.entry-head label:nth-child(3),
-.entry-head label:nth-child(4) {
+.entry-head label.wide {
   flex: 1 1 12rem;
 }
 
-.entry-flag {
+.entry-kind {
+  margin-bottom: 1rem;
+}
+
+.entry-choice {
   margin: 0;
   padding: 0 0.5rem 0.3rem;
   border: 1px solid var(--line);
   border-radius: 4px;
 }
 
-.entry-flag legend {
+.entry-choice legend {
   color: var(--muted);
   font-size: 0.8rem;
 }
 
-.entry-flag label {
+.entry-choice label {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
