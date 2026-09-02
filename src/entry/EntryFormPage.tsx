@@ -308,7 +308,6 @@ export function EntryFormPage() {
           ))}
         </tbody>
       </table>
-      <p className="hint">{m.entry.amountHint}</p>
       <Problem problem={shown("postings")} m={m} />
       <button
         type="button"
@@ -339,7 +338,6 @@ export function EntryFormPage() {
           />
           <Problem problem={shown("links")} m={m} />
         </label>
-        <p className="hint">{m.entry.labelsHint}</p>
       </div>
 
       <div className="entry-bar">
