@@ -20,3 +20,7 @@ beforeAll(async () => {
 // vitest の globals を切ってあるので、testing-library の自動片付けは働かない。
 // 前のテストの DOM が残ると getByText が二つ見つけて落ちるため、明示的に外す。
 afterEach(cleanup);
+
+// 画面は閲覧者の都合 (前回の絞り込み、前回の書き込み先) を localStorage に
+// 覚える。テストのあいだで持ち越すと、前のテストの条件で次が始まってしまう。
+afterEach(() => localStorage.clear());

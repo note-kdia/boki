@@ -4,6 +4,7 @@ import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
 import { useRayOptions } from "../ledger/useRayOptions";
+import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
@@ -220,7 +221,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const [form, setForm] = useState(() =>
     initialForm(suggestions.currencies[0] ?? ""),
   );
-  const [chosen, setChosen] = useState(() => remembered());
+  const [chosen, setChosen] = useState(() => readLocal(TARGET_KEY));
   // 打っている最中に赤くしない。触り終えた欄と、保存を押したあとだけ見せる。
   const [touched, setTouched] = useState<string[]>([]);
   const [attempted, setAttempted] = useState(false);
@@ -568,7 +569,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
             value={target}
             onChange={(event) => {
               setChosen(event.target.value);
-              remember(event.target.value);
+              writeLocal(TARGET_KEY, event.target.value);
               setResult(undefined);
             }}
           >
@@ -687,24 +688,4 @@ function Datalists({ suggestions }: { suggestions: EntrySuggestions }) {
       ))}
     </>
   );
-}
-
-/**
- * 前回の書き込み先を覚えておく。読み書きできない設定 (プライベートウィンドウ
- * など) でも記入そのものは続けられるよう、失敗は黙って捨てる。
- */
-function remembered(): string | undefined {
-  try {
-    return localStorage.getItem(TARGET_KEY) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function remember(path: string): void {
-  try {
-    localStorage.setItem(TARGET_KEY, path);
-  } catch {
-    // 覚えられなくても、書き込み先はその場で選べる
-  }
 }

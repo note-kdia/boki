@@ -216,6 +216,50 @@ describe("仕訳帳を絞り込む", () => {
   });
 });
 
+describe("前回の絞り込みを覚えている", () => {
+  it("他の画面へ寄って戻ってきても、絞り込んだままの仕訳帳が出る", async () => {
+    await openJournal();
+
+    fireEvent.change(screen.getByLabelText("Search"), {
+      target: { value: "昼食" },
+    });
+    await waitFor(() => {
+      expect(listedTitles()).toEqual(["コンビニ — 昼食"]);
+    });
+
+    // ナビの行き先には条件が付いていないが、開くと前回の条件で出る
+    fireEvent.click(screen.getByRole("link", { name: "Balances" }));
+    fireEvent.click(screen.getByRole("link", { name: "Journal" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Search").value).toBe(
+        "昼食",
+      );
+      expect(listedTitles()).toEqual(["コンビニ — 昼食"]);
+    });
+  });
+
+  it("条件を消したあとは、戻ってきても全部が並ぶ", async () => {
+    await openJournal(LEDGER, "/journal?q=昼食");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("link", { name: "Balances" }));
+    fireEvent.click(screen.getByRole("link", { name: "Journal" }));
+
+    await waitFor(() => {
+      expect(listedTitles()).toHaveLength(9);
+    });
+  });
+
+  it("条件つきの URL で開いたときは、覚えているものより URL が勝つ", async () => {
+    localStorage.setItem("ray.journal.criteria", "q=昼食");
+
+    await openJournal(LEDGER, "/journal?q=家賃");
+
+    expect(listedTitles()).toEqual(["大家 — 2月分家賃"]);
+  });
+});
+
 describe("台帳に書いた設定が仕訳帳に効く", () => {
   const WITH_FORMAT: FileMap = {
     ...LEDGER,

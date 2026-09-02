@@ -59,38 +59,115 @@ body {
 }
 
 .app {
-  max-width: 60rem;
+  /* いちばん長い行き先 (オプション / New entry) が折り返さない幅 */
+  --side-width: 7rem;
+  --side-gap: 1.5rem;
+  display: grid;
+  /* 中身の桁は縮んでよい。柱の幅は固定して、画面を変えても行き先が動かない */
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  gap: var(--side-gap);
+  max-width: 72rem;
   margin: 0 auto;
   padding: 0 1rem 3rem;
+  /* 柱と中身のあいだの縦線。背景に引くので、どちらが長くても端まで届く */
+  background: linear-gradient(var(--line), var(--line)) no-repeat
+    calc(1rem + var(--side-width) + var(--side-gap) / 2) 0 / 1px 100%;
 }
 
-.app-header {
+/* 行き先の柱。中身をたぐっても見えているように、上に貼り付ける */
+.app-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-direction: column;
   gap: 1rem;
   padding: 1rem 0;
-  border-bottom: 1px solid var(--line);
+  background: var(--bg);
 }
 
-.app-header h1 {
+.app-side h1 {
   margin: 0;
   font-size: 1.1rem;
 }
 
-.app-header nav {
+.app-side nav {
   display: flex;
-  gap: 1rem;
+  flex-direction: column;
 }
 
-.app-header a {
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  /* 行き先そのものが上下に余白を持つので、あいだは詰める */
+  gap: 0.2rem;
+  padding: 0.6rem 0;
+}
+
+.nav-group:first-child {
+  padding-top: 0;
+}
+
+/* 組のあいだの区切り。行き先そのものより薄く見えるように線一本だけ */
+.nav-group + .nav-group {
+  border-top: 1px solid var(--line);
+}
+
+.app-side a {
+  /* 押せる場所を文字の周りまで広げる。左端は文字で揃えたいので余白の分だけ戻す */
+  margin: 0 -0.4rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
   color: var(--muted);
   text-decoration: none;
 }
 
-.app-header a.active {
+.app-side a:hover {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg);
+}
+
+.app-side a.active {
   color: var(--fg);
   font-weight: 600;
+}
+
+/* 柱を置くには狭い画面では、元どおり上に横並びで畳む */
+@media (max-width: 48rem) {
+  .app {
+    display: block;
+    background: none;
+  }
+
+  .app-side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-side nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  /* 横に畳んだときは、区切りも縦線に向きを変える */
+  .nav-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0 0.9rem;
+  }
+
+  .nav-group:first-child {
+    padding-left: 0;
+  }
+
+  .nav-group + .nav-group {
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
 }
 
 .count-badge {
@@ -172,7 +249,8 @@ body {
  * 仕訳をまたいで縦に揃う。金額の無い行でも桁は空のまま置く。
  * 列: 日付 / フラグ / 摘要・勘定科目 / 単位 (数値・通貨) / 原価 / 明細
  */
-.journal {
+/* 桁の幅は、桁の名前の行と仕訳の行が同じ数を見るように、表の側で持つ */
+.journal-table {
   /* YYYY-MM-DD がちょうど収まる幅。余らせるとフラグの左だけ空いて見える */
   --col-date: 5.6rem;
   /* open や balance の綴りが収まる幅。ここが溢れると右の桁が全部ずれる */
@@ -183,6 +261,15 @@ body {
   --col-postings: 3rem;
   /* 桁と桁のあいだ。残高の表明の地色も、この幅を跨いで引く */
   --col-gap: 0.5rem;
+}
+
+/* 桁の名前。読むのは中身なので、名前は小さく薄く置く */
+.journal-columns {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.journal {
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);

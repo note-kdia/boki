@@ -29,6 +29,15 @@ const en = {
     loading: "Loading…",
   },
   journal: {
+    /** 一覧の頭に出す桁の名前。 */
+    columns: {
+      date: "Date",
+      kind: "Kind",
+      description: "Description",
+      amount: "Amount",
+      cost: "Cost",
+      postings: "Postings",
+    },
     account: "Account",
     from: "From",
     to: "To",
@@ -145,6 +154,14 @@ const ja: Messages = {
     loading: "読み込み中…",
   },
   journal: {
+    columns: {
+      date: "日付",
+      kind: "種別",
+      description: "摘要",
+      amount: "金額",
+      cost: "原価",
+      postings: "明細",
+    },
     account: "口座",
     from: "開始",
     to: "終了",

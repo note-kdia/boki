@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
+import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
@@ -28,7 +29,15 @@ import {
  *
  * 絞り込みの条件は URL に置く。リロードしても、他の画面から戻っても同じ
  * 見え方になり、条件をそのまま人に渡せる。
+ *
+ * そのうえで、前回の条件を localStorage に覚えておき、条件の付いていない
+ * URL で開いたときだけ戻す。覚えているのは閲覧者の都合なので台帳には書かず、
+ * URL が条件を持っていればそちらが勝つ (残高からの絞り込みや、人からもらった
+ * URL を、覚えているもので上書きしない)。
  */
+
+/** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
+const CRITERIA_KEY = "ray.journal.criteria";
 
 export function JournalPage() {
   const { state } = useLedger();
@@ -38,15 +47,40 @@ export function JournalPage() {
 
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
 
+  /**
+   * 条件の付いていない URL で開いたときに戻す、前回の条件。
+   *
+   * URL に入れるのを待たず、最初の描画からこれを条件として使う。react-router の
+   * `setParams` は transition なので、描く前には流し込まれない (useLayoutEffect
+   * から呼んでも同じ)。効果を待つと、条件なしの一覧が一度描かれてちらつく。
+   */
+  const [restored, setRestored] = useState(() =>
+    params.toString() === "" ? (readLocal(CRITERIA_KEY) ?? "") : "",
+  );
+  // URL にも入れる。条件をそのまま人に渡せる状態は保つ。履歴には積まない
+  useLayoutEffect(() => {
+    if (restored === "") return;
+    setParams(new URLSearchParams(restored), { replace: true });
+  }, [restored, setParams]);
+
+  // 戻した条件が URL に入るまでのあいだだけ、覚えているほうを見る
+  const effective = useMemo(
+    () =>
+      restored !== "" && params.toString() === ""
+        ? new URLSearchParams(restored)
+        : params,
+    [params, restored],
+  );
+
   const criteria = useMemo<JournalCriteria>(
     () => ({
-      account: params.get("account") ?? undefined,
-      from: params.get("from") ?? undefined,
-      to: params.get("to") ?? undefined,
-      text: params.get("q") ?? undefined,
-      hidden: readHidden(params),
+      account: effective.get("account") ?? undefined,
+      from: effective.get("from") ?? undefined,
+      to: effective.get("to") ?? undefined,
+      text: effective.get("q") ?? undefined,
+      hidden: readHidden(effective),
     }),
-    [params],
+    [effective],
   );
   const entries = useMemo(
     () =>
@@ -68,11 +102,20 @@ export function JournalPage() {
     return <p className="notice error">{state.message}</p>;
   }
 
+  // 覚えるのは人が条件を触ったときだけ。URL の移り変わりを見て覚えると、
+  // 他の画面から渡された条件や、戻した条件そのものまで覚えてしまう。
+  const remember = (next: URLSearchParams) => {
+    // 人が触ったからには、戻すものはもう無い (消したときに戻ってこないように)
+    setRestored("");
+    writeLocal(CRITERIA_KEY, next.toString());
+    setParams(next, { replace: true });
+  };
+
   const update = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(effective);
     if (value === "") next.delete(key);
     else next.set(key, value);
-    setParams(next, { replace: true });
+    remember(next);
   };
 
   return (
@@ -83,7 +126,8 @@ export function JournalPage() {
         accounts={collectAccounts(entries)}
         example={state.snapshot.accountRoots.expenses}
         onChange={update}
-        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+        // 消したことも覚える。消したのに次で戻ってくるのがいちばん困る
+        onClear={() => remember(new URLSearchParams())}
       />
       <KindToggles
         hidden={criteria.hidden ?? []}
@@ -95,16 +139,28 @@ export function JournalPage() {
       {shown.length === 0 ? (
         <p className="notice">{m.journal.empty}</p>
       ) : (
-        <ol className="journal">
-          {shown.map((entry) => (
-            <EntryRow
-              key={entry.id}
-              entry={entry}
-              separator={options.thousandsSeparator}
-              m={m}
-            />
-          ))}
-        </ol>
+        <div className="journal-table">
+          {/* 桁の名前。行と同じ桁組みに乗せて、幅がずれないようにする */}
+          <div className="row journal-columns">
+            <span className="cell-date">{m.journal.columns.date}</span>
+            <span className="cell-flag">{m.journal.columns.kind}</span>
+            <span className="cell-main">{m.journal.columns.description}</span>
+            <span className="cell-number">{m.journal.columns.amount}</span>
+            <span className="cell-currency" />
+            <span className="cell-cost">{m.journal.columns.cost}</span>
+            <span className="cell-postings">{m.journal.columns.postings}</span>
+          </div>
+          <ol className="journal">
+            {shown.map((entry) => (
+              <EntryRow
+                key={entry.id}
+                entry={entry}
+                separator={options.thousandsSeparator}
+                m={m}
+              />
+            ))}
+          </ol>
+        </div>
       )}
     </>
   );
