@@ -60,13 +60,12 @@ const en = {
     savedTo: (file: string) => `Saved to ${file}.`,
     ledgerBroken:
       "The ledger text cannot be parsed, so nothing was written. Fix it in the editor first.",
-    generatedBroken:
-      "ray wrote text the ledger could not read. This is a bug in ray; nothing was saved.",
+    generatedBroken: "Parse error.",
     problems: {
       missing: "Fill this in.",
       date_format: "Write a real date as YYYY-MM-DD.",
       account_name:
-        "Start with Assets, Liabilities, Equity, Income or Expenses, and capitalise each part.",
+        "Start with Assets, Liabilities, Equity, Income or Expenses. No part may start with a lowercase letter, and only - may join words.",
       amount_number: "Write a number.",
       currency_name: "Write a currency code in capitals, such as JPY.",
       label_name: "Use letters, digits, - _ / . only.",
@@ -146,13 +145,12 @@ const ja: Messages = {
     savedTo: (file) => `${file} に保存しました。`,
     ledgerBroken:
       "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",
-    generatedBroken:
-      "ray が書いたテキストを台帳が読めませんでした。ray の不具合です。保存はしていません。",
+    generatedBroken: "パースエラーです。",
     problems: {
       missing: "入力してください。",
       date_format: "YYYY-MM-DD の形で、実在する日付を書いてください。",
       account_name:
-        "Assets・Liabilities・Equity・Income・Expenses のいずれかで始め、区分の頭は大文字にしてください。",
+        "Assets・Liabilities・Equity・Income・Expenses のいずれかで始めてください。区分の頭に小文字は書けず、語をつなぐ記号は - だけです。",
       amount_number: "数を書いてください。",
       currency_name: "JPY のように、大文字の通貨コードを書いてください。",
       label_name: "英数字と - _ / . だけ使えます。",

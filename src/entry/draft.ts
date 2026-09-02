@@ -75,8 +75,16 @@ export type DraftProblemReason =
   /** 金額を省いた posting が二つ以上ある。 */
   | "too_many_blank_amounts";
 
-/** 勘定科目。根の名前は beancount の既定 (`name_assets` などは追わない)。 */
-const ACCOUNT = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][\w-]*)+$/u;
+/**
+ * 勘定科目。rustledger が受ける形をそのまま写す。根の名前は beancount の既定
+ * (`name_assets` などは追わない)。
+ *
+ * 区分の頭は小文字では始められない (`Expenses:food` はパースエラー)。ASCII の
+ * 大文字である必要はなく、`Expenses:食費` も `Expenses:Übrig` も書ける。区切りの
+ * `:` 以外に使える記号は `-` だけで、`_` と `.` は通らない。
+ */
+const ACCOUNT =
+  /^(Assets|Liabilities|Equity|Income|Expenses)(:(?!\p{Ll})[\p{L}\p{N}][\p{L}\p{N}-]*)+$/u;
 
 /** 通貨コード。beancount の綴りに合わせる。 */
 const CURRENCY = /^[A-Z][A-Z0-9'._-]{0,22}[A-Z0-9]$/;
