@@ -181,6 +181,8 @@ body {
   --col-currency: 2.5rem;
   --col-cost: 7rem;
   --col-postings: 3rem;
+  /* 桁と桁のあいだ。残高の表明の地色も、この幅を跨いで引く */
+  --col-gap: 0.5rem;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
@@ -193,7 +195,7 @@ body {
 
 .row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--col-gap);
   align-items: baseline;
   width: 100%;
   padding: 0.25rem 0.2rem;
@@ -279,18 +281,29 @@ button.row:hover {
 /*
  * 残高の表明は、台帳のなかで「ここまで合っている」と言い切っている行なので、
  * 日付・種別・金額の桁だけ地色を変えて、拾い読みできるようにする。
+ *
+ * 地色は桁ごとではなく、行の背景に二本の帯として引く。桁ごとに塗ると、桁の
+ * 高さの違いと桁のあいだの隙間で帯が切れて見えるため。帯の幅は桁の幅と
+ * 桁の間隔から組み立てるので、桁を広げても一緒に動く。
  */
-.row-balance .cell-date,
-.row-balance .cell-flag,
-.row-balance .cell-number,
-.row-balance .cell-currency {
-  background: var(--tint-balance);
-  /*
-   * 桁と桁のあいだの 0.5rem を地色で埋めて、日付と種別、数値と通貨が
-   * それぞれひと続きに見えるようにする。影は場所を取らないので、桁の幅も
-   * 文字の位置も動かない (padding で広げると日付が桁からはみ出す)。
-   */
-  box-shadow: 0 0 0 0.25rem var(--tint-balance);
+.row-balance {
+  background-image:
+    linear-gradient(var(--tint-balance), var(--tint-balance)),
+    linear-gradient(var(--tint-balance), var(--tint-balance));
+  background-repeat: no-repeat;
+  /* 左の帯は日付から種別まで、右の帯は数値から通貨まで */
+  background-size:
+    calc(var(--col-date) + var(--col-gap) + var(--col-flag)) 100%,
+    calc(var(--col-number) + var(--col-gap) + var(--col-currency)) 100%;
+  /* 行の左右の余白 (0.2rem) と、右端から数えて postings・cost の桁の分だけ寄せる */
+  background-position:
+    0.2rem 0,
+    right
+      calc(
+        0.2rem + var(--col-postings) + var(--col-gap) + var(--col-cost) +
+          var(--col-gap)
+      )
+      top;
 }
 
 /* 畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ */
