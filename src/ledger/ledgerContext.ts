@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { LedgerCommit } from "../storage/repository";
 import type {
   BeancountError,
   EditorCompletionResult,
@@ -51,6 +52,14 @@ export type LedgerContextValue = {
     line: number,
     character: number,
   ): Promise<EditorCompletionResult>;
+  /**
+   * 台帳の履歴。保存のたびに積まれたものを読み、ある時点に戻す。
+   * 戻すこと自体も保存なので、戻しすぎたらまた戻せる。
+   */
+  history: {
+    list(): Promise<LedgerCommit[]>;
+    restore(oid: string): Promise<void>;
+  };
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を
    * 自前で足すと、`pad` の穴埋めのように台帳の側でしか分からないものを

@@ -24,6 +24,7 @@ const en = {
     newEntry: "New entry",
     editor: "Editor",
     errors: "Errors",
+    history: "History",
     options: "Options",
   },
   status: {
@@ -129,6 +130,15 @@ const en = {
   errors: {
     none: "No errors.",
   },
+  history: {
+    /** 履歴の先頭。いま画面に出ている台帳。 */
+    current: "now",
+    restore: "Restore",
+    restoring: "Restoring…",
+    confirm: (what: string) =>
+      `Restore the ledger to the state right after "${what}"? The current text is kept in the history, so you can come back.`,
+    empty: "Nothing saved yet.",
+  },
   options: {
     rayHeading: "ray options",
     ledgerHeading: "Beancount options",
@@ -156,6 +166,7 @@ const ja: Messages = {
     newEntry: "記入",
     editor: "エディタ",
     errors: "エラー",
+    history: "履歴",
     options: "オプション",
   },
   status: {
@@ -253,6 +264,14 @@ const ja: Messages = {
   },
   errors: {
     none: "誤りはありません。",
+  },
+  history: {
+    current: "いま",
+    restore: "この時点に戻す",
+    restoring: "戻しています…",
+    confirm: (what) =>
+      `「${what}」の直後の状態に戻します。いまのテキストも履歴に残るので、また戻ってこられます。よろしいですか。`,
+    empty: "まだ保存されていません。",
   },
   options: {
     rayHeading: "rayオプション",

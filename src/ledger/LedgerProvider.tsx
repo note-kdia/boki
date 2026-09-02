@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { seedSampleLedger } from "../storage/fileStore";
+import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
+import type { LedgerCommit } from "../storage/repository";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
   closeLedgerResources,
@@ -38,6 +39,12 @@ type Complete = (
 /** 台帳に BQL を投げる処理。読み込みが済んでから差し込まれる。 */
 type Ask = (queryString: string) => Promise<QueryResult>;
 
+/** 履歴を読み、ある時点に戻す処理。読み込みが済んでから差し込まれる。 */
+type History = {
+  list(): Promise<LedgerCommit[]>;
+  restore(oid: string): Promise<void>;
+};
+
 export type LedgerProviderProps = {
   children: ReactNode;
   open?: () => Promise<LedgerResources>;
@@ -53,6 +60,7 @@ export function LedgerProvider({
   const inspect = useRef<Check | undefined>(undefined);
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
+  const past = useRef<History | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +107,21 @@ export function LedgerProvider({
         client.complete(source, line, character);
       ask.current = (queryString) => client.query(queryString);
 
+      past.current = {
+        list: () => files.history.log(),
+        restore: async (oid) => {
+          const at = await files.history.readLedger(oid);
+          // 戻すのは台帳のテキストだけ。入口ファイルの設定 (ray.json) は今の
+          // ままにする。読み込み時に決めたものなので、ここで変えても効かない
+          const text = Object.fromEntries(
+            Object.entries(at).filter(([path]) => isLedgerFile(path)),
+          );
+          await files.replaceAll(text, `${oid.slice(0, 7)} の時点に戻す`);
+          const snapshot = await scheduler.request(await readAll(), entryPoint);
+          if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+        },
+      };
+
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
       return scheduler;
@@ -111,6 +134,7 @@ export function LedgerProvider({
     return () => {
       cancelled = true;
       rebuild.current = undefined;
+      past.current = undefined;
       inspect.current = undefined;
       suggest.current = undefined;
       ask.current = undefined;
@@ -148,6 +172,22 @@ export function LedgerProvider({
             throw new Error("台帳がまだ読み込まれていないので候補を出せません");
           }
           return await list(source, line, character);
+        },
+        history: {
+          list: async () => {
+            const past_ = past.current;
+            if (past_ === undefined) {
+              throw new Error("台帳がまだ読み込まれていないので履歴を読めません");
+            }
+            return await past_.list();
+          },
+          restore: async (oid) => {
+            const past_ = past.current;
+            if (past_ === undefined) {
+              throw new Error("台帳がまだ読み込まれていないので戻せません");
+            }
+            await past_.restore(oid);
+          },
         },
         query: async (queryString) => {
           const run = ask.current;

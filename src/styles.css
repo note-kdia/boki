@@ -929,3 +929,27 @@ button.row:hover {
   border-top: 3px double var(--line);
   font-weight: 600;
 }
+
+/* 履歴 */
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-message {
+  margin: 0;
+}
+
+.history-item button {
+  flex: none;
+}

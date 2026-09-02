@@ -57,6 +57,11 @@ export type FileStore = {
   write(path: string, content: string, note?: string): Promise<void>;
   /** 複数ファイルをまとめて書く。インポートと初期投入で使う。 */
   writeAll(files: FileMap, note?: string): Promise<void>;
+  /**
+   * 台帳を丸ごと入れ替える。いま在って渡されなかったファイルは消える。
+   * 履歴には一こまとして残る (前の時点への復元が、何度もの保存に割れない)。
+   */
+  replaceAll(files: FileMap, note: string): Promise<void>;
   remove(path: string, note?: string): Promise<void>;
   getEntryPoint(): Promise<string | undefined>;
   setEntryPoint(path: string): Promise<void>;
@@ -172,6 +177,16 @@ function createFileStore(
         await writeFile(path, map[path]);
       }
       await record(note ?? `${paths.length} ファイルを保存`);
+    },
+
+    async replaceAll(map, note) {
+      for (const path of Object.keys(await this.readAll())) {
+        if (!(path in map)) await files.unlink(`/${path}`);
+      }
+      for (const [path, content] of Object.entries(map)) {
+        await writeFile(path, content);
+      }
+      await record(note);
     },
 
     async remove(path, note) {
@@ -340,15 +355,12 @@ export async function seedSampleLedger(store: FileStore): Promise<boolean> {
   if (sameFiles(existing, SAMPLE_LEDGER)) return false;
 
   // サンプルのまま一度も編集されていないので、新しいサンプルに入れ替える
-  for (const path of Object.keys(existing)) {
-    if (!(path in SAMPLE_LEDGER)) await store.remove(path);
-  }
   await installSample(store);
   return true;
 }
 
 async function installSample(store: FileStore): Promise<void> {
-  await store.writeAll(SAMPLE_LEDGER, "サンプル家計簿を入れる");
+  await store.replaceAll(SAMPLE_LEDGER, "サンプル家計簿を入れる");
   await store.setEntryPoint(SAMPLE_ENTRY_POINT);
   await store.setSeededSample(SAMPLE_LEDGER);
 }
