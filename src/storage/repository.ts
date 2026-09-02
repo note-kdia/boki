@@ -11,6 +11,19 @@ import type { LedgerFs } from "./fs";
  * ものすべて (台帳のテキストと `ray.json`) で、選り分けはしない。
  */
 
+/**
+ * isomorphic-git は node の `Buffer` を使うので、無ければ渡してやる。
+ *
+ * ブラウザには `Buffer` が無い。node で走るテストには在るので、ここが無いと
+ * テストは通ってブラウザだけが落ちる。LightningFS のほうは browser 版に
+ * TextEncoder を使う実装があるので、要るのは isomorphic-git のためだけ。
+ */
+async function provideBuffer(): Promise<void> {
+  if ("Buffer" in globalThis) return;
+  const { Buffer } = await import("buffer");
+  Object.assign(globalThis, { Buffer });
+}
+
 /** 一つのコミット。履歴の一覧に要る分だけ。 */
 export type LedgerCommit = {
   oid: string;
@@ -35,7 +48,10 @@ export type Repository = {
 const AUTHOR = { name: "ray", email: "ray@localhost" };
 
 export function openRepository(fs: LedgerFs, dir = "/"): Repository {
-  const git = () => import("isomorphic-git");
+  const git = async () => {
+    await provideBuffer();
+    return await import("isomorphic-git");
+  };
 
   /** 初回の保存で作る。既にあるものを init しても壊れない。 */
   let prepared: Promise<void> | undefined;
