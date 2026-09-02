@@ -417,3 +417,52 @@ describe("種別を選び直す", () => {
     expect(screen.getByLabelText("日付")).toHaveProperty("value", "2025-02-05");
   });
 });
+
+describe("根の名前を変えた台帳", () => {
+  const RENAMED: FileMap = {
+    "main.beancount": `option "title" "家計簿"
+option "operating_currency" "JPY"
+option "name_assets" "資産"
+option "name_expenses" "費用"
+
+1999-01-01 custom "ray-option" "language" "ja"
+
+2025-01-01 open 資産:銀行 JPY
+2025-01-01 open 費用:食費 JPY
+`,
+  };
+
+  it("台帳が使っている名前の勘定科目で記入できる", async () => {
+    await openForm(RENAMED);
+
+    fill({
+      date: "2025-02-05",
+      narration: "昼食",
+      postings: [
+        { account: "費用:食費", amount: "780", currency: "JPY" },
+        { account: "資産:銀行" },
+      ],
+    });
+    saveEntry();
+
+    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(await readInEditor("main.beancount")).toContain("費用:食費");
+  });
+
+  it("名前を変えたあとの英語名は、その台帳の名前を挙げて断る", async () => {
+    await openForm(RENAMED);
+
+    fill({
+      date: "2025-02-05",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "資産:銀行" },
+      ],
+    });
+    saveEntry();
+
+    expect(screen.getByText(/資産・Liabilities・Equity・Income・費用/)).toBeTruthy();
+    expect(screen.queryByText(/保存しました/)).toBeNull();
+  });
+});

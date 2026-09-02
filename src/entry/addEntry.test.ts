@@ -33,21 +33,25 @@ beforeAll(async () => {
     const build = () => {
       const response = core.handle({ type: "build", files, entryPoint });
       if (response.type !== "snapshot") throw new Error("台帳を組めなかった");
-      return response.snapshot.errors;
+      return response.snapshot;
     };
 
-    let errors = build();
+    // 保存のたびに組み直すので、誤りも根の名前も最新のものを見る
+    let snapshot = build();
 
     return {
       read: (path) => files[path],
-      errors: () => errors,
+      errors: () => snapshot.errors,
       deps: {
         get files() {
           return { ...files };
         },
         target: entryPoint,
+        get roots() {
+          return snapshot.accountRoots;
+        },
         get errors() {
-          return errors;
+          return snapshot.errors;
         },
         check: async (path, content) => {
           const response = core.handle({
@@ -60,7 +64,7 @@ beforeAll(async () => {
         },
         save: async (path, content) => {
           files[path] = content;
-          errors = build();
+          snapshot = build();
         },
       },
     };

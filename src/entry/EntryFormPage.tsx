@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
 import { useRayOptions } from "../ledger/useRayOptions";
@@ -166,6 +167,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const m = useMessages();
 
   const { snapshot, files } = ledger;
+  const roots = snapshot.accountRoots;
 
   const suggestions = useMemo(
     () => collectSuggestions(snapshot.directives, snapshot.options),
@@ -193,7 +195,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     defaultFile: options.defaultFile,
     entryPoint: snapshot.entryPoint,
   });
-  const problems = validateDraft(toDraft(form));
+  const problems = validateDraft(toDraft(form), roots);
   const shown = (key: string) =>
     attempted || touched.includes(key)
       ? problems.find((problem) => keyOf(problem) === key)
@@ -223,6 +225,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
       const outcome = await addEntry(toDraft(form), {
         files,
         target,
+        roots,
         errors: snapshot.errors,
         check,
         save,
@@ -283,7 +286,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
             onChange={(event) => update({ date: event.target.value })}
             onBlur={() => touch("date")}
           />
-          <Problem problem={shown("date")} m={m} />
+          <Problem problem={shown("date")} m={m} roots={roots} />
         </label>
 
         {form.kind === "transaction" ? (
@@ -311,7 +314,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ payee: event.target.value })}
                 onBlur={() => touch("payee")}
               />
-              <Problem problem={shown("payee")} m={m} />
+              <Problem problem={shown("payee")} m={m} roots={roots} />
             </label>
             <label className="wide">
               {m.entry.narration}
@@ -320,7 +323,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ narration: event.target.value })}
                 onBlur={() => touch("narration")}
               />
-              <Problem problem={shown("narration")} m={m} />
+              <Problem problem={shown("narration")} m={m} roots={roots} />
             </label>
           </>
         ) : (
@@ -332,7 +335,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               onChange={(event) => update({ account: event.target.value })}
               onBlur={() => touch("account")}
             />
-            <Problem problem={shown("account")} m={m} />
+            <Problem problem={shown("account")} m={m} roots={roots} />
           </label>
         )}
 
@@ -344,7 +347,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               onChange={(event) => update({ currencies: event.target.value })}
               onBlur={() => touch("currencies")}
             />
-            <Problem problem={shown("currencies")} m={m} />
+            <Problem problem={shown("currencies")} m={m} roots={roots} />
           </label>
         )}
 
@@ -358,7 +361,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ amount: event.target.value })}
                 onBlur={() => touch("amount")}
               />
-              <Problem problem={shown("amount")} m={m} />
+              <Problem problem={shown("amount")} m={m} roots={roots} />
             </label>
             <label>
               {m.entry.currency}
@@ -368,7 +371,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ currency: event.target.value })}
                 onBlur={() => touch("currency")}
               />
-              <Problem problem={shown("currency")} m={m} />
+              <Problem problem={shown("currency")} m={m} roots={roots} />
             </label>
           </>
         )}
@@ -398,7 +401,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                       }
                       onBlur={() => touch(`account:${index}`)}
                     />
-                    <Problem problem={shown(`account:${index}`)} m={m} />
+                    <Problem problem={shown(`account:${index}`)} m={m} roots={roots} />
                   </td>
                   <td>
                     <input
@@ -410,7 +413,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                       }
                       onBlur={() => touch(`amount:${index}`)}
                     />
-                    <Problem problem={shown(`amount:${index}`)} m={m} />
+                    <Problem problem={shown(`amount:${index}`)} m={m} roots={roots} />
                   </td>
                   <td>
                     <input
@@ -422,7 +425,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                       }
                       onBlur={() => touch(`currency:${index}`)}
                     />
-                    <Problem problem={shown(`currency:${index}`)} m={m} />
+                    <Problem problem={shown(`currency:${index}`)} m={m} roots={roots} />
                   </td>
                   <td>
                     {form.postings.length > 2 && (
@@ -445,7 +448,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               ))}
             </tbody>
           </table>
-          <Problem problem={shown("postings")} m={m} />
+          <Problem problem={shown("postings")} m={m} roots={roots} />
           <button
             type="button"
             className="link-button"
@@ -464,7 +467,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ tags: event.target.value })}
                 onBlur={() => touch("tags")}
               />
-              <Problem problem={shown("tags")} m={m} />
+              <Problem problem={shown("tags")} m={m} roots={roots} />
             </label>
             <label>
               {m.entry.links}
@@ -473,7 +476,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ links: event.target.value })}
                 onBlur={() => touch("links")}
               />
-              <Problem problem={shown("links")} m={m} />
+              <Problem problem={shown("links")} m={m} roots={roots} />
             </label>
           </div>
         </>
@@ -507,9 +510,23 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   );
 }
 
-function Problem({ problem, m }: { problem?: DraftProblem; m: Messages }) {
+function Problem({
+  problem,
+  m,
+  roots,
+}: {
+  problem?: DraftProblem;
+  m: Messages;
+  roots: AccountRoots;
+}) {
   if (problem === undefined) return null;
-  return <p className="field-error">{m.entry.problems[problem.reason]}</p>;
+  // 勘定科目の文言だけは、その台帳が使っている根の名前を差し込む
+  const text = m.entry.problems[problem.reason];
+  return (
+    <p className="field-error">
+      {typeof text === "function" ? text(rootNames(roots)) : text}
+    </p>
+  );
 }
 
 function Outcome({

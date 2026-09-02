@@ -1,3 +1,4 @@
+import type { AccountRoots } from "../accountRoots";
 import type {
   BeancountError,
   DirectiveJson,
@@ -31,6 +32,11 @@ export type LedgerSnapshot = {
   /** パースエラーと検証エラー。空なら台帳として正しい。 */
   errors: BeancountError[];
   options: LedgerOptions;
+  /**
+   * 勘定科目の根の名前。`option "name_assets"` で変えられるが、rustledger の
+   * `getOptions()` は返さないので、テキストから読んだものを載せる。
+   */
+  accountRoots: AccountRoots;
   /** 次回の読み込みで使えるキャッシュ。保存するかは呼び出し側が決める。 */
   cache: LedgerCache;
   /** この結果をどう得たか。パースを省けたかどうかが分かる。 */

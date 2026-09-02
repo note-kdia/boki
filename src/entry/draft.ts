@@ -13,6 +13,8 @@
  * 違う。書けない組み合わせ (close に金額) は型で作れないようにしてある。
  */
 
+import { rootNames, type AccountRoots } from "../ledger/accountRoots";
+
 export type EntryDraft =
   | TransactionDraft
   | OpenDraft
@@ -109,15 +111,23 @@ export type DraftProblemReason =
   | "too_many_blank_amounts";
 
 /**
- * 勘定科目。rustledger が受ける形をそのまま写す。根の名前は beancount の既定
- * (`name_assets` などは追わない)。
+ * 根より下の区分。rustledger が受ける形をそのまま写す。
  *
  * 区分の頭は小文字では始められない (`Expenses:food` はパースエラー)。ASCII の
  * 大文字である必要はなく、`Expenses:食費` も `Expenses:Übrig` も書ける。区切りの
  * `:` 以外に使える記号は `-` だけで、`_` と `.` は通らない。
  */
-const ACCOUNT =
-  /^(Assets|Liabilities|Equity|Income|Expenses)(:(?!\p{Ll})[\p{L}\p{N}][\p{L}\p{N}-]*)+$/u;
+const SEGMENT = /^(?!\p{Ll})[\p{L}\p{N}][\p{L}\p{N}-]*$/u;
+
+/**
+ * 勘定科目として通るか。根の名前は台帳が決める (`option "name_assets" "資産"`
+ * を書いた台帳では `資産:銀行` が正しく、`Assets:Bank` は通らない)。
+ */
+function isAccountName(account: string, roots: AccountRoots): boolean {
+  const [root, ...rest] = account.split(":");
+  if (!rootNames(roots).includes(root)) return false;
+  return rest.length > 0 && rest.every((segment) => SEGMENT.test(segment));
+}
 
 /** 通貨コード。beancount の綴りに合わせる。 */
 const CURRENCY = /^[A-Z][A-Z0-9'._-]{0,22}[A-Z0-9]$/;
@@ -134,17 +144,20 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
  * 貸借の不一致は他の directive を見ないと分からないので見ない。それらは台帳を
  * 組み直したあとの誤り一覧に出る。
  */
-export function validateDraft(draft: EntryDraft): DraftProblem[] {
-  return [...checkDate(draft.date), ...checkBody(draft)];
+export function validateDraft(
+  draft: EntryDraft,
+  roots: AccountRoots,
+): DraftProblem[] {
+  return [...checkDate(draft.date), ...checkBody(draft, roots)];
 }
 
-function checkBody(draft: EntryDraft): DraftProblem[] {
+function checkBody(draft: EntryDraft, roots: AccountRoots): DraftProblem[] {
   switch (draft.type) {
     case "transaction":
-      return checkTransaction(draft);
+      return checkTransaction(draft, roots);
     case "open":
       return [
-        ...checkAccount(draft.account),
+        ...checkAccount(draft.account, roots),
         ...draft.currencies.flatMap((currency) =>
           CURRENCY.test(currency)
             ? []
@@ -152,10 +165,10 @@ function checkBody(draft: EntryDraft): DraftProblem[] {
         ),
       ];
     case "close":
-      return checkAccount(draft.account);
+      return checkAccount(draft.account, roots);
     case "balance":
       return [
-        ...checkAccount(draft.account),
+        ...checkAccount(draft.account, roots),
         ...checkAmount(draft.amount, draft.currency),
       ];
   }
@@ -167,10 +180,14 @@ function checkDate(date: string): DraftProblem[] {
   return [];
 }
 
-function checkAccount(account: string, index?: number): DraftProblem[] {
+function checkAccount(
+  account: string,
+  roots: AccountRoots,
+  index?: number,
+): DraftProblem[] {
   const at = index === undefined ? {} : { index };
   if (account === "") return [{ field: "account", ...at, reason: "missing" }];
-  if (!ACCOUNT.test(account))
+  if (!isAccountName(account, roots))
     return [{ field: "account", ...at, reason: "account_name" }];
   return [];
 }
@@ -196,7 +213,10 @@ function checkAmount(
   return problems;
 }
 
-function checkTransaction(draft: TransactionDraft): DraftProblem[] {
+function checkTransaction(
+  draft: TransactionDraft,
+  roots: AccountRoots,
+): DraftProblem[] {
   const problems: DraftProblem[] = [];
 
   if (hasQuoteOrNewline(draft.payee))
@@ -217,7 +237,7 @@ function checkTransaction(draft: TransactionDraft): DraftProblem[] {
 
   let blanks = 0;
   draft.postings.forEach((posting, index) => {
-    problems.push(...checkAccount(posting.account, index));
+    problems.push(...checkAccount(posting.account, roots, index));
 
     if (posting.amount === "") {
       blanks++;

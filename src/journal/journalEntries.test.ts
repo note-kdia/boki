@@ -57,7 +57,10 @@ beforeAll(async () => {
       entryPoint: "main.beancount",
     });
     if (response.type !== "snapshot") throw new Error("台帳を組めなかった");
-    return toJournalEntries(response.snapshot.directives);
+    return toJournalEntries(
+      response.snapshot.directives,
+      response.snapshot.accountRoots,
+    );
   };
 
   entries = build(LEDGER);
@@ -341,5 +344,37 @@ describe("種別で絞る", () => {
     });
 
     expect(found.map((entry) => entry.kind ?? entry.flag)).toEqual(["!", "*"]);
+  });
+});
+
+describe("根の名前を変えた台帳", () => {
+  const RENAMED = {
+    "main.beancount": `option "name_assets" "資産"
+option "name_income" "収入"
+option "name_expenses" "費用"
+
+2025-01-01 open 資産:銀行 JPY
+2025-01-01 open 収入:給与 JPY
+2025-01-01 open 費用:食費 JPY
+
+2025-01-25 * "勤務先" "1月分給与"
+  資産:銀行   320000 JPY
+  収入:給与
+
+2025-01-28 * "スーパー" "食料品"
+  費用:食費     4200 JPY
+  資産:銀行
+`,
+  };
+
+  it("損益の数字は、台帳が使っている名前で数える", () => {
+    const renamed = build(RENAMED);
+
+    const salary = renamed.find((entry) => entry.title.includes("1月分給与"));
+    const groceries = renamed.find((entry) => entry.title.includes("食料品"));
+
+    // 給与は流入なので負、買い物は支出なので正
+    expect(salary?.units).toEqual([{ number: "-320000", currency: "JPY" }]);
+    expect(groceries?.units).toEqual([{ number: "4200", currency: "JPY" }]);
   });
 });

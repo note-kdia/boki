@@ -1,3 +1,4 @@
+import { readAccountRoots } from "../accountRoots";
 import type { FileMap, Rustledger } from "../rustledger";
 import type { LedgerCache, LedgerRequest, LedgerResponse } from "./protocol";
 
@@ -44,6 +45,7 @@ export function createLedgerWorkerCore(
         directives: next.getDirectives(),
         errors: next.getErrors(),
         options: next.getOptions(),
+        accountRoots: readAccountRoots(files, entryPoint),
         cache: restored ? cache! : { hash, bytes: next.serialize() },
         source: restored ? "cache" : "parsed",
       },

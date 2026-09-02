@@ -1,3 +1,4 @@
+import { isUnder, type AccountRoots } from "../ledger/accountRoots";
 import { isRayOption } from "../ledger/rayOptions";
 import { sumByCurrency } from "./amounts";
 import type {
@@ -112,15 +113,20 @@ export type JournalCriteria = {
  */
 export function toJournalEntries(
   directives: readonly DirectiveJson[],
+  roots: AccountRoots,
 ): JournalEntry[] {
   return directives
     .filter((directive) => !isRayOption(directive))
-    .map((directive, index) => toEntry(directive, index))
+    .map((directive, index) => toEntry(directive, index, roots))
     .reverse();
 }
 
-function toEntry(directive: DirectiveJson, index: number): JournalEntry {
-  const { title, accounts, postings, units } = describe(directive);
+function toEntry(
+  directive: DirectiveJson,
+  index: number,
+  roots: AccountRoots,
+): JournalEntry {
+  const { title, accounts, postings, units } = describe(directive, roots);
   const payee = directive.type === "transaction" ? directive.payee : undefined;
   const narration =
     directive.type === "transaction" ? directive.narration : undefined;
@@ -153,7 +159,10 @@ function toEntry(directive: DirectiveJson, index: number): JournalEntry {
 }
 
 /** 行の見出し・口座・金額・posting を directive 種別ごとに取り出す。 */
-function describe(directive: DirectiveJson): {
+function describe(
+  directive: DirectiveJson,
+  roots: AccountRoots,
+): {
   title: string;
   accounts: string[];
   postings: PostingJson[];
@@ -168,7 +177,7 @@ function describe(directive: DirectiveJson): {
           .join(" "),
         accounts: directive.postings.map((posting) => posting.account),
         postings: directive.postings,
-        units: profitAndLoss(directive.postings),
+        units: profitAndLoss(directive.postings, roots),
       };
     case "balance":
       // 金額は posting と同じ列に置きたいので、見出しには混ぜない
@@ -267,27 +276,23 @@ function customValueText(value: TypedValueJson): string {
  * 符号は beancount のまま。支出が正 (流出)、収入が負 (流入) で、展開した
  * posting と符号が一致する。
  */
-function profitAndLoss(postings: readonly PostingJson[]): AmountValue[] {
+function profitAndLoss(
+  postings: readonly PostingJson[],
+  roots: AccountRoots,
+): AmountValue[] {
   return sumByCurrency(
     postings
-      .filter((posting) => isProfitAndLoss(posting.account))
+      .filter((posting) => isProfitAndLoss(posting.account, roots))
       .flatMap((posting) => posting.units ?? []),
   );
 }
 
 /**
- * 損益に数える口座か。
- *
- * beancount は `option "name_expenses"` で根の名前を変えられるが、rustledger
- * (0.22.0) の `LedgerOptions` はそれを返さないので、既定の名前で見ている。
+ * 損益に数える口座か。根の名前は台帳が決める (`option "name_expenses" "費用"`)。
  */
-function isProfitAndLoss(account: string): boolean {
-  return PROFIT_AND_LOSS_ROOTS.some(
-    (root) => account === root || account.startsWith(`${root}:`),
-  );
+function isProfitAndLoss(account: string, roots: AccountRoots): boolean {
+  return isUnder(account, roots.expenses) || isUnder(account, roots.income);
 }
-
-const PROFIT_AND_LOSS_ROOTS = ["Expenses", "Income"];
 
 export function amountText(amount: AmountValue): string {
   return `${amount.number} ${amount.currency}`;

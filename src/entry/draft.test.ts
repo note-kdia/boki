@@ -7,6 +7,10 @@ import {
   type OpenDraft,
   type TransactionDraft,
 } from "./draft";
+import {
+  DEFAULT_ACCOUNT_ROOTS,
+  readAccountRoots,
+} from "../ledger/accountRoots";
 
 /**
  * フォームに書き込まれたものを、テキストに直す前に確かめる仕様。
@@ -15,6 +19,13 @@ import {
  * 貸借の不一致は台帳全体を見ないと分からないので、ここでは通し、保存したあとの
  * 誤り一覧で見る。「とりあえず記録する」を止めないための切り分け。
  */
+
+/**
+ * 既定の根 (Assets, Liabilities, …) を使っている台帳での検査。根の名前を
+ * 変えた台帳は、最後の describe で見る。
+ */
+const validate = (draft: EntryDraft) =>
+  validateDraft(draft, DEFAULT_ACCOUNT_ROOTS);
 
 /** 買い物を一件書いた、ごく普通の記入。 */
 function shopping(override: Partial<TransactionDraft> = {}): TransactionDraft {
@@ -36,13 +47,13 @@ function shopping(override: Partial<TransactionDraft> = {}): TransactionDraft {
 
 describe("そのまま書ける記入", () => {
   it("買い物を一件書いただけなら、何も言われない", () => {
-    expect(validateDraft(shopping())).toEqual([]);
+    expect(validate(shopping())).toEqual([]);
   });
 
   it("片方の金額を省いてよい (帳尻は beancount が合わせる)", () => {
     const draft = shopping();
     expect(draft.postings[1].amount).toBe("");
-    expect(validateDraft(draft)).toEqual([]);
+    expect(validate(draft)).toEqual([]);
   });
 
   it("桁区切りを打ち込んでも、数として受け取る", () => {
@@ -53,29 +64,29 @@ describe("そのまま書ける記入", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([]);
+    expect(validate(draft)).toEqual([]);
   });
 
   it("支払先も摘要もタグも無い記入は、それだけで駄目にはならない", () => {
-    expect(validateDraft(shopping({ payee: "", narration: "" }))).toEqual([]);
+    expect(validate(shopping({ payee: "", narration: "" }))).toEqual([]);
   });
 });
 
 describe("日付", () => {
   it("空のままでは書けない", () => {
-    expect(validateDraft(shopping({ date: "" }))).toEqual([
+    expect(validate(shopping({ date: "" }))).toEqual([
       { field: "date", reason: "missing" },
     ]);
   });
 
   it("2 月 30 日のような、形は合っていても無い日は撥ねる", () => {
-    expect(validateDraft(shopping({ date: "2025-02-30" }))).toEqual([
+    expect(validate(shopping({ date: "2025-02-30" }))).toEqual([
       { field: "date", reason: "date_format" },
     ]);
   });
 
   it("日本の書き方で打つと撥ねる (台帳の日付は YYYY-MM-DD だけ)", () => {
-    expect(validateDraft(shopping({ date: "2025/01/28" }))).toEqual([
+    expect(validate(shopping({ date: "2025/01/28" }))).toEqual([
       { field: "date", reason: "date_format" },
     ]);
   });
@@ -90,7 +101,7 @@ describe("勘定科目", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "account", index: 0, reason: "missing" },
     ]);
   });
@@ -103,7 +114,7 @@ describe("勘定科目", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "account", index: 0, reason: "account_name" },
     ]);
   });
@@ -116,7 +127,7 @@ describe("勘定科目", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([]);
+    expect(validate(draft)).toEqual([]);
   });
 
   it("語をつなぐ記号はハイフンだけ (下線は台帳が受けない)", () => {
@@ -127,7 +138,7 @@ describe("勘定科目", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "account", index: 0, reason: "account_name" },
     ]);
   });
@@ -140,7 +151,7 @@ describe("勘定科目", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "account", index: 0, reason: "account_name" },
     ]);
   });
@@ -155,7 +166,7 @@ describe("金額と通貨", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "amount", index: 0, reason: "amount_number" },
     ]);
   });
@@ -168,7 +179,7 @@ describe("金額と通貨", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "currency", index: 0, reason: "missing" },
     ]);
   });
@@ -181,7 +192,7 @@ describe("金額と通貨", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "amount", index: 1, reason: "missing" },
     ]);
   });
@@ -194,7 +205,7 @@ describe("金額と通貨", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "currency", index: 0, reason: "currency_name" },
     ]);
   });
@@ -206,7 +217,7 @@ describe("posting の並び", () => {
       postings: [{ account: "Expenses:Food", amount: "4200", currency: "JPY" }],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "postings", reason: "too_few_postings" },
     ]);
   });
@@ -219,7 +230,7 @@ describe("posting の並び", () => {
       ],
     });
 
-    expect(validateDraft(draft)).toEqual([
+    expect(validate(draft)).toEqual([
       { field: "postings", reason: "too_many_blank_amounts" },
     ]);
   });
@@ -227,17 +238,17 @@ describe("posting の並び", () => {
 
 describe("タグとリンク", () => {
   it("日本語のタグは撥ねる (rustledger が P0012 で落とすため)", () => {
-    expect(validateDraft(shopping({ tags: ["日用品"] }))).toEqual([
+    expect(validate(shopping({ tags: ["日用品"] }))).toEqual([
       { field: "tags", reason: "label_name" },
     ]);
   });
 
   it("英数字とハイフンのタグは通る", () => {
-    expect(validateDraft(shopping({ tags: ["groceries", "trip-2025"] }))).toEqual([]);
+    expect(validate(shopping({ tags: ["groceries", "trip-2025"] }))).toEqual([]);
   });
 
   it("リンクも同じ字だけを受ける", () => {
-    expect(validateDraft(shopping({ links: ["領収書"] }))).toEqual([
+    expect(validate(shopping({ links: ["領収書"] }))).toEqual([
       { field: "links", reason: "label_name" },
     ]);
   });
@@ -245,13 +256,13 @@ describe("タグとリンク", () => {
 
 describe("支払先と摘要", () => {
   it("ダブルクォートは書けない (文字列を閉じてしまうため)", () => {
-    expect(validateDraft(shopping({ narration: 'ケーキ "特上"' }))).toEqual([
+    expect(validate(shopping({ narration: 'ケーキ "特上"' }))).toEqual([
       { field: "narration", reason: "quote_or_newline" },
     ]);
   });
 
   it("改行も書けない", () => {
-    expect(validateDraft(shopping({ payee: "スーパー\n本店" }))).toEqual([
+    expect(validate(shopping({ payee: "スーパー\n本店" }))).toEqual([
       { field: "payee", reason: "quote_or_newline" },
     ]);
   });
@@ -267,31 +278,31 @@ describe("口座を開く", () => {
   });
 
   it("日付と勘定科目と通貨があれば書ける", () => {
-    expect(validateDraft(open())).toEqual([]);
+    expect(validate(open())).toEqual([]);
   });
 
   it("通貨は書かなくてよい (口座の通貨を限らないという意味になる)", () => {
-    expect(validateDraft(open({ currencies: [] }))).toEqual([]);
+    expect(validate(open({ currencies: [] }))).toEqual([]);
   });
 
   it("通貨を複数書ける", () => {
-    expect(validateDraft(open({ currencies: ["JPY", "USD"] }))).toEqual([]);
+    expect(validate(open({ currencies: ["JPY", "USD"] }))).toEqual([]);
   });
 
   it("通貨コードとして読めないものは撥ねる", () => {
-    expect(validateDraft(open({ currencies: ["JPY", "円"] }))).toEqual([
+    expect(validate(open({ currencies: ["JPY", "円"] }))).toEqual([
       { field: "currencies", reason: "currency_name" },
     ]);
   });
 
   it("勘定科目は取引のときと同じ綴りを求める", () => {
-    expect(validateDraft(open({ account: "Bank:Yucho" }))).toEqual([
+    expect(validate(open({ account: "Bank:Yucho" }))).toEqual([
       { field: "account", reason: "account_name" },
     ]);
   });
 
   it("日付の検査も取引と同じ", () => {
-    expect(validateDraft(open({ date: "" }))).toEqual([
+    expect(validate(open({ date: "" }))).toEqual([
       { field: "date", reason: "missing" },
     ]);
   });
@@ -305,11 +316,11 @@ describe("口座を閉じる", () => {
   });
 
   it("日付と勘定科目だけで書ける", () => {
-    expect(validateDraft(close("Assets:Bank:Yucho"))).toEqual([]);
+    expect(validate(close("Assets:Bank:Yucho"))).toEqual([]);
   });
 
   it("勘定科目が空なら書けない", () => {
-    expect(validateDraft(close(""))).toEqual([
+    expect(validate(close(""))).toEqual([
       { field: "account", reason: "missing" },
     ]);
   });
@@ -328,26 +339,85 @@ describe("残高を確認する", () => {
   });
 
   it("勘定科目と金額と通貨があれば書ける", () => {
-    expect(validateDraft(balance())).toEqual([]);
+    expect(validate(balance())).toEqual([]);
   });
 
   it("桁区切りを打ち込んでも数として受け取る", () => {
-    expect(validateDraft(balance({ amount: "230,020" }))).toEqual([]);
+    expect(validate(balance({ amount: "230,020" }))).toEqual([]);
   });
 
   it("金額は省けない (突き合わせる相手が要るため)", () => {
-    expect(validateDraft(balance({ amount: "" }))).toEqual([
+    expect(validate(balance({ amount: "" }))).toEqual([
       { field: "amount", reason: "missing" },
     ]);
   });
 
   it("通貨も省けない", () => {
-    expect(validateDraft(balance({ currency: "" }))).toEqual([
+    expect(validate(balance({ currency: "" }))).toEqual([
       { field: "currency", reason: "missing" },
     ]);
   });
 
   it("残高が 0 の確認も書ける", () => {
-    expect(validateDraft(balance({ amount: "0" }))).toEqual([]);
+    expect(validate(balance({ amount: "0" }))).toEqual([]);
+  });
+});
+
+describe("根の名前を変えた台帳", () => {
+  const roots = readAccountRoots(
+    {
+      "main.beancount": `option "name_assets" "資産"
+option "name_expenses" "費用"
+`,
+    },
+    "main.beancount",
+  );
+
+  it("台帳が使っている名前の勘定科目を書ける", () => {
+    const draft = shopping({
+      postings: [
+        { account: "費用:食費", amount: "4200", currency: "JPY" },
+        { account: "資産:銀行", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validateDraft(draft, roots)).toEqual([]);
+  });
+
+  it("名前を変えたあとの英語名は撥ねる (台帳が受け付けないため)", () => {
+    const draft = shopping({
+      postings: [
+        { account: "Expenses:Food", amount: "4200", currency: "JPY" },
+        { account: "資産:銀行", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validateDraft(draft, roots)).toEqual([
+      { field: "account", index: 0, reason: "account_name" },
+    ]);
+  });
+
+  it("名前を変えていない種別は、英語名のまま書ける", () => {
+    const draft = shopping({
+      postings: [
+        { account: "費用:食費", amount: "4200", currency: "JPY" },
+        { account: "Liabilities:Card", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validateDraft(draft, roots)).toEqual([]);
+  });
+
+  it("根だけの勘定科目は書けない (区分が要る)", () => {
+    const draft = shopping({
+      postings: [
+        { account: "費用", amount: "4200", currency: "JPY" },
+        { account: "資産:銀行", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validateDraft(draft, roots)).toEqual([
+      { field: "account", index: 0, reason: "account_name" },
+    ]);
   });
 });

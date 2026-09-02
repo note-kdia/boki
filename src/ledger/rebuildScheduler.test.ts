@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FileMap } from "./rustledger";
 import { createRebuildScheduler } from "./rebuildScheduler";
+import { DEFAULT_ACCOUNT_ROOTS } from "./accountRoots";
 import type { LedgerSnapshot } from "./worker/protocol";
 
 /**
@@ -17,6 +18,7 @@ const snapshotOf = (files: FileMap): LedgerSnapshot => ({
   directives: [],
   errors: [],
   options: { operating_currencies: [], title: Object.values(files).join() },
+  accountRoots: DEFAULT_ACCOUNT_ROOTS,
   cache: { hash: "", bytes: new Uint8Array() },
   source: "parsed",
 });

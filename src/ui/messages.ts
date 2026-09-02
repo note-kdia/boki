@@ -29,7 +29,6 @@ const en = {
   },
   journal: {
     account: "Account",
-    accountExample: "Expenses",
     from: "From",
     to: "To",
     search: "Search",
@@ -72,8 +71,9 @@ const en = {
     problems: {
       missing: "Fill this in.",
       date_format: "Write a real date as YYYY-MM-DD.",
-      account_name:
-        "Start with Assets, Liabilities, Equity, Income or Expenses. No part may start with a lowercase letter, and only - may join words.",
+      // 根の名前は台帳が決める (option "name_assets" で変えられる)
+      account_name: (roots: string[]) =>
+        `Start with ${roots.join(", ")}. No part may start with a lowercase letter, and only - may join words.`,
       amount_number: "Write a number.",
       currency_name: "Write a currency code in capitals, such as JPY.",
       label_name: "Use letters, digits, - _ / . only.",
@@ -123,7 +123,6 @@ const ja: Messages = {
   },
   journal: {
     account: "口座",
-    accountExample: "Expenses",
     from: "開始",
     to: "終了",
     search: "検索",
@@ -165,8 +164,8 @@ const ja: Messages = {
     problems: {
       missing: "入力してください。",
       date_format: "YYYY-MM-DD の形で、実在する日付を書いてください。",
-      account_name:
-        "Assets・Liabilities・Equity・Income・Expenses のいずれかで始めてください。区分の頭に小文字は書けず、語をつなぐ記号は - だけです。",
+      account_name: (roots) =>
+        `${roots.join("・")} のいずれかで始めてください。区分の頭に小文字は書けず、語をつなぐ記号は - だけです。`,
       amount_number: "数を書いてください。",
       currency_name: "JPY のように、大文字の通貨コードを書いてください。",
       label_name: "英数字と - _ / . だけ使えます。",

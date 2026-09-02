@@ -20,6 +20,9 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
 
 - モジュールレベルの関数 (`parse`, `query` など) は戻り値が `any`。型の付いた `Ledger` /
   `ParsedLedger` クラスと `*MultiFile` 関数だけを使う。
+- 勘定科目の根の名前は `option "name_assets" "資産"` で変えられるが、
+  `getOptions()` は返さない。テキストから読む (`src/ledger/accountRoots.ts`)。
+  五つの名前を決め打ちにせず、`snapshot.accountRoots` を見ること。
 - タグ名に非 ASCII が使えない。`#日用品` はパースエラー (P0012) になる。
 - wasm-bindgen の `--target web` 出力なので `vite-plugin-wasm` は不要。代わりに
   `optimizeDeps.exclude` が要る (esbuild の事前バンドルを通すと .wasm を取り逃がす)。

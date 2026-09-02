@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
 import type { Messages } from "../ui/messages";
@@ -48,7 +49,11 @@ export function JournalPage() {
     [params],
   );
   const entries = useMemo(
-    () => toJournalEntries(snapshot?.directives ?? []),
+    () =>
+      toJournalEntries(
+        snapshot?.directives ?? [],
+        snapshot?.accountRoots ?? DEFAULT_ACCOUNT_ROOTS,
+      ),
     [snapshot],
   );
   const shown = useMemo(
@@ -76,6 +81,7 @@ export function JournalPage() {
         m={m}
         criteria={criteria}
         accounts={collectAccounts(entries)}
+        example={state.snapshot.accountRoots.expenses}
         onChange={update}
         onClear={() => setParams(new URLSearchParams(), { replace: true })}
       />
@@ -108,11 +114,20 @@ type FilterBarProps = {
   m: Messages;
   criteria: JournalCriteria;
   accounts: string[];
+  /** 口座欄の書き方の例。台帳が使っている根の名前を出す。 */
+  example: string;
   onChange(key: string, value: string): void;
   onClear(): void;
 };
 
-function FilterBar({ m, criteria, accounts, onChange, onClear }: FilterBarProps) {
+function FilterBar({
+  m,
+  criteria,
+  accounts,
+  example,
+  onChange,
+  onClear,
+}: FilterBarProps) {
   return (
     <form className="filters" onSubmit={(event) => event.preventDefault()}>
       <label>
@@ -120,7 +135,7 @@ function FilterBar({ m, criteria, accounts, onChange, onClear }: FilterBarProps)
         <input
           type="search"
           list="journal-accounts"
-          placeholder={m.journal.accountExample}
+          placeholder={example}
           value={criteria.account ?? ""}
           onChange={(event) => onChange("account", event.target.value)}
         />

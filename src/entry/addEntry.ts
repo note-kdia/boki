@@ -1,3 +1,4 @@
+import type { AccountRoots } from "../ledger/accountRoots";
 import type { BeancountError, FileMap } from "../ledger/rustledger";
 import { validateDraft, type EntryDraft } from "./draft";
 import { formatEntry } from "./format";
@@ -23,6 +24,8 @@ export type AddEntryDeps = {
   files: FileMap;
   /** 書き込み先のファイル。 */
   target: string;
+  /** その台帳が使っている勘定科目の根の名前。 */
+  roots: AccountRoots;
   /** いまの台帳の誤り。パースが通っているかを見るために使う。 */
   errors: readonly BeancountError[];
   /** 書きかけのテキストを試す。台帳は差し替わらない。 */
@@ -51,7 +54,7 @@ export async function addEntry(
   deps: AddEntryDeps,
 ): Promise<AddEntryResult> {
   // フォームは送信の前に確かめている。ここを通るのは呼び出し側の誤り。
-  const problems = validateDraft(draft);
+  const problems = validateDraft(draft, deps.roots);
   if (problems.length > 0) {
     throw new Error(`確かめていない記入を書こうとしています (${problems.length} 件)`);
   }
