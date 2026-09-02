@@ -162,7 +162,7 @@ describe("台帳の誤りとの付き合い方", () => {
 
     await expect(
       addEntry({ ...rent, date: "2025/01/27" }, ledger.deps),
-    ).rejects.toThrow(/確かめていない/);
+    ).rejects.toThrow(/unchecked entry/);
   });
 
   it("台帳にないファイルには書かない", async () => {

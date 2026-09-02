@@ -1,7 +1,12 @@
 import { unzipSync, zipSync } from "fflate";
 
 import type { FileMap } from "../ledger/rustledger";
-import { isLedgerFile, LEDGER_EXTENSIONS, type FileStore } from "./fileStore";
+import {
+  describeFiles,
+  isLedgerFile,
+  LEDGER_EXTENSIONS,
+  type FileStore,
+} from "./fileStore";
 
 /**
  * 台帳の出し入れ。
@@ -48,7 +53,7 @@ export async function importLedgerFiles(
     if (!isLedgerFile(file.name)) {
       skipped.push({
         name: file.name,
-        reason: `beancount ファイル (${LEDGER_EXTENSIONS.join(", ")}) ではありません`,
+        reason: `Not a beancount file (${LEDGER_EXTENSIONS.join(", ")})`,
       });
       continue;
     }
@@ -57,7 +62,7 @@ export async function importLedgerFiles(
 
   const imported = Object.keys(accepted);
   if (imported.length > 0) {
-    await store.writeAll(accepted, `${imported.length} ファイルを取り込む`);
+    await store.writeAll(accepted, `import ${describeFiles(imported)}`);
   }
 
   return {

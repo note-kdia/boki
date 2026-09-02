@@ -139,7 +139,7 @@ export function tokenizeLine(line: string): BeancountToken[] {
   while (!stream.eol()) {
     const token = beancountStreamParser.token(stream, state);
     if (stream.pos === stream.start) {
-      throw new Error(`${line} のトークン分けが進みませんでした`);
+      throw new Error(`Tokenizing did not advance on: ${line}`);
     }
     const text = stream.current();
     stream.start = stream.pos;

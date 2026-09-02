@@ -63,7 +63,7 @@ describe("保存した時点に戻る", () => {
     // 保存のたびに一こま積まれ、新しいものが上に来る。先頭はいまの状態なので
     // 戻すボタンが無く、その次が「消してしまう前」にあたる
     const items = await screen.findAllByRole("listitem");
-    expect(items[0].textContent).toContain("main.beancount を保存");
+    expect(items[0].textContent).toContain("modify main.beancount");
     expect(items[0].querySelector("button")).toBeNull();
 
     const before = items.length;

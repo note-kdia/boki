@@ -24,7 +24,7 @@ self.onmessage = (event) => {
         id,
         response: {
           type: "failure",
-          message: `rustledger を読み込めませんでした: ${String(error)}`,
+          message: `Could not load rustledger: ${String(error)}`,
         },
       }),
   );

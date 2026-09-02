@@ -30,20 +30,20 @@ export async function openLedgerCache(name = "ray"): Promise<LedgerCacheStore> {
       const tx = db.transaction(LEDGER_CACHE_STORE, "readonly");
       return await requestResult<LedgerCache | undefined>(
         tx.objectStore(LEDGER_CACHE_STORE).get(CURRENT_KEY),
-        "台帳キャッシュの読み込み",
+        "read the ledger cache",
       );
     },
 
     async write(cache) {
       const tx = db.transaction(LEDGER_CACHE_STORE, "readwrite");
       tx.objectStore(LEDGER_CACHE_STORE).put(cache, CURRENT_KEY);
-      await transactionDone(tx, "台帳キャッシュの保存");
+      await transactionDone(tx, "save the ledger cache");
     },
 
     async clear() {
       const tx = db.transaction(LEDGER_CACHE_STORE, "readwrite");
       tx.objectStore(LEDGER_CACHE_STORE).delete(CURRENT_KEY);
-      await transactionDone(tx, "台帳キャッシュの破棄");
+      await transactionDone(tx, "discard the ledger cache");
     },
 
     close() {

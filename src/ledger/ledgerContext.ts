@@ -75,7 +75,7 @@ export const LedgerContext = createContext<LedgerContextValue | undefined>(
 export function useLedger(): LedgerContextValue {
   const value = useContext(LedgerContext);
   if (value === undefined) {
-    throw new Error("LedgerProvider の外で useLedger を呼んでいます");
+    throw new Error("useLedger was called outside LedgerProvider");
   }
   return value;
 }

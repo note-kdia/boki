@@ -27,7 +27,7 @@ export function createLedgerWorkerCore(
     if (!(entryPoint in files)) {
       return {
         type: "failure",
-        message: `入口ファイル ${entryPoint} が台帳に含まれていません`,
+        message: `Entry point ${entryPoint} is not among the ledger files`,
       };
     }
 
@@ -60,7 +60,7 @@ export function createLedgerWorkerCore(
     if (!(entryPoint in files)) {
       return {
         type: "failure",
-        message: `入口ファイル ${entryPoint} が台帳に含まれていません`,
+        message: `Entry point ${entryPoint} is not among the ledger files`,
       };
     }
 
@@ -77,7 +77,7 @@ export function createLedgerWorkerCore(
     try {
       return rustledger.Ledger.fromCache(cache.bytes);
     } catch (error) {
-      console.warn("台帳のキャッシュを復元できませんでした", error);
+      console.warn("Could not restore the ledger cache", error);
       return undefined;
     }
   }
@@ -86,7 +86,7 @@ export function createLedgerWorkerCore(
     read: (ledger: WasmLedger) => LedgerResponse,
   ): LedgerResponse {
     if (!current) {
-      return { type: "failure", message: "台帳がまだ読み込まれていません" };
+      return { type: "failure", message: "The ledger is not loaded yet" };
     }
     return read(current);
   }

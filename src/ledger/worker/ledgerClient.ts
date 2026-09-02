@@ -84,7 +84,7 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
     if (response.type !== "snapshot") {
-      throw new Error(`想定外の応答 ${response.type} を受け取りました`);
+      throw new Error(`Unexpected response: ${response.type}`);
     }
     return response.snapshot;
   }
@@ -93,7 +93,7 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
     if (response.type !== "errors") {
-      throw new Error(`想定外の応答 ${response.type} を受け取りました`);
+      throw new Error(`Unexpected response: ${response.type}`);
     }
     return response.errors;
   }
@@ -102,7 +102,7 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
     if (response.type !== "completions") {
-      throw new Error(`想定外の応答 ${response.type} を受け取りました`);
+      throw new Error(`Unexpected response: ${response.type}`);
     }
     return response.result;
   }
@@ -111,7 +111,7 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
     if (response.type !== "queryResult") {
-      throw new Error(`想定外の応答 ${response.type} を受け取りました`);
+      throw new Error(`Unexpected response: ${response.type}`);
     }
     return response.result;
   }

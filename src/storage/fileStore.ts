@@ -53,7 +53,11 @@ export type FileStore = {
   read(path: string): Promise<LedgerFile | undefined>;
   /** `Ledger.fromFiles` にそのまま渡せる形で全ファイルを返す。 */
   readAll(): Promise<FileMap>;
-  /** `note` は履歴に残す言葉。省くと操作から作る。 */
+  /**
+   * `note` は履歴に残す言葉。省くと操作から作る。履歴に残る言葉は英語で
+   * 書く。画面の文言ではなく、台帳と一緒に持ち歩く記録なので、表示言語で
+   * 揺れないほうがよい。
+   */
   write(path: string, content: string, note?: string): Promise<void>;
   /** 複数ファイルをまとめて書く。インポートと初期投入で使う。 */
   writeAll(files: FileMap, note?: string): Promise<void>;
@@ -117,7 +121,7 @@ function createFileStore(
       await history.commit(note);
     } catch (error) {
       onHistoryFailure(
-        new Error(`履歴に残せませんでした: ${note}`, { cause: error }),
+        new Error(`Could not record in the history: ${note}`, { cause: error }),
       );
     }
   };
@@ -167,8 +171,9 @@ function createFileStore(
     },
 
     async write(path, content, note) {
+      const existed = (await readFile(files, path)) !== undefined;
       await writeFile(path, content);
-      await record(note ?? `${path} を保存`);
+      await record(note ?? `${existed ? "modify" : "create"} ${path}`);
     },
 
     async writeAll(map, note) {
@@ -176,7 +181,7 @@ function createFileStore(
       for (const path of paths) {
         await writeFile(path, map[path]);
       }
-      await record(note ?? `${paths.length} ファイルを保存`);
+      await record(note ?? `write ${describeFiles(paths)}`);
     },
 
     async replaceAll(map, note) {
@@ -196,7 +201,7 @@ function createFileStore(
         // 消したいものが無いのは、消えている状態に変わりないので通す
         if (!isNotFound(error)) throw error;
       }
-      await record(note ?? `${path} を削除`);
+      await record(note ?? `delete ${path}`);
     },
 
     async getEntryPoint() {
@@ -208,21 +213,21 @@ function createFileStore(
       // 読めなかったキーも書き戻す。後から足した設定を消さないため
       const config = { ...(await readConfig()), entryPoint: path };
       await writeFile(CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`);
-      await record(`入口ファイルを ${path} にする`);
+      await record(`set entry point to ${path}`);
     },
 
     async getSeededSample() {
       const tx = db.transaction(META_STORE, "readonly");
       return await requestResult<FileMap | undefined>(
         tx.objectStore(META_STORE).get(SEEDED_SAMPLE_KEY),
-        "投入済みサンプルの取得",
+        "read the seeded sample",
       );
     },
 
     async setSeededSample(map) {
       const tx = db.transaction(META_STORE, "readwrite");
       tx.objectStore(META_STORE).put(map, SEEDED_SAMPLE_KEY);
-      await transactionDone(tx, "投入済みサンプルの記録");
+      await transactionDone(tx, "record the seeded sample");
     },
 
     close() {
@@ -303,19 +308,19 @@ async function migrateFromDatabase(
   const meta = () => db.transaction(META_STORE, "readonly").objectStore(META_STORE);
   const done = await requestResult<boolean | undefined>(
     meta().get(MIGRATED_KEY),
-    "移送済みかの確認",
+    "check whether the ledger has been moved",
   );
   if (done === true) return;
 
   const rows = await requestResult<LedgerFile[]>(
     db.transaction(FILES_STORE, "readonly").objectStore(FILES_STORE).getAll(),
-    "移送元のファイルの取得",
+    "read the files to move",
   );
 
   if (rows.length > 0 && Object.keys(await store.readAll()).length === 0) {
     const entryPoint = await requestResult<string | undefined>(
       meta().get(ENTRY_POINT_KEY),
-      "移送元の入口ファイルの取得",
+      "read the entry point to move",
     );
     await store.writeAll(
       Object.fromEntries(rows.map((row) => [row.path, row.content])),
@@ -327,7 +332,7 @@ async function migrateFromDatabase(
   tx.objectStore(FILES_STORE).clear();
   tx.objectStore(META_STORE).delete(ENTRY_POINT_KEY);
   tx.objectStore(META_STORE).put(true, MIGRATED_KEY);
-  await transactionDone(tx, "移送の記録");
+  await transactionDone(tx, "record the move");
 }
 
 /**
@@ -360,9 +365,15 @@ export async function seedSampleLedger(store: FileStore): Promise<boolean> {
 }
 
 async function installSample(store: FileStore): Promise<void> {
-  await store.replaceAll(SAMPLE_LEDGER, "サンプル家計簿を入れる");
+  await store.replaceAll(SAMPLE_LEDGER, "add the sample ledger");
   await store.setEntryPoint(SAMPLE_ENTRY_POINT);
   await store.setSeededSample(SAMPLE_LEDGER);
+}
+
+/** 履歴の言葉に使う、ファイルの数え方。一つならその名前で呼ぶ。 */
+export function describeFiles(paths: readonly string[]): string {
+  if (paths.length === 1) return paths[0];
+  return `${paths.length} files`;
 }
 
 /** 台帳が同じテキストで出来ているか。パスの集合と中身の両方を見る。 */

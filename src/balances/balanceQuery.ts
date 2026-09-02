@@ -29,7 +29,7 @@ export function balanceQuery({
 }: { from?: string; to?: string } = {}): string {
   for (const date of [from, to]) {
     if (date !== undefined && !DATE.test(date)) {
-      throw new Error(`日付として扱えない値です: ${date}`);
+      throw new Error(`Not a usable date: ${date}`);
     }
   }
 
@@ -55,7 +55,7 @@ export function readAccountAmounts(result: QueryResult): AccountAmounts[] {
   return result.rows.map((row) => {
     const [account, total] = row;
     if (typeof account !== "string") {
-      throw new Error(`口座名として読めない行があります: ${JSON.stringify(row)}`);
+      throw new Error(`Row has no readable account name: ${JSON.stringify(row)}`);
     }
     return { account, amounts: readAmounts(total) };
   });
@@ -64,7 +64,7 @@ export function readAccountAmounts(result: QueryResult): AccountAmounts[] {
 /** `sum(position)` は `{ positions: [{ units }] }` で返る (通貨ごとに一つ)。 */
 function readAmounts(cell: unknown): AmountValue[] {
   if (cell === null || typeof cell !== "object" || !("positions" in cell)) {
-    throw new Error(`金額として読めない値です: ${JSON.stringify(cell)}`);
+    throw new Error(`Not a readable amount: ${JSON.stringify(cell)}`);
   }
 
   const { positions } = cell as { positions: { units: AmountValue }[] };

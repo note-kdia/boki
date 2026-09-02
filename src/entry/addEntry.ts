@@ -56,12 +56,12 @@ export async function addEntry(
   // フォームは送信の前に確かめている。ここを通るのは呼び出し側の誤り。
   const problems = validateDraft(draft, deps.roots);
   if (problems.length > 0) {
-    throw new Error(`確かめていない記入を書こうとしています (${problems.length} 件)`);
+    throw new Error(`Refusing to write an unchecked entry (${problems.length} problems)`);
   }
 
   const content = deps.files[deps.target];
   if (content === undefined) {
-    throw new Error(`書き込み先 ${deps.target} が台帳にありません`);
+    throw new Error(`Target file ${deps.target} is not part of the ledger`);
   }
 
   const broken = parseErrors(deps.errors);

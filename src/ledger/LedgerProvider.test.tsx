@@ -162,7 +162,7 @@ describe("台帳を画面に配る", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/入口ファイルが決まっていません/)).toBeTruthy();
+      expect(screen.getByText(/No entry point is set/)).toBeTruthy();
     });
   });
 });

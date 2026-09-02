@@ -28,8 +28,10 @@ describe("保存が履歴になる", () => {
 
     const log = await store.history.log();
     expect(log).toHaveLength(2);
+    // 書き足しと、その前の作成が区別できる
+    expect(log[1].message).toBe("create main.beancount");
     // 新しいものが先頭
-    expect(log[0].message).toBe("main.beancount を保存");
+    expect(log[0].message).toBe("modify main.beancount");
   });
 
   it("同じ内容で保存し直しても、履歴は伸びない", async () => {
@@ -44,12 +46,12 @@ describe("保存が履歴になる", () => {
   it("取り込みや削除も、何をしたかが分かる形で残る", async () => {
     const store = await freshStore();
 
-    await store.writeAll({ "main.beancount": JANUARY }, "1 ファイルを取り込む");
+    await store.writeAll({ "main.beancount": JANUARY }, "import main.beancount");
     await store.remove("main.beancount");
 
     expect((await store.history.log()).map((c) => c.message)).toEqual([
-      "main.beancount を削除",
-      "1 ファイルを取り込む",
+      "delete main.beancount",
+      "import main.beancount",
     ]);
   });
 });

@@ -31,7 +31,7 @@ export function openDatabase(name: string): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
-      reject(new Error(`IndexedDB "${name}" を開けませんでした`, {
+      reject(new Error(`Could not open IndexedDB "${name}"`, {
         cause: request.error,
       }));
   });
@@ -45,7 +45,7 @@ export function requestResult<T>(
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
-      reject(new Error(`${description}に失敗しました`, {
+      reject(new Error(`Failed to ${description}`, {
         cause: request.error,
       }));
   });
@@ -59,6 +59,6 @@ export function transactionDone(
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = tx.onerror = () =>
-      reject(new Error(`${description}に失敗しました`, { cause: tx.error }));
+      reject(new Error(`Failed to ${description}`, { cause: tx.error }));
   });
 }

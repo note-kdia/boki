@@ -158,7 +158,7 @@ describe("読み込んだ台帳に問い合わせる", () => {
     const client = await connectedClient();
 
     await expect(client.balances()).rejects.toThrow(
-      "台帳がまだ読み込まれていません",
+      "The ledger is not loaded yet",
     );
   });
 });

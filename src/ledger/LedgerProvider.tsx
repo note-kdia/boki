@@ -75,7 +75,7 @@ export function LedgerProvider({
       const entryPoint = await files.getEntryPoint();
       if (entryPoint === undefined) {
         throw new Error(
-          "入口ファイルが決まっていません。台帳を取り込み直してください",
+          "No entry point is set. Import the ledger again.",
         );
       }
 
@@ -116,7 +116,7 @@ export function LedgerProvider({
           const text = Object.fromEntries(
             Object.entries(at).filter(([path]) => isLedgerFile(path)),
           );
-          await files.replaceAll(text, `${oid.slice(0, 7)} の時点に戻す`);
+          await files.replaceAll(text, `restore ${oid.slice(0, 7)}`);
           const snapshot = await scheduler.request(await readAll(), entryPoint);
           if (!cancelled) setState({ status: "ready", snapshot, files: latest });
         },
@@ -155,21 +155,21 @@ export function LedgerProvider({
         save: async (path, content) => {
           const apply = rebuild.current;
           if (apply === undefined) {
-            throw new Error("台帳がまだ読み込まれていないので保存できません");
+            throw new Error("The ledger is not loaded yet, so nothing can be saved");
           }
           await apply(path, content);
         },
         check: async (path, content) => {
           const look = inspect.current;
           if (look === undefined) {
-            throw new Error("台帳がまだ読み込まれていないので確かめられません");
+            throw new Error("The ledger is not loaded yet, so nothing can be checked");
           }
           return await look(path, content);
         },
         complete: async (source, line, character) => {
           const list = suggest.current;
           if (list === undefined) {
-            throw new Error("台帳がまだ読み込まれていないので候補を出せません");
+            throw new Error("The ledger is not loaded yet, so no completions can be offered");
           }
           return await list(source, line, character);
         },
@@ -177,14 +177,14 @@ export function LedgerProvider({
           list: async () => {
             const past_ = past.current;
             if (past_ === undefined) {
-              throw new Error("台帳がまだ読み込まれていないので履歴を読めません");
+              throw new Error("The ledger is not loaded yet, so the history cannot be read");
             }
             return await past_.list();
           },
           restore: async (oid) => {
             const past_ = past.current;
             if (past_ === undefined) {
-              throw new Error("台帳がまだ読み込まれていないので戻せません");
+              throw new Error("The ledger is not loaded yet, so nothing can be restored");
             }
             await past_.restore(oid);
           },
@@ -192,7 +192,7 @@ export function LedgerProvider({
         query: async (queryString) => {
           const run = ask.current;
           if (run === undefined) {
-            throw new Error("台帳がまだ読み込まれていないので問い合わせできません");
+            throw new Error("The ledger is not loaded yet, so it cannot be queried");
           }
           return await run(queryString);
         },
