@@ -46,3 +46,5 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 
 - [ray のオプション](plans/options.md) — 台帳に書く ray 自身の設定
   (`custom "ray-option"`) のキーと取り決め
+- [エントリの追加フォーム](plans/new_entry_form.md) — directive を書き足す
+  API と、その上に載せる汎用フォーム
