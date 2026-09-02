@@ -329,7 +329,7 @@ function EntryRow({
   );
 
   // 種別ごとに地色を変えられるよう、行に種別を持たせる
-  const rowClass = `row entry-head row-${entry.directive.type}`;
+  const rowClass = `row row-${entry.directive.type}`;
 
   return (
     <li className="entry">
