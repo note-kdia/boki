@@ -44,7 +44,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 
 - ディレクティブの編集フォーム、エントリの並び替え
 - BQL クエリ画面
-- isomorphic-git による同期
+- 台帳の履歴 (保存ごとのコミット) と、その先の同期
 - PWA 化
 
 ## 詳細な計画
@@ -55,3 +55,5 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
   画面と、その集計を BQL から採る道
 - [エントリの追加フォーム](plans/new_entry_form.md) — directive を書き足す
   API と、その上に載せるフォーム (取引・open・close・balance)
+- [台帳の履歴を git で持つ](plans/git.md) — 保存ごとのコミットと、そのための
+  記憶の層の付け替え
