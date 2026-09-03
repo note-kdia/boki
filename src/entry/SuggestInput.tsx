@@ -22,6 +22,13 @@ export type SuggestInputProps = {
   invalid?: boolean;
   /** 欄から離れたとき。触り終えた欄を覚えるのに使う。 */
   onBlur?: () => void;
+  /**
+   * まだ何も打っていないときにも候補を出すか。既定は出す。
+   *
+   * 空のままでよい欄 (支払先) では出さない。候補が出ていると Tab がその一件を
+   * 選んでしまい、空欄のまま次の欄へ移れないため。
+   */
+  suggestOnEmpty?: boolean;
 };
 
 /** 一度に出す数。多すぎると選ぶより打つほうが早くなる。 */
@@ -35,12 +42,17 @@ export function SuggestInput({
   field,
   invalid = false,
   onBlur,
+  suggestOnEmpty = true,
 }: SuggestInputProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  const shown = useMemo(() => match(options, value), [options, value]);
+  const shown = useMemo(
+    () =>
+      !suggestOnEmpty && value.trim() === "" ? [] : match(options, value),
+    [options, value, suggestOnEmpty],
+  );
   const visible = open && shown.length > 0;
 
   const choose = (option: string) => {

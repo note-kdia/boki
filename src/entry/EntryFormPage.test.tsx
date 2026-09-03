@@ -484,6 +484,30 @@ describe("口座を開く", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("支払先は、何も打っていないうちは候補を出さない (Tab で素通りできる)", async () => {
+    await openForm();
+
+    const payee = screen.getByLabelText("支払先");
+    fireEvent.focus(payee);
+
+    // 空欄のままなので候補は無く、Tab は何も選ばずに次の欄へ抜ける
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(payee, { key: "Tab" });
+    expect((payee as HTMLInputElement).value).toBe("");
+
+    // 一字でも打てば、そこからは候補が出る
+    fireEvent.change(payee, { target: { value: "スー" } });
+    expect(suggested()).toContain("スーパー");
+  });
+
+  it("勘定科目は、何も打っていなくても候補を出す", async () => {
+    await openForm();
+
+    fireEvent.focus(screen.getByLabelText("勘定科目 1"));
+
+    expect(suggested()).toContain("Expenses:Food");
+  });
+
   it("通貨は複数書ける (空白でもカンマでも区切れる)", async () => {
     await openForm();
 

@@ -448,6 +448,9 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   field="payee"
                   invalid={invalid("payee")}
                   onBlur={() => touch("payee")}
+                  // 支払先は空のままでよい。Tab で素通りできるように、
+                  // 何も打っていないうちは候補を出さない
+                  suggestOnEmpty={false}
                 />
               </label>
               <label className="wide">
