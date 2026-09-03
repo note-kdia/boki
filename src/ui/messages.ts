@@ -385,7 +385,7 @@ const ja: Messages = {
       "merge の途中です。競合を直してコミットするか、merge をやめてください。",
     fetch: "Fetch",
     fetching: "Fetch しています…",
-    fetched: "リモートを取ってきました。",
+    fetched: "Fetch しました。",
     trackingLabel: (ahead, behind) =>
       `origin より ${ahead} 進み、${behind} 遅れています`,
     mergeHeading: "Merge の競合",
