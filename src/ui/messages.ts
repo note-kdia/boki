@@ -144,12 +144,20 @@ const en = {
     push: "Push",
     pushing: "Pushing…",
     pushed: "Pushed to the remote repository.",
-    /** リモートが先に進んでいる。pull はまだ作っていない。 */
-    behind:
-      "The remote has moved ahead. Pull is not built yet, so this cannot be pushed.",
+    /** リモートが先に進んでいる。pull してから push する。 */
+    behind: "The remote has moved ahead. Pull first.",
     unreachable: (reason: string) =>
       `Could not reach the remote repository. ${reason}`,
     noRemote: "Register a remote repository to sync with your other devices.",
+    pull: "Pull",
+    pulling: "Pulling…",
+    upToDate: "Already up to date.",
+    pulled: "Pulled the changes from the remote.",
+    merged: "Merged the changes from the remote.",
+    /** 合わせられない行があった。直すのはエディタ。 */
+    conflicted: (paths: string[]) =>
+      `Conflicts in ${paths.join(", ")}. Fix the markers in the editor and save.`,
+    unrelated: "The remote has an unrelated history, so it cannot be pulled.",
   },
   options: {
     rayHeading: "ray options",
@@ -289,9 +297,17 @@ const ja: Messages = {
     push: "Push",
     pushing: "Push しています…",
     pushed: "リモートリポジトリに push しました。",
-    behind: "リモートが先に進んでいます。pull がまだ無いため push できません。",
+    behind: "リモートが先に進んでいます。先に Pull してください。",
     unreachable: (reason) => `リモートリポジトリに接続できませんでした。${reason}`,
     noRemote: "リモートリポジトリを登録すると、他のデバイスと同期できます。",
+    pull: "Pull",
+    pulling: "Pull しています…",
+    upToDate: "取り込むものはありません。",
+    pulled: "リモートの変更を取り込みました。",
+    merged: "リモートの変更を merge しました。",
+    conflicted: (paths) =>
+      `${paths.join("、")} が競合しました。エディタでマーカーを直して保存してください。`,
+    unrelated: "リモートの履歴は系統が違うため、取り込めません。",
   },
   options: {
     rayHeading: "rayオプション",

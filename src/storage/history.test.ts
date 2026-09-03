@@ -100,6 +100,7 @@ describe("履歴が残せなくても台帳は書ける", () => {
         getRemote: () => Promise.resolve(undefined),
         setRemote: () => Promise.resolve(),
         push: () => Promise.reject(new Error("送り先はない")),
+        pull: () => Promise.reject(new Error("送り先はない")),
       }),
       onHistoryFailure: (error) => failures.push(error),
     });

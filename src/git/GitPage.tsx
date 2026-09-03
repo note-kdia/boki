@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
-import type { LedgerCommit, PushOutcome } from "../storage/repository";
+import type {
+  LedgerCommit,
+  PullOutcome,
+  PushOutcome,
+} from "../storage/repository";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 
@@ -25,8 +29,9 @@ export function GitPage() {
   // 登録済みのリモートと、入力欄の中身。登録するまで push は押せない。
   const [registered, setRegistered] = useState<string | undefined>(undefined);
   const [draft, setDraft] = useState("");
-  const [pushing, setPushing] = useState(false);
-  const [pushed, setPushed] = useState<string | undefined>(undefined);
+  // push と pull は同時に走らせない。結果はどちらも同じ一行に出す。
+  const [working, setWorking] = useState<"push" | "pull" | undefined>(undefined);
+  const [result, setResult] = useState<string | undefined>(undefined);
 
   const ready = state.status === "ready";
   const load = useCallback(() => {
@@ -73,26 +78,33 @@ export function GitPage() {
   const register = (event: FormEvent) => {
     event.preventDefault();
     const url = draft.trim();
-    setPushed(undefined);
+    setResult(undefined);
     remote
       .set(url)
       .then(() => setRegistered(url))
       .catch((error: unknown) => setFailure(describe(error)));
   };
 
-  const push = () => {
-    setPushing(true);
-    setPushed(undefined);
-    remote
-      .push()
-      .then((outcome) => setPushed(tell(outcome, m)))
+  /** push と pull は形が同じ。結果を文言にして、ログを読み直す。 */
+  const run = <T,>(
+    which: "push" | "pull",
+    operation: () => Promise<T>,
+    say: (outcome: T) => string,
+  ) => {
+    setWorking(which);
+    setResult(undefined);
+    operation()
+      .then((outcome) => {
+        setResult(say(outcome));
+        load();
+      })
       .catch((error: unknown) => setFailure(describe(error)))
-      .finally(() => setPushing(false));
+      .finally(() => setWorking(undefined));
   };
 
-  // push の結果。まだリモートが無いうちは、登録を促すだけ。
+  // push と pull の結果。まだリモートが無いうちは、登録を促すだけ。
   const notice =
-    pushed ?? (registered === undefined ? m.git.noRemote : undefined);
+    result ?? (registered === undefined ? m.git.noRemote : undefined);
 
   return (
     <>
@@ -116,10 +128,17 @@ export function GitPage() {
         </button>
         <button
           type="button"
-          onClick={push}
-          disabled={registered === undefined || pushing}
+          onClick={() => run("pull", () => remote.pull(), (o) => told(o, m))}
+          disabled={registered === undefined || working !== undefined}
         >
-          {pushing ? m.git.pushing : m.git.push}
+          {working === "pull" ? m.git.pulling : m.git.pull}
+        </button>
+        <button
+          type="button"
+          onClick={() => run("push", () => remote.push(), (o) => tell(o, m))}
+          disabled={registered === undefined || working !== undefined}
+        >
+          {working === "push" ? m.git.pushing : m.git.push}
         </button>
       </form>
       {notice !== undefined && <p className="notice">{notice}</p>}
@@ -157,6 +176,24 @@ export function GitPage() {
       )}
     </>
   );
+}
+
+/** 取り込んだ結果を、そのまま見せられる一文にする。 */
+function told(outcome: PullOutcome, m: Messages): string {
+  switch (outcome.status) {
+    case "up-to-date":
+      return m.git.upToDate;
+    case "fast-forwarded":
+      return m.git.pulled;
+    case "merged":
+      return m.git.merged;
+    case "conflicted":
+      return m.git.conflicted(outcome.paths);
+    case "unrelated":
+      return m.git.unrelated;
+    case "unreachable":
+      return m.git.unreachable(outcome.reason);
+  }
 }
 
 /** ログに出す短い oid。git log --oneline と同じ七桁。 */

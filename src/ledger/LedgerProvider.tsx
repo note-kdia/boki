@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
-import type { LedgerCommit, PushOutcome } from "../storage/repository";
+import type {
+  LedgerCommit,
+  PullOutcome,
+  PushOutcome,
+} from "../storage/repository";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
   closeLedgerResources,
@@ -50,6 +54,7 @@ type Remote = {
   get(): Promise<string | undefined>;
   set(url: string): Promise<void>;
   push(): Promise<PushOutcome>;
+  pull(): Promise<PullOutcome>;
 };
 
 export type LedgerProviderProps = {
@@ -134,6 +139,14 @@ export function LedgerProvider({
         get: () => files.history.getRemote(),
         set: (url) => files.history.setRemote(url),
         push: () => files.history.push(),
+        pull: async () => {
+          const outcome = await files.history.pull();
+          // 取り込んだテキストで組み直す。競合マーカーが入っていれば、
+          // それは台帳の誤りとして誤りの画面に出る
+          const snapshot = await scheduler.request(await readAll(), entryPoint);
+          if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+          return outcome;
+        },
       };
 
       const snapshot = await build(await readAll(), entryPoint);
@@ -225,6 +238,13 @@ export function LedgerProvider({
               throw new Error("The ledger is not loaded yet, so nothing can be sent");
             }
             return await away_.push();
+          },
+          pull: async () => {
+            const away_ = away.current;
+            if (away_ === undefined) {
+              throw new Error("The ledger is not loaded yet, so nothing can be pulled");
+            }
+            return await away_.pull();
           },
         },
         query: async (queryString) => {

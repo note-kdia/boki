@@ -133,6 +133,26 @@ describe("リモートリポジトリに push する", () => {
     ).toBeTruthy();
   });
 
+  it("Pull で競合したら、直す場所が分かる形で知らせる", async () => {
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      pull: () =>
+        Promise.resolve({ status: "conflicted", paths: ["main.beancount"] }),
+    }));
+
+    register(REMOTE);
+    const pull = () =>
+      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+    await waitFor(() => expect(pull().disabled).toBe(false));
+    fireEvent.click(pull());
+
+    expect(
+      await screen.findByText(
+        "main.beancount が競合しました。エディタでマーカーを直して保存してください。",
+      ),
+    ).toBeTruthy();
+  });
+
   it("リモートに届かないときは、そう知らせるだけで台帳はそのまま", async () => {
     // ネットワークが切れているとき、fetch は TypeError を投げる
     const offline = () =>

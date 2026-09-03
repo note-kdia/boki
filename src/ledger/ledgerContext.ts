@@ -1,6 +1,10 @@
 import { createContext, useContext } from "react";
 
-import type { LedgerCommit, PushOutcome } from "../storage/repository";
+import type {
+  LedgerCommit,
+  PullOutcome,
+  PushOutcome,
+} from "../storage/repository";
 import type {
   BeancountError,
   EditorCompletionResult,
@@ -68,6 +72,8 @@ export type LedgerContextValue = {
     get(): Promise<string | undefined>;
     set(url: string): Promise<void>;
     push(): Promise<PushOutcome>;
+    /** 取り込んだら台帳も組み直す。競合マーカーが入っていても画面は描ける。 */
+    pull(): Promise<PullOutcome>;
   };
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を

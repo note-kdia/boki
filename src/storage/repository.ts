@@ -1,7 +1,7 @@
 import type { HttpClient } from "isomorphic-git";
 
 import type { FileMap } from "../ledger/rustledger";
-import type { LedgerFs } from "./fs";
+import { isNotFound, type LedgerFs } from "./fs";
 
 /**
  * 台帳の履歴。保存のたびにコミットし、あとから前の状態に戻せるようにする。
@@ -49,6 +49,27 @@ export type PushOutcome =
   /** 送り先に届かなかった (落ちている・URL が違う・CORS が返らない)。 */
   | { status: "unreachable"; reason: string };
 
+/**
+ * 取り込んだ結果。競合もネットワークの失敗も普通に起きるので、例外ではなく
+ * 値で返す。文言を作るのは画面の側。
+ */
+export type PullOutcome =
+  /** 取り込むものが無かった (相手が空、または既に持っている)。 */
+  | { status: "up-to-date" }
+  /** 手元に何も無かったので、相手の履歴をそのまま繋いだ。 */
+  | { status: "fast-forwarded"; oid: string }
+  /** 分岐していたので 3-way で合わせ、merge のコミットを作った。 */
+  | { status: "merged"; oid: string }
+  /**
+   * 合わせられない行があった。競合マーカーの入ったテキストが working tree に
+   * 置いてあるので、エディタで直して保存すると merge のコミットになる。
+   */
+  | { status: "conflicted"; paths: string[] }
+  /** 相手の履歴が、この台帳とは繋がっていない (共通の祖先が無い)。 */
+  | { status: "unrelated" }
+  /** 送り先に届かなかった。 */
+  | { status: "unreachable"; reason: string };
+
 export type Repository = {
   /**
    * いまの台帳をコミットする。前と変わっていなければ何もしない
@@ -68,6 +89,11 @@ export type Repository = {
    * `rejected` を返す (相手の履歴を書き換えない)。
    */
   push(): Promise<PushOutcome>;
+  /**
+   * 送り先の履歴を取り込む。早送りできるならそのまま繋ぎ、分岐していたら
+   * 3-way で合わせる。合わせられない行は、競合マーカーのままテキストに残す。
+   */
+  pull(): Promise<PullOutcome>;
 };
 
 /** コミットに書く名前。台帳から与えられるようにするのは `git_author` を足すとき。 */
@@ -102,6 +128,24 @@ export function openRepository(
     return await import("isomorphic-git");
   };
 
+  /**
+   * 途中の merge の相手。競合したまま置いてあるときだけ在る。
+   *
+   * git 自身が同じ名前で同じことをする。isomorphic-git は書かないので ray が
+   * 書き、次のコミットで両方の親を繋いでから消す。これが無いと、競合を直して
+   * 保存しても相手の履歴が親に入らず、いつまでも push が弾かれる。
+   */
+  const mergeHead = `${dir === "/" ? "" : dir}/.git/MERGE_HEAD`;
+
+  const readMergeHead = async (): Promise<string | undefined> => {
+    try {
+      return (await fs.promises.readFile(mergeHead, "utf8")).trim();
+    } catch (error) {
+      if (isNotFound(error)) return undefined;
+      throw error;
+    }
+  };
+
   /** 初回の保存で作る。既にあるものを init しても壊れない。 */
   let prepared: Promise<void> | undefined;
   const prepare = async () => {
@@ -113,17 +157,25 @@ export function openRepository(
   return {
     async commit(message) {
       await prepare();
-      const { add, remove, commit, statusMatrix } = await git();
+      const { add, remove, commit, resolveRef, statusMatrix } = await git();
 
+      const merging = await readMergeHead();
       const status = await statusMatrix({ fs, dir });
-      if (!status.some(isChanged)) return undefined;
+      // 中身が同じでも、途中の merge は締めくくる (親が二つのコミットになる)
+      if (!status.some(isChanged) && merging === undefined) return undefined;
 
       for (const [path, head, workdir] of status) {
         if (workdir === 0) await remove({ fs, dir, filepath: path });
         else if (head !== 1 || workdir !== 1) await add({ fs, dir, filepath: path });
       }
 
-      return await commit({ fs, dir, message, author: AUTHOR });
+      const parent =
+        merging === undefined
+          ? undefined
+          : [await resolveRef({ fs, dir, ref: "HEAD" }), merging];
+      const oid = await commit({ fs, dir, message, author: AUTHOR, parent });
+      if (merging !== undefined) await fs.promises.unlink(mergeHead);
+      return oid;
     },
 
     async log({ limit } = {}) {
@@ -198,7 +250,94 @@ export function openRepository(
         return describePushFailure(error);
       }
     },
+
+    async pull() {
+      await prepare();
+      const {
+        checkout,
+        currentBranch,
+        fetch,
+        findMergeBase,
+        merge,
+        resolveRef,
+      } = await git();
+
+      const branch = await currentBranch({ fs, dir });
+      const ref = typeof branch === "string" ? branch : BRANCH;
+
+      try {
+        await fetch({
+          fs,
+          http: await openHttp(),
+          dir,
+          remote: REMOTE,
+          ref,
+          singleBranch: true,
+        });
+      } catch (error) {
+        return describeReachFailure(error);
+      }
+
+      const theirs = `refs/remotes/${REMOTE}/${ref}`;
+      const theirOid = await resolveRef({ fs, dir, ref: theirs }).catch(
+        // 相手にまだ枝が無い (誰も push していない)
+        () => undefined,
+      );
+      if (theirOid === undefined) return { status: "up-to-date" };
+
+      // 共通の祖先が無い履歴は、繋いでも台帳にならない。手前で止める
+      const ourOid = await resolveRef({ fs, dir, ref });
+      const base = await findMergeBase({ fs, dir, oids: [ourOid, theirOid] });
+      if (base.length === 0) return { status: "unrelated" };
+
+      try {
+        const result = await merge({
+          fs,
+          dir,
+          ours: ref,
+          theirs,
+          author: AUTHOR,
+          message: `merge ${REMOTE}/${ref}`,
+          // 競合しても中断せず、マーカーの入ったテキストを working tree に残す
+          abortOnConflict: false,
+        });
+        if (result.alreadyMerged === true) return { status: "up-to-date" };
+
+        // merge は ref と index までしか動かさないので、働く木は自分で揃える
+        await checkout({ fs, dir, ref, force: true });
+        const oid = await resolveRef({ fs, dir, ref });
+        return result.fastForward === true
+          ? { status: "fast-forwarded", oid }
+          : { status: "merged", oid };
+      } catch (error) {
+        if (codeOf(error) !== "MergeConflictError") throw error;
+        await fs.promises.writeFile(mergeHead, `${theirOid}\n`, "utf8");
+        return { status: "conflicted", paths: conflictedPaths(error) };
+      }
+    },
   };
+}
+
+/** 競合したファイル。`MergeConflictError` が持っている。 */
+function conflictedPaths(error: unknown): string[] {
+  if (typeof error !== "object" || error === null) return [];
+  const { data } = error as { data?: { filepaths?: unknown } };
+  return Array.isArray(data?.filepaths)
+    ? data.filepaths.filter((path): path is string => typeof path === "string")
+    : [];
+}
+
+/** 相手に届かなかったことだけを値にする。それ以外はそのまま投げる。 */
+function describeReachFailure(error: unknown): PullOutcome {
+  const code = codeOf(error);
+  if (
+    code === "HttpError" ||
+    code === "SmartHttpError" ||
+    error instanceof TypeError
+  ) {
+    return { status: "unreachable", reason: messageOf(error) };
+  }
+  throw error;
 }
 
 /**
