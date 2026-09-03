@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
@@ -226,6 +226,9 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const [touched, setTouched] = useState<string[]>([]);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
+  // 保存を押したときに、いちばん早い誤りの欄に出す吹き出し
+  const [bubble, setBubble] = useState<Bubble | undefined>(undefined);
+  const formElement = useRef<HTMLFormElement>(null);
   const [result, setResult] = useState<
     (AddEntryResult & { file?: string }) | undefined
   >(undefined);
@@ -246,6 +249,9 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const update = (patch: Partial<FormState>) => {
     setForm((current) => ({ ...current, ...patch }));
     setResult(undefined);
+    // 直し始めたら引っ込める。次に保存を押したときに、また今いちばん早い
+    // 誤りを指す
+    setBubble(undefined);
   };
   const updatePosting = (index: number, patch: Partial<PostingDraft>) =>
     update({
@@ -263,9 +269,39 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     setAttempted(false);
   };
 
+  /**
+   * いま誤りのある欄のうち、画面でいちばん早いものを指して吹き出しを出す。
+   *
+   * 並び順は DOM から採る。種別によって欄の顔ぶれが変わるので、順番を別に
+   * 書き写すと、いつか画面とずれる。
+   */
+  const pointAtFirstProblem = () => {
+    const form = formElement.current;
+    if (form === null) return;
+
+    const shown = new Map(problems.map((problem) => [keyOf(problem), problem]));
+    for (const element of form.querySelectorAll<HTMLElement>("[data-field]")) {
+      const problem = shown.get(element.dataset.field ?? "");
+      if (problem === undefined) continue;
+
+      const box = element.getBoundingClientRect();
+      const around = form.getBoundingClientRect();
+      setBubble({
+        text: problemText(problem, m, roots),
+        top: box.bottom - around.top,
+        left: box.left - around.left,
+      });
+      element.focus();
+      return;
+    }
+  };
+
   const submit = async () => {
     setAttempted(true);
-    if (problems.length > 0) return;
+    if (problems.length > 0) {
+      pointAtFirstProblem();
+      return;
+    }
 
     setSaving(true);
     try {
@@ -278,6 +314,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         save,
       });
       setResult({ ...outcome, file: target });
+      setBubble(undefined);
       if (outcome.status === "saved") {
         // 続けて記入できるよう、日付と種別は残す
         setForm((current) => ({
@@ -297,6 +334,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   return (
     <form
       className="entry-form"
+      ref={formElement}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -349,6 +387,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               onChange={(event) => update({ date: event.target.value })}
               onBlur={() => touch("date")}
               aria-invalid={invalid("date")}
+                data-field="date"
             />
           </label>
 
@@ -380,6 +419,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ payee: event.target.value })}
                   onBlur={() => touch("payee")}
                   aria-invalid={invalid("payee")}
+                data-field="payee"
                 />
               </label>
               <label className="wide">
@@ -389,6 +429,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ narration: event.target.value })}
                   onBlur={() => touch("narration")}
                   aria-invalid={invalid("narration")}
+                data-field="narration"
                 />
               </label>
             </>
@@ -401,6 +442,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ account: event.target.value })}
                 onBlur={() => touch("account")}
                 aria-invalid={invalid("account")}
+                data-field="account"
               />
             </label>
           )}
@@ -413,6 +455,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 onChange={(event) => update({ currencies: event.target.value })}
                 onBlur={() => touch("currencies")}
                 aria-invalid={invalid("currencies")}
+                data-field="currencies"
               />
             </label>
           )}
@@ -426,6 +469,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               onChange={(event) => update({ source: event.target.value })}
               onBlur={() => touch("source")}
               aria-invalid={invalid("source")}
+                data-field="source"
             />
           </label>
         )}
@@ -440,6 +484,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ amount: event.target.value })}
                   onBlur={() => touch("amount")}
                   aria-invalid={invalid("amount")}
+                data-field="amount"
                 />
               </label>
               <label>
@@ -450,6 +495,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ currency: event.target.value })}
                   onBlur={() => touch("currency")}
                   aria-invalid={invalid("currency")}
+                data-field="currency"
                 />
               </label>
             </>
@@ -458,7 +504,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
 
         {form.kind === "transaction" && (
           <>
-            <table className="entry-postings">
+            <table className="entry-postings" data-field="postings">
               <thead>
                 <tr>
                   <th>{m.entry.account}</th>
@@ -480,6 +526,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                         }
                         onBlur={() => touch(`account:${index}`)}
                         aria-invalid={invalid(`account:${index}`)}
+                data-field={`account:${index}`}
                       />
                     </td>
                     <td>
@@ -492,6 +539,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                         }
                         onBlur={() => touch(`amount:${index}`)}
                         aria-invalid={invalid(`amount:${index}`)}
+                data-field={`amount:${index}`}
                       />
                     </td>
                     <td>
@@ -504,6 +552,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                         }
                         onBlur={() => touch(`currency:${index}`)}
                         aria-invalid={invalid(`currency:${index}`)}
+                data-field={`currency:${index}`}
                       />
                     </td>
                     <td>
@@ -545,6 +594,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ tags: event.target.value })}
                   onBlur={() => touch("tags")}
                   aria-invalid={invalid("tags")}
+                data-field="tags"
                 />
               </label>
               <label>
@@ -554,6 +604,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                   onChange={(event) => update({ links: event.target.value })}
                   onBlur={() => touch("links")}
                   aria-invalid={invalid("links")}
+                data-field="links"
                 />
               </label>
             </div>
@@ -585,47 +636,23 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         </button>
       </div>
 
-      <Problems problems={problems.filter(isShown)} m={m} roots={roots} />
+      {bubble && (
+        <p
+          className="field-bubble"
+          role="alert"
+          style={{ top: bubble.top, left: bubble.left }}
+        >
+          {bubble.text}
+        </p>
+      )}
 
       {result && <Outcome result={result} m={m} />}
     </form>
   );
 }
 
-/**
- * 誤りの一覧。欄の中には出さず、保存ボタンの下にまとめて出す。
- *
- * 欄ごとに文言を挿し込むと、打つたびに行が増えて下の欄が動く。どの欄のことかは
- * 欄の名前を頭に付けて示し、欄そのものは枠の色 (aria-invalid) で示す。
- */
-function Problems({
-  problems,
-  m,
-  roots,
-}: {
-  problems: readonly DraftProblem[];
-  m: Messages;
-  roots: AccountRoots;
-}) {
-  if (problems.length === 0) return null;
-
-  return (
-    <ul className="entry-problems" role="alert">
-      {problems.map((problem) => (
-        <li key={keyOf(problem)}>
-          <span>{fieldLabel(problem, m)}:</span>{" "}
-          <span>{problemText(problem, m, roots)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** どの欄のことか。posting の欄は何行目かまで言う。 */
-function fieldLabel(problem: DraftProblem, m: Messages): string {
-  const name = m.entry.fields[problem.field];
-  return problem.index === undefined ? name : `${name} ${problem.index + 1}`;
-}
+/** 誤りを指す吹き出し。フォームの中の、その欄のすぐ下に置く。 */
+type Bubble = { text: string; top: number; left: number };
 
 function problemText(
   problem: DraftProblem,

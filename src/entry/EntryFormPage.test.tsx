@@ -235,7 +235,7 @@ describe("書き損じたとき", () => {
     expect(screen.queryByText(/保存しました/)).toBeNull();
   });
 
-  it("誤りは保存ボタンの下にまとまり、その欄は枠で示される", async () => {
+  it("保存を押すと、いちばん早い誤りの欄に吹き出しが出る", async () => {
     await openForm();
 
     fill({
@@ -249,17 +249,44 @@ describe("書き損じたとき", () => {
     });
     saveEntry();
 
-    // 何番目の欄のことかが分かる形で、一箇所にまとまって出る
-    expect(screen.getByRole("alert").textContent).toContain(
-      "勘定科目 1: 入力してください。",
-    );
-    // 欄そのものには文言を挿し込まない (下の欄が動かないように)
+    // 出るのは一つだけ。その欄に目が行くよう、入力の位置も移る
+    expect(screen.getByRole("alert").textContent).toBe("入力してください。");
+    expect(document.activeElement).toBe(screen.getByLabelText("勘定科目 1"));
+    // 誤りのある欄は枠でも示す
     expect(
       screen.getByLabelText("勘定科目 1").getAttribute("aria-invalid"),
     ).toBe("true");
     expect(
       screen.getByLabelText("勘定科目 2").getAttribute("aria-invalid"),
     ).toBe("false");
+  });
+
+  it("直し始めると吹き出しは引っ込み、次の保存でその次の誤りを指す", async () => {
+    await openForm();
+
+    // 日付を消し、勘定科目も打ち忘れたまま保存を押す
+    fill({
+      date: "",
+      narration: "昼食",
+      postings: [
+        { account: "", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+
+    // 画面で上にある日付のほうを先に指す
+    expect(document.activeElement).toBe(screen.getByLabelText("日付"));
+
+    // 直し始めると引っ込む
+    fireEvent.change(screen.getByLabelText("日付"), {
+      target: { value: "2025-02-05" },
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // もう一度押すと、次に早い誤り (勘定科目) を指す
+    saveEntry();
+    expect(document.activeElement).toBe(screen.getByLabelText("勘定科目 1"));
   });
 
   it("日本語のタグは書けないと分かる (台帳が受け付けないため)", async () => {

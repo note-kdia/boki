@@ -675,6 +675,7 @@ button.row:hover {
  * 明細) にして、書いた結果がどうテキストになるかを想像しやすくする。
  */
 .entry-form {
+  position: relative;
   max-width: 44rem;
   padding-top: 1rem;
 }
@@ -869,11 +870,36 @@ button.row:hover {
 }
 
 /* 保存ボタンの下にまとめて出す誤り。行が増えても欄の位置は動かない */
-.entry-problems {
-  margin: 3rem 0 0;
-  padding-left: 1.2rem;
+/*
+ * 誤りの吹き出し。保存を押したときに、いちばん早い誤りの欄のすぐ下に出す。
+ * 位置は測って置くので、欄の顔ぶれが種別で変わっても付いていく。
+ */
+.field-bubble {
+  position: absolute;
+  z-index: 5;
+  max-width: 22rem;
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--error);
+  border-radius: 4px;
+  background: var(--bg);
   color: var(--error);
   font-size: 0.8rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+}
+
+/* 指している欄へ向ける尻尾 */
+.field-bubble::before {
+  content: "";
+  position: absolute;
+  top: -0.3rem;
+  left: 0.8rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 1px solid var(--error);
+  border-left: 1px solid var(--error);
+  background: var(--bg);
+  transform: rotate(45deg);
 }
 
 
