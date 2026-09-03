@@ -235,6 +235,41 @@ describe("書き損じたとき", () => {
     expect(screen.queryByText(/保存しました/)).toBeNull();
   });
 
+  it("いちばん下の明細に打ち始めると、その下に空の行が出る", async () => {
+    await openForm();
+
+    // 初めは二行。三行目はまだ無い
+    expect(screen.queryByLabelText("勘定科目 3")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("勘定科目 2"), {
+      target: { value: "Assets:Bank:Yucho" },
+    });
+
+    expect(screen.getByLabelText("勘定科目 3")).toBeTruthy();
+    // 四行目は、三行目に打ってから
+    expect(screen.queryByLabelText("勘定科目 4")).toBeNull();
+  });
+
+  it("下に残った空の行は、記入の邪魔をしない", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    // 二行目に打ったので、空の三行目が出ている
+    expect(screen.getByLabelText("勘定科目 3")).toBeTruthy();
+
+    saveEntry();
+
+    // 空の行は咎められず、そのまま保存できる
+    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+  });
+
   it("保存を押すと、いちばん早い誤りの欄に吹き出しが出る", async () => {
     await openForm();
 

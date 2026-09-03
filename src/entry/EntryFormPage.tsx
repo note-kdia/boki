@@ -110,6 +110,27 @@ function today(): string {
   return new Date().toLocaleDateString("sv-SE");
 }
 
+/** 何も打っていない明細の行か。 */
+function isBlank(posting: PostingDraft): boolean {
+  return (
+    posting.account.trim() === "" &&
+    posting.amount.trim() === "" &&
+    posting.currency.trim() === ""
+  );
+}
+
+/**
+ * いちばん下の空行は、記入の途中で置いてあるだけなので数に入れない。
+ *
+ * 打ち始めると下に空行が増える作りなので、最後の行は常に空になる。これを
+ * そのまま台帳に渡すと、勘定科目が抜けた明細として咎めることになる。
+ */
+function withoutTrailingBlanks(postings: readonly PostingDraft[]): PostingDraft[] {
+  const kept = [...postings];
+  while (kept.length > 0 && isBlank(kept[kept.length - 1])) kept.pop();
+  return kept;
+}
+
 function initialForm(currency: string): FormState {
   return {
     kind: "transaction",
@@ -144,7 +165,7 @@ function toDraft(form: FormState): EntryDraft {
         narration: form.narration.trim(),
         tags: split(form.tags),
         links: split(form.links),
-        postings: form.postings.map((posting) => ({
+        postings: withoutTrailingBlanks(form.postings).map((posting) => ({
           account: posting.account.trim(),
           amount: posting.amount.trim(),
           currency: posting.currency.trim(),
@@ -253,12 +274,17 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     // 誤りを指す
     setBubble(undefined);
   };
-  const updatePosting = (index: number, patch: Partial<PostingDraft>) =>
-    update({
-      postings: form.postings.map((posting, at) =>
-        at === index ? { ...posting, ...patch } : posting,
-      ),
-    });
+  const updatePosting = (index: number, patch: Partial<PostingDraft>) => {
+    const postings = form.postings.map((posting, at) =>
+      at === index ? { ...posting, ...patch } : posting,
+    );
+    // いちばん下の行に何か入ったら、その下に空の行を出す。明細の数を
+    // 先に決めなくても、続けて打てるようにするため
+    if (index === postings.length - 1 && !isBlank(postings[index])) {
+      postings.push(emptyPosting());
+    }
+    update({ postings });
+  };
   const touch = (key: string) =>
     setTouched((current) =>
       current.includes(key) ? current : [...current, key],
@@ -556,35 +582,30 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                       />
                     </td>
                     <td>
-                      {form.postings.length > 2 && (
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() =>
-                            update({
-                              postings: form.postings.filter(
-                                (_, at) => at !== index,
-                              ),
-                            })
-                          }
-                        >
-                          {m.entry.removePosting}
-                        </button>
-                      )}
+                      {/* いちばん下の空行には出さない。打てば増える行なので */}
+                      {form.postings.length > 2 &&
+                        index < form.postings.length - 1 && (
+                          <button
+                            type="button"
+                            className="remove-posting"
+                            aria-label={m.entry.removePosting}
+                            title={m.entry.removePosting}
+                            onClick={() =>
+                              update({
+                                postings: form.postings.filter(
+                                  (_, at) => at !== index,
+                                ),
+                              })
+                            }
+                          >
+                            ×
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() =>
-                update({ postings: [...form.postings, emptyPosting()] })
-              }
-            >
-              {m.entry.addPosting}
-            </button>
 
             <div className="entry-labels">
               <label>

@@ -805,6 +805,21 @@ button.row:hover {
   width: 22%;
 }
 
+/* 明細を消す × 印。押せることは、指したときの色で示す */
+.remove-posting {
+  padding: 0 0.3rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.remove-posting:hover {
+  color: var(--error);
+}
+
 .entry-postings td input[inputmode="decimal"] {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   text-align: right;
