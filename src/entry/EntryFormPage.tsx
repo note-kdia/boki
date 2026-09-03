@@ -323,6 +323,20 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     }
   };
 
+  /**
+   * 保存のあと、次の一件を打ち始める欄に移る。
+   *
+   * 日付と種別は残るので、次に打つのはその次の欄 (取引なら支払先、それ以外なら
+   * 勘定科目)。どれがそれかは DOM の並びから採る。種別ごとに書き写すと、いつか
+   * 画面とずれる。
+   */
+  const focusFirstAfterDate = () => {
+    const element = formElement.current?.querySelector<HTMLElement>(
+      "input[data-field]:not([data-field='date'])",
+    );
+    element?.focus();
+  };
+
   const submit = async () => {
     setAttempted(true);
     if (problems.length > 0) {
@@ -353,6 +367,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         }));
         setTouched([]);
         setAttempted(false);
+        // 続けて記入できるよう、次に打つ欄に移っておく
+        focusFirstAfterDate();
       }
     } finally {
       setSaving(false);

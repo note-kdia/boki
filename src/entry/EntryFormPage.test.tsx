@@ -229,6 +229,9 @@ describe("一件書いて台帳に入れる", () => {
     expect(screen.getByLabelText("摘要")).toHaveProperty("value", "");
     expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "");
     expect(screen.getByLabelText("日付")).toHaveProperty("value", "2025-02-05");
+
+    // 日付の次の欄に移っているので、そのまま次の一件を打ち始められる
+    expect(document.activeElement).toBe(screen.getByLabelText("支払先"));
   });
 });
 
@@ -577,6 +580,20 @@ describe("残高を確認する", () => {
       "2025-01-29 balance Assets:Bank:Yucho 315800 JPY",
     );
     expect(screen.getByRole("link", { name: /エラー/ }).textContent).toBe("エラー");
+  });
+
+  it("保存すると勘定科目の欄に移る (取引の支払先にあたる欄)", async () => {
+    await openForm();
+
+    chooseKind("残高");
+    fillHead("2025-01-29", "Assets:Bank:Yucho");
+    fireEvent.change(screen.getByLabelText("金額"), {
+      target: { value: "315800" },
+    });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    expect(document.activeElement).toBe(screen.getByLabelText("勘定科目"));
   });
 
   it("食い違っていても記録は残り、誤りとして知らされる", async () => {
