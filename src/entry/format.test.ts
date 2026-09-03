@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DEFAULT_RAY_OPTIONS } from "../ledger/rayOptions";
+import { DEFAULT_BOKI_OPTIONS } from "../ledger/bokiOptions";
 import { loadRustledger, type DirectiveJson, type FileMap } from "../ledger/rustledger";
 import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
 import { formatEntry, type FormatOptions } from "./format";
@@ -43,7 +43,7 @@ beforeAll(async () => {
 
 /** 何も書いていない台帳の揃え方。通貨は 38 桁目から始まる。 */
 const align: FormatOptions = {
-  currencyColumn: DEFAULT_RAY_OPTIONS.currencyColumn,
+  currencyColumn: DEFAULT_BOKI_OPTIONS.currencyColumn,
 };
 
 const shopping: EntryDraft = {

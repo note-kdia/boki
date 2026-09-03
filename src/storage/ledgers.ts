@@ -7,7 +7,7 @@ import { requestResult, transactionDone } from "./idb";
  * `.git` も送り先の設定もその中にある。ここが持つのは「どんな台帳があるか」と
  * 「いまどれを開いているか」だけで、台帳の中身には触らない。
  *
- * 台帳と一緒に運ばれるものではないので、`ray.json` には書かない。台帳の外側の、
+ * 台帳と一緒に運ばれるものではないので、`boki.json` には書かない。台帳の外側の、
  * この端末の覚え書きとして別のデータベースに置く。
  */
 
@@ -39,13 +39,13 @@ export type LedgerRegistry = {
 };
 
 /** 登録簿のデータベース。台帳そのもの (id と `${id}-fs`) とは別に置く。 */
-const REGISTRY_DB = "ray-ledgers";
+const REGISTRY_DB = "boki-ledgers";
 const LEDGERS_STORE = "ledgers";
 const STATE_STORE = "state";
 const CURRENT_KEY = "current";
 
 /** fs に移る前から使っていた台帳。登録簿が空なら、これを一件目として載せる。 */
-const LEGACY_ID = "ray";
+const LEGACY_ID = "boki";
 
 export async function openLedgerRegistry(): Promise<LedgerRegistry> {
   const db = await openRegistry();

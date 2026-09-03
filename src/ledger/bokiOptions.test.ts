@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadRustledger, type DirectiveJson, type FileMap } from "./rustledger";
 import { createLedgerWorkerCore } from "./worker/ledgerWorkerCore";
-import { DEFAULT_RAY_OPTIONS, readRayOptions } from "./rayOptions";
+import { DEFAULT_BOKI_OPTIONS, readBokiOptions } from "./bokiOptions";
 
 /**
- * ray の設定を台帳のテキストから読む仕様。
+ * boki の設定を台帳のテキストから読む仕様。
  *
  * 設定は利用者が手で書くので、書き損じても台帳の誤りにはしない。読めたものを
  * 効かせ、読めなかったものは無視した記録として見せる、という切り分けが中心。
@@ -29,8 +29,8 @@ beforeAll(async () => {
 
 describe("台帳に書いた設定を読む", () => {
   it("custom directive に書いた設定が効く", () => {
-    const { options } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "commodity_format" "1,000"\n'),
+    const { options } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "commodity_format" "1,000"\n'),
     );
 
     expect(options.commodityFormat).toBe("1,000");
@@ -38,9 +38,9 @@ describe("台帳に書いた設定を読む", () => {
   });
 
   it("何も書かなければ既定のまま (桁区切りなし)", () => {
-    const { options, rows } = readRayOptions(build('option "title" "家計簿"\n'));
+    const { options, rows } = readBokiOptions(build('option "title" "家計簿"\n'));
 
-    expect(options).toEqual(DEFAULT_RAY_OPTIONS);
+    expect(options).toEqual(DEFAULT_BOKI_OPTIONS);
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
       { key: "language", value: "en", status: "default" },
@@ -50,22 +50,22 @@ describe("台帳に書いた設定を読む", () => {
   });
 
   it("空白区切りやアポストロフィの見本も、そのまま区切り文字になる", () => {
-    const space = readRayOptions(
-      build('2026-09-01 custom "ray-option" "commodity_format" "1 000"\n'),
+    const space = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "commodity_format" "1 000"\n'),
     );
     expect(space.options.thousandsSeparator).toBe(" ");
 
-    const quote = readRayOptions(
-      build("2026-09-01 custom \"ray-option\" \"commodity_format\" \"1'000\"\n"),
+    const quote = readBokiOptions(
+      build("2026-09-01 custom \"boki-option\" \"commodity_format\" \"1'000\"\n"),
     );
     expect(quote.options.thousandsSeparator).toBe("'");
   });
 
   it("同じ設定を書き直したら、後に書いたほうが効く", () => {
-    const { options } = readRayOptions(
-      build(`2026-01-01 custom "ray-option" "commodity_format" "1 000"
+    const { options } = readBokiOptions(
+      build(`2026-01-01 custom "boki-option" "commodity_format" "1 000"
 
-2026-09-01 custom "ray-option" "commodity_format" "1,000"
+2026-09-01 custom "boki-option" "commodity_format" "1,000"
 `),
     );
 
@@ -75,11 +75,11 @@ describe("台帳に書いた設定を読む", () => {
 
 describe("読めない設定の扱い", () => {
   it("見本として読めない値は無視され、既定のまま動く", () => {
-    const { options, rows } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "commodity_format" "カンマ区切り"\n'),
+    const { options, rows } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "commodity_format" "カンマ区切り"\n'),
     );
 
-    expect(options).toEqual(DEFAULT_RAY_OPTIONS);
+    expect(options).toEqual(DEFAULT_BOKI_OPTIONS);
     expect(rows).toMatchObject([
       { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
       { key: "language", status: "default" },
@@ -90,9 +90,9 @@ describe("読めない設定の扱い", () => {
     expect(rows[0].reason).toBe("format_sample");
   });
 
-  it("ray が知らないキーは、無視したことが分かる形で残る", () => {
-    const { rows } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "sidebar_width" "20rem"\n'),
+  it("boki が知らないキーは、無視したことが分かる形で残る", () => {
+    const { rows } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "sidebar_width" "20rem"\n'),
     );
 
     expect(rows).toMatchObject([
@@ -106,19 +106,19 @@ describe("読めない設定の扱い", () => {
   });
 
   it("表示の言語も台帳から決まり、既定は英語", () => {
-    expect(readRayOptions(build('option "title" "x"\n')).options.language).toBe(
+    expect(readBokiOptions(build('option "title" "x"\n')).options.language).toBe(
       "en",
     );
 
-    const { options } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "language" "ja"\n'),
+    const { options } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "language" "ja"\n'),
     );
     expect(options.language).toBe("ja");
   });
 
   it("話せない言語を書かれたら、既定のまま動く", () => {
-    const { options, rows } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "language" "fr"\n'),
+    const { options, rows } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "language" "fr"\n'),
     );
 
     expect(options.language).toBe("en");
@@ -130,8 +130,8 @@ describe("読めない設定の扱い", () => {
     ]);
   });
 
-  it("ray-option でない custom directive は設定として読まない", () => {
-    const { rows } = readRayOptions(
+  it("boki-option でない custom directive は設定として読まない", () => {
+    const { rows } = readBokiOptions(
       build('2026-09-01 custom "budget" "Expenses:Food" 30000 JPY\n'),
     );
 
@@ -146,21 +146,21 @@ describe("読めない設定の扱い", () => {
 
 describe("posting 行を揃える桁", () => {
   it("currency_column に書いた桁が効く", () => {
-    const { options } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "currency_column" "50"\n'),
+    const { options } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "currency_column" "50"\n'),
     );
 
     expect(options.currencyColumn).toBe(50);
   });
 
   it("書かなければ 38 桁目", () => {
-    expect(readRayOptions(build("")).options.currencyColumn).toBe(38);
+    expect(readBokiOptions(build("")).options.currencyColumn).toBe(38);
   });
 
   it("桁として読めない値は無視され、既定のまま動く", () => {
     for (const written of ["0", "-3", "61px", "6100000000"]) {
-      const { options, rows } = readRayOptions(
-        build(`2026-09-01 custom "ray-option" "currency_column" "${written}"\n`),
+      const { options, rows } = readBokiOptions(
+        build(`2026-09-01 custom "boki-option" "currency_column" "${written}"\n`),
       );
 
       expect(options.currencyColumn).toBe(38);
@@ -176,14 +176,14 @@ describe("posting 行を揃える桁", () => {
 
 describe("新しい記入の書き込み先", () => {
   it("default_file に書いたファイルが書き込み先になる", () => {
-    const { options } = readRayOptions(
-      build('2026-09-01 custom "ray-option" "default_file" "2025.beancount"\n'),
+    const { options } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "default_file" "2025.beancount"\n'),
     );
 
     expect(options.defaultFile).toBe("2025.beancount");
   });
 
   it("書かなければ空のまま (書き込み先を選ぶ側が入口に落とす)", () => {
-    expect(readRayOptions(build("")).options.defaultFile).toBe("");
+    expect(readBokiOptions(build("")).options.defaultFile).toBe("");
   });
 });

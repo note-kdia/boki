@@ -22,7 +22,7 @@ export type LedgerCacheStore = {
   close(): void;
 };
 
-export async function openLedgerCache(name = "ray"): Promise<LedgerCacheStore> {
+export async function openLedgerCache(name = "boki"): Promise<LedgerCacheStore> {
   const db = await openDatabase(name);
 
   return {

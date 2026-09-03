@@ -167,7 +167,7 @@ describe("パース結果のキャッシュ", () => {
   /**
    * キャッシュを確かめるための台帳。
    *
-   * サンプル家計簿は ray の設定 (custom directive) を含んでいて、rustledger
+   * サンプル家計簿は boki の設定 (custom directive) を含んでいて、rustledger
    * 0.22.0 では custom directive のある台帳をキャッシュから復元できない。
    * キャッシュそのものの振る舞いは、その影響を受けない台帳で確かめる。
    */
@@ -224,7 +224,7 @@ describe("パース結果のキャッシュ", () => {
 
   it("custom directive のある台帳は、キャッシュがあっても組み直す", async () => {
     // rustledger 0.22.0 は custom directive を含む台帳を復元できない
-    // (serialize は通り、fromCache が失敗する)。ray の設定は custom directive
+    // (serialize は通り、fromCache が失敗する)。boki の設定は custom directive
     // なので、設定を書いた台帳はキャッシュが効かず毎回パースされる。
     // 台帳はテキストから作り直せるので、遅くなるだけで壊れはしない。
     const client = await connectedClient();

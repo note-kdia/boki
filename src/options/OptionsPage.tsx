@@ -1,20 +1,20 @@
 import { useState } from "react";
 
 import { useLedger } from "../ledger/ledgerContext";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 
 /**
  * 設定の一覧。
  *
- * ray がいま何を認識しているかを、そのまま見せる画面。値がどこから来たのか
+ * boki がいま何を認識しているかを、そのまま見せる画面。値がどこから来たのか
  * (台帳に書いてある / 既定のまま / 書いてあるが無視した) が分かるようにして、
  * 書いたのに効かないときの当たりを付けられるようにする。
  */
 
 export function OptionsPage() {
   const { state, ledgers } = useLedger();
-  const { rows } = useRayOptions();
+  const { rows } = useBokiOptions();
   const m = useMessages();
 
   const [failure, setFailure] = useState<string | undefined>(undefined);
@@ -54,7 +54,7 @@ export function OptionsPage() {
   return (
     <>
       <section>
-        <h2>{m.options.rayHeading}</h2>
+        <h2>{m.options.bokiHeading}</h2>
         <table className="options">
           <thead>
             <tr>

@@ -19,7 +19,7 @@ const LEDGER: FileMap = {
   "main.beancount": `option "title" "家計簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2024-12-01 open Assets:Bank:Yucho JPY
 2024-12-01 open Assets:Cash JPY

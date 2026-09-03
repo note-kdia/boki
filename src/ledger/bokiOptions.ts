@@ -2,9 +2,9 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "../ui/messages";
 import type { DirectiveJson, TypedValueJson } from "./rustledger";
 
 /**
- * ray 自身の設定。台帳のテキストに custom directive として書く。
+ * boki 自身の設定。台帳のテキストに custom directive として書く。
  *
- *     2026-09-01 custom "ray-option" "commodity_format" "1,000"
+ *     2026-09-01 custom "boki-option" "commodity_format" "1,000"
  *
  * beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は
  * custom に載せる (Fava の `fava-option` と同じ手口)。
@@ -14,9 +14,9 @@ import type { DirectiveJson, TypedValueJson } from "./rustledger";
  * 同じキーが複数あれば後に書いたものが勝つ (directives は日付順で届く)。
  */
 
-export const RAY_OPTION_TYPE = "ray-option";
+export const BOKI_OPTION_TYPE = "boki-option";
 
-export type RayOptions = {
+export type BokiOptions = {
   /** 桁区切りの見本。台帳に書かれた文字列そのもの。 */
   commodityFormat: string;
   /** 見本から取り出した桁区切り文字。区切らないときは空。 */
@@ -38,7 +38,7 @@ export type RayOptions = {
   defaultFile: string;
 };
 
-export const DEFAULT_RAY_OPTIONS: RayOptions = {
+export const DEFAULT_BOKI_OPTIONS: BokiOptions = {
   commodityFormat: "1000",
   thousandsSeparator: "",
   language: DEFAULT_LOCALE,
@@ -50,28 +50,28 @@ export const DEFAULT_RAY_OPTIONS: RayOptions = {
 const CURRENCY_COLUMN_RANGE = { min: 1, max: 200 } as const;
 
 /** 設定一覧に出す一行。どの値がどこから来たのかを見せるためのもの。 */
-export type RayOptionRow = {
+export type BokiOptionRow = {
   key: string;
   value: string;
   /** 台帳に書いてあった / 既定のまま / 書いてあったが無視した。 */
   status: "ledger" | "default" | "ignored";
   /** 無視した理由。文言は画面側で訳す。 */
-  reason?: RayOptionProblem;
+  reason?: BokiOptionProblem;
 };
 
 /** 値を効かせられなかった理由。文言は画面側で訳す。 */
-export type RayOptionProblem =
+export type BokiOptionProblem =
   | "format_sample"
   | "unknown_language"
   | "not_a_column"
   | "unknown_key";
 
-export type RayOptionsView = {
-  options: RayOptions;
-  rows: RayOptionRow[];
+export type BokiOptionsView = {
+  options: BokiOptions;
+  rows: BokiOptionRow[];
 };
 
-/** ray が解釈するキーと、その既定値の出どころ。 */
+/** boki が解釈するキーと、その既定値の出どころ。 */
 const KNOWN_KEYS = [
   "commodity_format",
   "language",
@@ -79,22 +79,22 @@ const KNOWN_KEYS = [
   "currency_column",
 ] as const;
 
-export function readRayOptions(
+export function readBokiOptions(
   directives: readonly DirectiveJson[],
-): RayOptionsView {
+): BokiOptionsView {
   // 後に書いたものが勝つので、日付順にそのまま上書きしていく
   const written = new Map<string, string>();
   for (const directive of directives) {
     if (directive.type !== "custom") continue;
-    if (directive.custom_type !== RAY_OPTION_TYPE) continue;
+    if (directive.custom_type !== BOKI_OPTION_TYPE) continue;
 
     const [key, ...rest] = (directive.values ?? []).map(text);
     if (key === undefined) continue;
     written.set(key, rest.join(" "));
   }
 
-  const options = { ...DEFAULT_RAY_OPTIONS };
-  const rows: RayOptionRow[] = [];
+  const options = { ...DEFAULT_BOKI_OPTIONS };
+  const rows: BokiOptionRow[] = [];
 
   for (const key of KNOWN_KEYS) {
     const value = written.get(key);
@@ -121,10 +121,10 @@ export function readRayOptions(
 
 /** 読めた値だけを効かせる。読めなければ理由を返し、既定のままにする。 */
 function apply(
-  options: RayOptions,
+  options: BokiOptions,
   key: (typeof KNOWN_KEYS)[number],
   value: string,
-): RayOptionProblem | undefined {
+): BokiOptionProblem | undefined {
   switch (key) {
     case "commodity_format": {
       const separator = thousandsSeparatorOf(value);
@@ -164,9 +164,9 @@ function columnOf(value: string): number | undefined {
   return column;
 }
 
-/** ray-option の行かどうか。仕訳帳から外すために使う。 */
-export function isRayOption(directive: DirectiveJson): boolean {
-  return directive.type === "custom" && directive.custom_type === RAY_OPTION_TYPE;
+/** boki-option の行かどうか。仕訳帳から外すために使う。 */
+export function isBokiOption(directive: DirectiveJson): boolean {
+  return directive.type === "custom" && directive.custom_type === BOKI_OPTION_TYPE;
 }
 
 /**
@@ -181,7 +181,7 @@ function thousandsSeparatorOf(sample: string): string | undefined {
   return match ? match[1] : undefined;
 }
 
-function shownValue(key: (typeof KNOWN_KEYS)[number], options: RayOptions) {
+function shownValue(key: (typeof KNOWN_KEYS)[number], options: BokiOptions) {
   switch (key) {
     case "commodity_format":
       return options.commodityFormat;

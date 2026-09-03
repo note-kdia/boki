@@ -27,7 +27,7 @@ import { openTestLedger } from "../test/ledgerHarness";
 
 const HEADER = `option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2025-01-01 open Assets:Cash JPY
 2025-01-01 open Expenses:Food JPY
@@ -102,7 +102,7 @@ describe("前のコミットに restore する", () => {
 });
 
 describe("リモートリポジトリに push する", () => {
-  const REMOTE = "https://ledger.example/ray.git";
+  const REMOTE = "https://ledger.example/boki.git";
 
   /** 入力欄に URL を書いて登録する。 */
   const register = (url: string) => {

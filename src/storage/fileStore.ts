@@ -13,12 +13,12 @@ import { SAMPLE_ENTRY_POINT, SAMPLE_LEDGER } from "./sampleLedger";
 /**
  * 台帳テキストの永続化層。
  *
- * ray が保存するのは beancount のテキストと、どのファイルが入口かだけ。
+ * boki が保存するのは beancount のテキストと、どのファイルが入口かだけ。
  * パース結果・残高・集計はここには置かず、常にテキストから作り直す。
  *
  * 置き場所は fs (`fs.ts`)。台帳一式を一つのディレクトリとして持つので、
  * 履歴を git で持てるし、そのディレクトリだけで台帳として完結する。
- * 入口ファイルもディレクトリの中の `ray.json` に書く。
+ * 入口ファイルもディレクトリの中の `boki.json` に書く。
  *
  * 書き込みはそのまま履歴の一こまになる (`repository.ts`)。呼ぶ側から見れば
  * ただの保存で、git は履歴を見にいくまで表に出ない。
@@ -39,7 +39,7 @@ export function isLedgerFile(name: string): boolean {
 }
 
 /** 台帳の設定を書くファイル。台帳のテキストではないので、仕訳には現れない。 */
-const CONFIG_FILE = "ray.json";
+const CONFIG_FILE = "boki.json";
 /** 移行前の保存領域で入口ファイルを置いていたキー。 */
 const ENTRY_POINT_KEY = "entryPoint";
 const MIGRATED_KEY = "migratedToFs";
@@ -85,7 +85,7 @@ export type FileStoreOptions = {
 };
 
 export async function openFileStore(
-  name = "ray",
+  name = "boki",
   options: FileStoreOptions = {},
 ): Promise<FileStore> {
   const db = await openDatabase(name);
@@ -234,7 +234,7 @@ async function readFile(
 /**
  * 台帳を成すファイルのパスを、ディレクトリを辿って集める。
  *
- * 台帳の拡張子のものだけを拾う。`.git` や `ray.json`、将来ディレクトリに
+ * 台帳の拡張子のものだけを拾う。`.git` や `boki.json`、将来ディレクトリに
  * 置かれる README のようなものを、台帳のテキストとして rustledger に
  * 渡さないため。
  */
@@ -339,7 +339,7 @@ const START_FILE = "main.beancount";
 /**
  * 引いてきた台帳の入口ファイルを決める。
  *
- * `ray.json` があればそれに従う。git の CLI で作った台帳のように無いことも
+ * `boki.json` があればそれに従う。git の CLI で作った台帳のように無いことも
  * あるので、そのときは `main.beancount`、それも無ければ台帳の拡張子を持つ
  * ファイルを名前順に並べて先頭を選ぶ。台帳のテキストが一つも無ければ
  * undefined を返す (台帳として開けない)。

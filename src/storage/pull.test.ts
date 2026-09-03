@@ -25,7 +25,7 @@ const OURS = `${HEADER}
   Assets:Cash
 `;
 
-const REMOTE_URL = "https://ledger.example/ray.git";
+const REMOTE_URL = "https://ledger.example/boki.git";
 
 let counter = 0;
 
@@ -35,7 +35,7 @@ type Remote = { tip: string | undefined };
 async function openStore(
   remote: Remote,
 ): Promise<{ store: FileStore; fs: LedgerFs }> {
-  const name = `ray-pull-${counter++}`;
+  const name = `boki-pull-${counter++}`;
   const fs = openLedgerFs(name);
   const store = await openFileStore(name, {
     openHistory: (opened) =>
@@ -203,7 +203,7 @@ describe("リモートの変更を取り込む", () => {
   });
 
   it("リモートに届かなければ、値で返って台帳はそのまま", async () => {
-    const name = `ray-pull-${counter++}`;
+    const name = `boki-pull-${counter++}`;
     const store = await openFileStore(name, {
       openHistory: (opened) =>
         openRepository(opened, "/", {
@@ -231,7 +231,7 @@ describe("同じところを直していたら", () => {
       status: "conflicted",
       paths: ["main.beancount"],
     });
-    // 直すのはエディタ。ray は壊れた台帳でも画面を描ける
+    // 直すのはエディタ。boki は壊れた台帳でも画面を描ける
     const text = (await store.readAll())["main.beancount"];
     expect(text).toContain("<<<<<<<");
     expect(text).toContain("1800");

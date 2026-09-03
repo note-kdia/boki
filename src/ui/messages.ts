@@ -1,7 +1,7 @@
 /**
  * 画面に出す文言。
  *
- * 既定は英語で、台帳に `custom "ray-option" "language" "ja"` と書けば日本語に
+ * 既定は英語で、台帳に `custom "boki-option" "language" "ja"` と書けば日本語に
  * なる。ライブラリは使わない。値を埋める文言は文字列ではなく関数にしてあり、
  * 埋め忘れが型エラーになる。語順が言語で変わるものも自然に書ける。
  *
@@ -173,9 +173,9 @@ const en = {
     conflicted: (paths: string[]) =>
       `Conflicts in ${paths.join(", ")}. Fix the markers in the editor and save.`,
     unrelated: "The remote has an unrelated history, so it cannot be pulled.",
-    /** 祖先が二つ以上ある分かれ方 (criss-cross)。ray の merge では合わせられない。 */
+    /** 祖先が二つ以上ある分かれ方 (criss-cross)。boki の merge では合わせられない。 */
     unsupported:
-      "The histories have diverged in a way ray cannot merge. Bring the two sides together on one device first.",
+      "The histories have diverged in a way boki cannot merge. Bring the two sides together on one device first.",
     /** 前の取り込みが終わっていない。git も同じところで断る。 */
     unfinishedMerge:
       "A merge is still in progress. Fix the conflicts and commit, or abort the merge.",
@@ -211,7 +211,7 @@ const en = {
     restored: "Restored.",
   },
   options: {
-    rayHeading: "ray options",
+    bokiHeading: "boki options",
     ledgerHeading: "Beancount options",
     key: "Key",
     value: "Value",
@@ -222,9 +222,9 @@ const en = {
     entryPoint: "Entry point",
     none: "(none)",
     formatSample: "Write a sample of one thousand (1,000 / 1 000 / 1000).",
-    unknownLanguage: "ray speaks en and ja.",
+    unknownLanguage: "boki speaks en and ja.",
     notAColumn: "Write a column between 1 and 200.",
-    unknownKey: "ray does not know this setting.",
+    unknownKey: "boki does not know this setting.",
     ledgersHeading: "Ledgers",
     ledgersHint:
       "The ledgers on this device. Removing one deletes its text and its history. The open ledger cannot be removed.",
@@ -381,7 +381,7 @@ const ja: Messages = {
       `${paths.join("、")} が競合しました。エディタでマーカーを直して保存してください。`,
     unrelated: "リモートの履歴は系統が違うため、取り込めません。",
     unsupported:
-      "履歴の分かれ方が入り組んでいて、ray では合わせられません。どちらか一方の端末で先に一本にまとめてください。",
+      "履歴の分かれ方が入り組んでいて、boki では合わせられません。どちらか一方の端末で先に一本にまとめてください。",
     unfinishedMerge:
       "merge の途中です。競合を直してコミットするか、merge をやめてください。",
     fetch: "Fetch",
@@ -415,7 +415,7 @@ const ja: Messages = {
     restored: "restore しました。",
   },
   options: {
-    rayHeading: "rayオプション",
+    bokiHeading: "bokiオプション",
     ledgerHeading: "Beancountオプション",
     key: "キー",
     value: "値",
@@ -426,9 +426,9 @@ const ja: Messages = {
     entryPoint: "入口ファイル",
     none: "(なし)",
     formatSample: "千の位を含む見本で書いてください (1,000 / 1 000 / 1000)。",
-    unknownLanguage: "ray が話せるのは en と ja です。",
+    unknownLanguage: "boki が話せるのは en と ja です。",
     notAColumn: "1 から 200 のあいだの桁を書いてください。",
-    unknownKey: "ray が知らない設定です。",
+    unknownKey: "boki が知らない設定です。",
     ledgersHeading: "台帳",
     ledgersHint:
       "この端末にある台帳。消すとテキストも履歴も一緒に消えます。開いている台帳は消せません。",

@@ -1,8 +1,8 @@
 option "title" "家計簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "commodity_format" "1,000"
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "commodity_format" "1,000"
+1999-01-01 custom "boki-option" "language" "ja"
 
 include "accounts.beancount"
 

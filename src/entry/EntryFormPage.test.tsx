@@ -24,7 +24,7 @@ const LEDGER: FileMap = {
   "main.beancount": `option "title" "家計簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 include "accounts.beancount"
 
@@ -186,9 +186,9 @@ describe("一件書いて台帳に入れる", () => {
     await openForm({
       ...LEDGER,
       "main.beancount": LEDGER["main.beancount"].replace(
-        '1999-01-01 custom "ray-option" "language" "ja"',
-        `1999-01-01 custom "ray-option" "language" "ja"
-1999-01-01 custom "ray-option" "currency_column" "40"`,
+        '1999-01-01 custom "boki-option" "language" "ja"',
+        `1999-01-01 custom "boki-option" "language" "ja"
+1999-01-01 custom "boki-option" "currency_column" "40"`,
       ),
     });
 
@@ -661,7 +661,7 @@ option "operating_currency" "JPY"
 option "name_assets" "資産"
 option "name_expenses" "費用"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2025-01-01 open 資産:銀行 JPY
 2025-01-01 open 費用:食費 JPY

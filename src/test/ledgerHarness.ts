@@ -29,7 +29,7 @@ export type TestLedgerOptions = {
 };
 
 export async function openTestLedger({
-  name = `ray-test-${sequence++}`,
+  name = `boki-test-${sequence++}`,
   files,
   entryPoint,
   openHistory,

@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { AccountTreeTable, NetRow } from "./AccountTreeTable";
 import { StatementNotices } from "./statementView";
@@ -36,7 +36,7 @@ export function IncomeStatementPage() {
 }
 
 function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const m = useMessages();
   const [params, setParams] = useSearchParams();
 

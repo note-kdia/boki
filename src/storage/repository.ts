@@ -10,11 +10,11 @@ import { isNotFound, type LedgerFs } from "./fs";
  * import で取り込む (初期表示のバンドルに入れないため)。
  *
  * 口は git の操作をそのままの単位で並べる (stage・commit・fetch・merge・
- * push・pull)。それを束ねた ray の振る舞い — 保存したら stage して commit
+ * push・pull)。それを束ねた boki の振る舞い — 保存したら stage して commit
  * する — は、一段上の `fileStore.ts` が持つ。
  *
  * 台帳のディレクトリをそのまま作業ツリーとして扱う。追跡するのはそこにある
- * ものすべて (台帳のテキストと `ray.json`) で、選り分けはしない。
+ * ものすべて (台帳のテキストと `boki.json`) で、選り分けはしない。
  */
 
 /**
@@ -169,12 +169,12 @@ export type Repository = {
 };
 
 /** コミットに書く名前。台帳から与えられるようにするのは `git_author` を足すとき。 */
-const AUTHOR = { name: "ray", email: "ray@localhost" };
+const AUTHOR = { name: "boki", email: "boki@localhost" };
 
-/** 履歴の枝。ray は一本しか作らない。 */
+/** 履歴の枝。boki は一本しか作らない。 */
 const BRANCH = "main";
 
-/** 送り先の呼び名。ray は一つしか持たない。 */
+/** 送り先の呼び名。boki は一つしか持たない。 */
 const REMOTE = "origin";
 
 /** 競合したときに git が入れる印。テキストから競合を見つけるのに使う。 */
@@ -209,7 +209,7 @@ export function openRepository(
   /**
    * 途中の merge の相手。競合したまま置いてあるときだけ在る。
    *
-   * git 自身が同じ名前で同じことをする。isomorphic-git は書かないので ray が
+   * git 自身が同じ名前で同じことをする。isomorphic-git は書かないので boki が
    * 書き、次のコミットで両方の親を繋いでから消す。これが無いと、競合を直して
    * 保存しても相手の履歴が親に入らず、いつまでも push が弾かれる。
    */
@@ -510,7 +510,7 @@ export function openRepository(
       const { abortMerge } = await git();
 
       if ((await readMergeHead()) === undefined) return;
-      // 競合したファイルを HEAD の中身に戻す。MERGE_HEAD は ray が書いたもの
+      // 競合したファイルを HEAD の中身に戻す。MERGE_HEAD は boki が書いたもの
       // なので、isomorphic-git は消さない
       await abortMerge({ fs, dir });
       await fs.promises.unlink(mergeHead);

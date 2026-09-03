@@ -25,7 +25,7 @@ const INDENT = "  ";
 const MIN_GAP = 1;
 
 export type FormatOptions = {
-  /** 通貨を始める桁 (1 始まり)。ray-option の `currency_column`。 */
+  /** 通貨を始める桁 (1 始まり)。boki-option の `currency_column`。 */
   currencyColumn: number;
 };
 

@@ -1,5 +1,5 @@
 import { isUnder, type AccountRoots } from "../ledger/accountRoots";
-import { isRayOption } from "../ledger/rayOptions";
+import { isBokiOption } from "../ledger/bokiOptions";
 import { sumByCurrency } from "./amounts";
 import type {
   AmountValue,
@@ -105,7 +105,7 @@ export type JournalCriteria = {
  * ここで並べ直すと順序を決める場所が二つになるので、向きを返すだけにする。
  * 仕訳帳の並びが崩れたら、原因はこの関数ではなく台帳の組み立て側にある。
  *
- * ray 自身の設定 (ray-option) は台帳の記録ではなくアプリの設定なので外す。
+ * boki 自身の設定 (boki-option) は台帳の記録ではなくアプリの設定なので外す。
  *
  * 反転なので、日付が同じ行はその日のなかで台帳に書いた順の逆に並ぶ。beancount は
  * 同日内の順序に意味を与えないので、これは見え方の選択にすぎない。日付の順は
@@ -116,7 +116,7 @@ export function toJournalEntries(
   roots: AccountRoots,
 ): JournalEntry[] {
   return directives
-    .filter((directive) => !isRayOption(directive))
+    .filter((directive) => !isBokiOption(directive))
     .map((directive, index) => toEntry(directive, index, roots))
     .reverse();
 }

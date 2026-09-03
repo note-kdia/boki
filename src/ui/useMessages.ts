@@ -1,4 +1,4 @@
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import { MESSAGES, type Messages } from "./messages";
 
 /**
@@ -8,6 +8,6 @@ import { MESSAGES, type Messages } from "./messages";
  * コンポーネントは文言を直に書かず、必ずここを通す。
  */
 export function useMessages(): Messages {
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   return MESSAGES[options.language];
 }

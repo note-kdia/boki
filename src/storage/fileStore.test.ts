@@ -18,11 +18,11 @@ import { SAMPLE_ENTRY_POINT, SAMPLE_LEDGER } from "./sampleLedger";
  */
 
 let counter = 0;
-const freshStore = () => openFileStore(`ray-test-${counter++}`);
+const freshStore = () => openFileStore(`boki-test-${counter++}`);
 
 describe("台帳ファイルの保存", () => {
   it("編集した内容は、アプリを閉じて開き直しても残っている", async () => {
-    const dbName = `ray-test-${counter++}`;
+    const dbName = `boki-test-${counter++}`;
 
     const firstSession = await openFileStore(dbName);
     await firstSession.write("main.beancount", '2025-01-01 open Assets:Cash JPY\n');
@@ -56,7 +56,7 @@ describe("台帳ファイルの保存", () => {
     });
     await store.setEntryPoint("main.beancount");
 
-    // 入口ファイルを書いた ray.json は、台帳のテキストには混ざらない
+    // 入口ファイルを書いた boki.json は、台帳のテキストには混ざらない
     expect(Object.keys(await store.readAll())).toEqual([
       "2025/01.beancount",
       "main.beancount",
@@ -127,7 +127,7 @@ describe("前のバージョンからの持ち越し", () => {
   };
 
   it("前のバージョンで書いた台帳は、更新後もそのまま開ける", async () => {
-    const name = `ray-test-${counter++}`;
+    const name = `boki-test-${counter++}`;
     await storedInDatabase(name, LEDGER, "main.beancount");
 
     const store = await openFileStore(name);
@@ -137,7 +137,7 @@ describe("前のバージョンからの持ち越し", () => {
   });
 
   it("持ち越したあとの編集も残り、二重に持ち越されない", async () => {
-    const name = `ray-test-${counter++}`;
+    const name = `boki-test-${counter++}`;
     await storedInDatabase(name, LEDGER, "main.beancount");
 
     const first = await openFileStore(name);

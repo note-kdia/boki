@@ -1,4 +1,4 @@
 # Cloudflare Pages の配信設定。GitHub と繋いだ自動ビルドでも、手元からの
 # `wrangler pages deploy` でも、同じ出力 (vite build の dist) を配る。
-name = "ray"
+name = "boki"
 pages_build_output_dir = "dist"

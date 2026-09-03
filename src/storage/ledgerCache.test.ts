@@ -8,7 +8,7 @@ import { openLedgerCache } from "./ledgerCache";
  */
 
 let counter = 0;
-const dbName = () => `ray-cache-test-${counter++}`;
+const dbName = () => `boki-cache-test-${counter++}`;
 
 describe("台帳キャッシュの保存", () => {
   it("保存したキャッシュは、次に起動したときに読み戻せる", async () => {

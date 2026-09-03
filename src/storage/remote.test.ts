@@ -8,7 +8,7 @@ import { openRepository } from "./repository";
  * 送り先。端末を失っても台帳が残るように、手元の履歴をサーバへ送る。
  *
  * 送り先とのやり取りそのもの (smart HTTP) は isomorphic-git の受け持ちで、
- * ここで確かめるのは ray が受け持つところ — 送り先を覚えていること、そして
+ * ここで確かめるのは boki が受け持つところ — 送り先を覚えていること、そして
  * 送れなかったときに保存した台帳が巻き添えにならないこと。
  */
 
@@ -19,10 +19,10 @@ const LEDGER = `2025-01-01 open Assets:Cash JPY
   Assets:Cash
 `;
 
-const DESTINATION = "https://ledger.example/ray.git";
+const DESTINATION = "https://ledger.example/boki.git";
 
 let counter = 0;
-const freshName = () => `ray-remote-${counter++}`;
+const freshName = () => `boki-remote-${counter++}`;
 
 /** 送り先との口を差し替えた台帳を開く。同じ名前で開き直せば再起動になる。 */
 function openStore(name: string, http?: HttpClient): Promise<FileStore> {
@@ -88,7 +88,7 @@ describe("送り先に届かないとき", () => {
     // URL を打ち間違えて、ただの Web ページに当たった場合
     const store = await openStore(
       freshName(),
-      serving("<html>ray</html>", "text/html"),
+      serving("<html>boki</html>", "text/html"),
     );
     await store.write("main.beancount", LEDGER);
     await store.history.setRemote("https://ledger.example/");

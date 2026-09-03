@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DEFAULT_RAY_OPTIONS } from "../ledger/rayOptions";
+import { DEFAULT_BOKI_OPTIONS } from "../ledger/bokiOptions";
 import { loadRustledger, type BeancountError, type FileMap } from "../ledger/rustledger";
 import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
 import { addEntry, type AddEntryDeps } from "./addEntry";
@@ -51,7 +51,7 @@ beforeAll(async () => {
         get roots() {
           return snapshot.accountRoots;
         },
-        currencyColumn: DEFAULT_RAY_OPTIONS.currencyColumn,
+        currencyColumn: DEFAULT_BOKI_OPTIONS.currencyColumn,
         get errors() {
           return snapshot.errors;
         },

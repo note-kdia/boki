@@ -3,7 +3,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { useLedger } from "./ledger/ledgerContext";
 import { LedgerSwitcher } from "./ledger/LedgerSwitcher";
-import { useRayOptions } from "./ledger/useRayOptions";
+import { useBokiOptions } from "./ledger/useBokiOptions";
 import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
@@ -25,7 +25,7 @@ import { OptionsPage } from "./options/OptionsPage";
 
 export function App() {
   const { state, git } = useLedger();
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const m = useMessages();
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
 
@@ -37,7 +37,7 @@ export function App() {
   return (
     <div className="app">
       <header className="app-top">
-        <LedgerSwitcher title={snapshot?.options.title ?? "ray"} />
+        <LedgerSwitcher title={snapshot?.options.title ?? "boki"} />
         <SyncBar />
       </header>
       {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}

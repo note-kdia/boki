@@ -20,7 +20,7 @@ import type { FileMap } from "./rustledger";
 const HOUSEHOLD = `option "title" "家計簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2025-01-01 open Assets:Cash JPY
 2025-01-01 open Expenses:Food JPY
@@ -33,7 +33,7 @@ option "operating_currency" "JPY"
 const BUSINESS = `option "title" "屋号の帳簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2025-01-01 open Assets:Bank JPY
 2025-01-01 open Income:Work JPY
@@ -142,7 +142,7 @@ it("リモートから clone すると、その台帳が増えて開く", async 
   const CLONED = `option "title" "取り込んだ帳簿"
 option "operating_currency" "JPY"
 
-1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "boki-option" "language" "ja"
 
 2025-01-01 open Assets:Bank JPY
 2025-01-01 open Income:Work JPY
@@ -197,7 +197,7 @@ option "operating_currency" "JPY"
   });
   fireEvent.click(screen.getByRole("button", { name: "clone" }));
 
-  // 引いてきた台帳が開く。入口ファイルは ray.json が無くても決まる
+  // 引いてきた台帳が開く。入口ファイルは boki.json が無くても決まる
   expect(await screen.findByText("三月分")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "取り込んだ帳簿" }),

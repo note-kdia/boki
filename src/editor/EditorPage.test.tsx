@@ -18,7 +18,7 @@ import { openTestLedger } from "../test/ledgerHarness";
 /**
  * 台帳のテキストを書き換えて、仕訳帳に反映されるまでの一本道。
  *
- * ray の保存は押したときだけで、書いている途中の文字は台帳ではない。
+ * boki の保存は押したときだけで、書いている途中の文字は台帳ではない。
  * 一方で誤りの下線は、保存を待たずに今の文字に対して出る。この 2 つの
  * 使い分けが、この画面のいちばんの決めごとになる。
  */
@@ -113,7 +113,7 @@ describe("金額を揃える桁の目印", () => {
       openTestLedger({
         ...options,
         files: {
-          "main.beancount": `1999-01-01 custom "ray-option" "currency_column" "40"
+          "main.beancount": `1999-01-01 custom "boki-option" "currency_column" "40"
 
 ${GROCERIES}`,
         },
@@ -161,7 +161,7 @@ describe("台帳のテキストを書く", () => {
   });
 
   it("保存した内容は、開き直しても残っている", async () => {
-    const first = renderApp(openTestLedger, "ray-test-editor-reopen");
+    const first = renderApp(openTestLedger, "boki-test-editor-reopen");
     await waitForEditor();
 
     type(`${editor().state.doc.toString()}\n${GROCERIES}`);
@@ -171,7 +171,7 @@ describe("台帳のテキストを書く", () => {
     });
     first.unmount();
 
-    renderApp(openTestLedger, "ray-test-editor-reopen");
+    renderApp(openTestLedger, "boki-test-editor-reopen");
     await waitForEditor();
     await waitFor(() => {
       expect(editor().state.doc.toString()).toContain("参考書");

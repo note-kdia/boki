@@ -21,7 +21,7 @@ import {
 } from "@codemirror/view";
 
 import { useLedger } from "../ledger/ledgerContext";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { BeancountError, FileMap } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -147,7 +147,7 @@ function FileEditor({
   m: Messages;
 }) {
   const { save, check, complete } = useLedger();
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const host = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
   /** 最後に保存したテキスト。ここと違えば書きかけ。 */

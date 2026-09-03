@@ -1,4 +1,4 @@
-# ray
+# boki
 
 rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
 実装計画とフェーズの進捗は plan.md にある。作業前に読むこと。

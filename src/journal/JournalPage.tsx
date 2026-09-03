@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -37,11 +37,11 @@ import {
  */
 
 /** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
-const CRITERIA_KEY = "ray.journal.criteria";
+const CRITERIA_KEY = "boki.journal.criteria";
 
 export function JournalPage() {
   const { state } = useLedger();
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const m = useMessages();
   const [params, setParams] = useSearchParams();
 

@@ -79,12 +79,12 @@ describe("台帳を画面に配る", () => {
 
   it("二度目の起動では、テキストが変わっていないのでパースを省いて開く", async () => {
     // 同じ保存領域を、閉じてから開き直す (アプリを開き直したのと同じ状態)。
-    // サンプル家計簿は ray の設定 (custom directive) を含んでいて、rustledger
+    // サンプル家計簿は boki の設定 (custom directive) を含んでいて、rustledger
     // 0.22.0 ではそれを含む台帳をキャッシュから復元できないので、ここでは
     // 設定の無い台帳で確かめる。
     const open = () =>
       openTestLedger({
-        name: "ray-test-reopen",
+        name: "boki-test-reopen",
         files: {
           "main.beancount": `option "title" "家計簿"
 

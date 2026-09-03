@@ -67,11 +67,11 @@ describe("beancount のトークン分け", () => {
     ]);
   });
 
-  it("ray の設定行も、custom directive として普通に読める", () => {
-    expect(shape('2026-09-02 custom "ray-option" "language" "ja"')).toEqual([
+  it("boki の設定行も、custom directive として普通に読める", () => {
+    expect(shape('2026-09-02 custom "boki-option" "language" "ja"')).toEqual([
       "date:2026-09-02",
       "keyword:custom",
-      'string:"ray-option"',
+      'string:"boki-option"',
       'string:"language"',
       'string:"ja"',
     ]);

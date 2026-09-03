@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadRustledger } from "./rustledger";
 
 /**
- * ray が rustledger に期待する最小限の振る舞いを、家計簿の実例で確かめる。
+ * boki が rustledger に期待する最小限の振る舞いを、家計簿の実例で確かめる。
  *
  * ここで確かめるのは「口座定義と仕訳を別ファイルに分けて書いた家計簿を、
  * include をまたいで読み、仕訳として取り出し、口座残高を集計できる」こと。

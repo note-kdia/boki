@@ -52,8 +52,8 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 
 ## 詳細な計画
 
-- [ray のオプション](plans/options.md) — 台帳に書く ray 自身の設定
-  (`custom "ray-option"`) のキーと取り決め
+- [boki のオプション](plans/options.md) — 台帳に書く boki 自身の設定
+  (`custom "boki-option"`) のキーと取り決め
 - [勘定科目ツリーと計算書](plans/account_tree.md) — 貸借対照表・損益計算書の
   画面と、その集計を BQL から採る道
 - [エントリの追加フォーム](plans/new_entry_form.md) — directive を書き足す

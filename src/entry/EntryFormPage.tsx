@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -34,7 +34,7 @@ import { chooseTarget } from "./target";
  */
 
 /** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
-const TARGET_KEY = "ray.entry.target";
+const TARGET_KEY = "boki.entry.target";
 
 const KINDS = ["transaction", "balance", "pad", "open", "close"] as const;
 
@@ -225,7 +225,7 @@ export function EntryFormPage() {
 
 function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const { check, save } = useLedger();
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const m = useMessages();
 
   const { snapshot, files } = ledger;

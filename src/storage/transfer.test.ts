@@ -10,14 +10,14 @@ import {
 } from "./transfer";
 
 /**
- * 手元の beancount ファイルを ray に持ち込み、また持ち出せることを確かめる。
+ * 手元の beancount ファイルを boki に持ち込み、また持ち出せることを確かめる。
  *
  * local-first なので、利用者はいつでも自分のテキストを取り出せなければならない。
  * 取り出したものを別のブラウザで取り込めば同じ台帳になる、が満たすべき仕様。
  */
 
 let counter = 0;
-const freshStore = () => openFileStore(`ray-transfer-test-${counter++}`);
+const freshStore = () => openFileStore(`boki-transfer-test-${counter++}`);
 
 const asImportable = (name: string, content: string): ImportableFile => ({
   name,

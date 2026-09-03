@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
-import { useRayOptions } from "../ledger/useRayOptions";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { GitStatus, LedgerCommit } from "../storage/repository";
 import { useMessages } from "../ui/useMessages";
 import { fetched } from "./outcomes";
@@ -19,7 +19,7 @@ import { fetched } from "./outcomes";
 
 export function GitPage() {
   const { state, git } = useLedger();
-  const { options } = useRayOptions();
+  const { options } = useBokiOptions();
   const m = useMessages();
 
   const [commits, setCommits] = useState<LedgerCommit[] | undefined>(undefined);

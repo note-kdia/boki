@@ -26,7 +26,7 @@ export type AddEntryDeps = {
   target: string;
   /** その台帳が使っている勘定科目の根の名前。 */
   roots: AccountRoots;
-  /** posting 行の通貨を始める桁 (ray-option の `currency_column`)。 */
+  /** posting 行の通貨を始める桁 (boki-option の `currency_column`)。 */
   currencyColumn: number;
   /** いまの台帳の誤り。パースが通っているかを見るために使う。 */
   errors: readonly BeancountError[];
@@ -47,7 +47,7 @@ export type AddEntryResult =
   | { status: "ledger_broken"; errors: BeancountError[] }
   /**
    * 書いたテキストが読めなかった。台帳側のパースエラーは前段で除いてあるので、
-   * これは ray がテキストを組み損ねたということ。つまり ray の不具合。
+   * これは boki がテキストを組み損ねたということ。つまり boki の不具合。
    */
   | { status: "generated_broken"; errors: BeancountError[] };
 

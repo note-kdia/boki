@@ -253,7 +253,7 @@ describe("前回の絞り込みを覚えている", () => {
   });
 
   it("条件つきの URL で開いたときは、覚えているものより URL が勝つ", async () => {
-    localStorage.setItem("ray.journal.criteria", "q=昼食");
+    localStorage.setItem("boki.journal.criteria", "q=昼食");
 
     await openJournal(LEDGER, "/journal?q=家賃");
 
@@ -264,7 +264,7 @@ describe("前回の絞り込みを覚えている", () => {
 describe("台帳に書いた設定が仕訳帳に効く", () => {
   const WITH_FORMAT: FileMap = {
     ...LEDGER,
-    "main.beancount": `2026-09-01 custom "ray-option" "commodity_format" "1,000"
+    "main.beancount": `2026-09-01 custom "boki-option" "commodity_format" "1,000"
 ${LEDGER["main.beancount"]}`,
   };
 
@@ -286,7 +286,7 @@ ${LEDGER["main.beancount"]}`,
     await openJournal(WITH_FORMAT);
 
     // 台帳の記録ではなくアプリの設定なので、仕訳帳には出さない
-    expect(listedTitles()).not.toContain("ray-option");
+    expect(listedTitles()).not.toContain("boki-option");
     expect(screen.queryByText(/commodity_format/)).toBeNull();
   });
 });

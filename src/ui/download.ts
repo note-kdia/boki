@@ -15,8 +15,8 @@ export function downloadBytes(
   URL.revokeObjectURL(url);
 }
 
-/** 書き出した台帳の既定のファイル名 (ray-ledger-2025-01-28.zip)。 */
+/** 書き出した台帳の既定のファイル名 (boki-ledger-2025-01-28.zip)。 */
 export function ledgerArchiveName(now = new Date()): string {
   const date = now.toISOString().slice(0, 10);
-  return `ray-ledger-${date}.zip`;
+  return `boki-ledger-${date}.zip`;
 }

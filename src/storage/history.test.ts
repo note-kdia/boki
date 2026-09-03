@@ -12,7 +12,7 @@ import { openRepository } from "./repository";
  */
 
 let counter = 0;
-const freshStore = () => openFileStore(`ray-history-${counter++}`);
+const freshStore = () => openFileStore(`boki-history-${counter++}`);
 
 const JANUARY = `2025-01-01 open Assets:Cash JPY
 
@@ -84,7 +84,7 @@ describe("前の状態に戻る", () => {
 
     const [latest] = await store.history.log();
     const files = await store.history.readLedger(latest.oid);
-    expect(JSON.parse(files["ray.json"])).toEqual({
+    expect(JSON.parse(files["boki.json"])).toEqual({
       entryPoint: "main.beancount",
     });
   });
@@ -92,7 +92,7 @@ describe("前の状態に戻る", () => {
 
 describe("コミットされていない変更", () => {
   it("捨てれば、最後にコミットした中身に戻る", async () => {
-    const name = `ray-history-${counter++}`;
+    const name = `boki-history-${counter++}`;
     const store = await openFileStore(name);
     await store.write("main.beancount", JANUARY);
 
@@ -115,7 +115,7 @@ describe("履歴が残せなくても台帳は書ける", () => {
   it("履歴の側が壊れていても、保存は成功して知らせだけが届く", async () => {
     const failures: unknown[] = [];
 
-    const store = await openFileStore(`ray-history-${counter++}`, {
+    const store = await openFileStore(`boki-history-${counter++}`, {
       openHistory: (fs) => ({
         ...openRepository(fs),
         commit: () => Promise.reject(new Error("保存領域がいっぱいです")),
@@ -130,7 +130,7 @@ describe("履歴が残せなくても台帳は書ける", () => {
 });
 
 describe("引いてきた台帳の入口ファイル", () => {
-  it("ray.json が無くても、main.beancount があればそれを入口にする", async () => {
+  it("boki.json が無くても、main.beancount があればそれを入口にする", async () => {
     const store = await freshStore();
     // git の CLI で作った台帳を引いてきた状態
     await store.writeAll({

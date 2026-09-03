@@ -50,7 +50,7 @@ const row = (key: string) =>
 describe("設定の一覧を見る", () => {
   it("台帳に書いた設定は、その値と「台帳」という出どころで並ぶ", async () => {
     await openOptions(
-      `${BASE}\n2026-09-01 custom "ray-option" "commodity_format" "1,000"\n`,
+      `${BASE}\n2026-09-01 custom "boki-option" "commodity_format" "1,000"\n`,
     );
 
     const commodityFormat = row("commodity_format");
@@ -68,7 +68,7 @@ describe("設定の一覧を見る", () => {
 
   it("読めない値は無視されたことと、その直し方が分かる", async () => {
     await openOptions(
-      `${BASE}\n2026-09-01 custom "ray-option" "commodity_format" "カンマ"\n`,
+      `${BASE}\n2026-09-01 custom "boki-option" "commodity_format" "カンマ"\n`,
     );
 
     const commodityFormat = row("commodity_format");
@@ -78,9 +78,9 @@ describe("設定の一覧を見る", () => {
     ).toBeTruthy();
   });
 
-  it("ray が知らない設定も、無視したものとして見える", async () => {
+  it("boki が知らない設定も、無視したものとして見える", async () => {
     await openOptions(
-      `${BASE}\n2026-09-01 custom "ray-option" "sidebar_width" "20rem"\n`,
+      `${BASE}\n2026-09-01 custom "boki-option" "sidebar_width" "20rem"\n`,
     );
 
     const unknown = row("sidebar_width");
@@ -107,7 +107,7 @@ describe("表示の言語", () => {
 
     cleanup();
     await openOptions(
-      `${BASE}\n2026-09-01 custom "ray-option" "language" "ja"\n`,
+      `${BASE}\n2026-09-01 custom "boki-option" "language" "ja"\n`,
     );
 
     expect(screen.getByRole("link", { name: "仕訳帳" })).toBeTruthy();

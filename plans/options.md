@@ -1,9 +1,9 @@
-# ray のオプション
+# boki のオプション
 
-ray 自身の設定を、台帳のテキストに custom directive として書く。
+boki 自身の設定を、台帳のテキストに custom directive として書く。
 
 ```
-2026-09-01 custom "ray-option" "commodity_format" "1,000"
+2026-09-01 custom "boki-option" "commodity_format" "1,000"
 ```
 
 beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は custom に載せる (Fava の `fava-option` と同じ手口)。
@@ -37,7 +37,7 @@ beancount の `option` は既知のキーしか受けないので、アプリ固
 
 - `fiscal_year_end` — `12-31` / `03-31`。期間集計 (Phase 6) で要る。
 - `insert_entry` — 新しい記入の差し込み方。いまは日付順だけ。末尾追記を選びたくなったときに。
-- `git_author` — コミットに書く名前とメールアドレス。既定は ray 自身。
+- `git_author` — コミットに書く名前とメールアドレス。既定は boki 自身。
 - `editor_indent` — posting のインデント幅 (既定 2)。整形を入れることにしたときに。
 - `conversion` — 残高を原価で見るか時価で見るか。Phase 6 の残高表示で。
 

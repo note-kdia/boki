@@ -186,7 +186,7 @@ export function LedgerProvider({
         log: () => files.history.log(),
         restore: async (oid) => {
           const at = await files.history.readLedger(oid);
-          // 戻すのは台帳のテキストだけ。入口ファイルの設定 (ray.json) は今の
+          // 戻すのは台帳のテキストだけ。入口ファイルの設定 (boki.json) は今の
           // ままにする。読み込み時に決めたものなので、ここで変えても効かない
           const text = Object.fromEntries(
             Object.entries(at).filter(([path]) => isLedgerFile(path)),

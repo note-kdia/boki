@@ -755,7 +755,7 @@ button.row:hover {
 }
 
 /*
- * 通貨を揃える桁 (ray-option の currency_column) の目印。手で posting を
+ * 通貨を揃える桁 (boki-option の currency_column) の目印。手で posting を
  * 書くときに、どこまで打てば揃うかが見える。
  *
  * 桁は 1 始まりなので、線は (桁 - 1) 文字分だけ右に引く。行は content-box の
