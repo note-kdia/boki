@@ -82,3 +82,50 @@ it("見出しから、もう一つの台帳に切り替えられる", async () =
   expect(screen.getByRole("button", { name: "屋号の帳簿" })).toBeTruthy();
   expect(screen.queryByText("昼食")).toBeNull();
 });
+
+it("新しい台帳を作ると、その名前の空の台帳が開く", async () => {
+  const registry = await openLedgerRegistry();
+  const [household] = await registry.list();
+  await registry.select(household.id);
+  registry.close();
+
+  const files: Record<string, FileMap> = {
+    [household.id]: { "main.beancount": HOUSEHOLD },
+  };
+
+  render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <LedgerProvider
+        open={(id) =>
+          openTestLedger({
+            name: `new-${id}`,
+            files: files[id],
+            entryPoint: files[id] === undefined ? undefined : "main.beancount",
+          })
+        }
+      >
+        <App />
+      </LedgerProvider>
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
+  fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
+
+  fireEvent.change(screen.getByLabelText("台帳の名前"), {
+    target: { value: "屋号の帳簿" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "作る" }));
+
+  // 見出しが新しい台帳の題名になり、仕訳帳は空
+  expect(
+    await screen.findByRole("button", { name: "屋号の帳簿" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("昼食")).toBeNull();
+
+  // 新しい台帳には language の指定が無いので、画面の言葉は既定の英語に戻る
+  fireEvent.click(screen.getByRole("button", { name: "屋号の帳簿" }));
+  const menu = screen.getByRole("list", { name: "Switch ledger" });
+  // 切り替えの一覧には、前の台帳も並んでいる
+  expect(within(menu).getByRole("button", { name: "家計簿" })).toBeTruthy();
+});

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
+import {
+  isLedgerFile,
+  seedSampleLedger,
+  startLedger,
+} from "../storage/fileStore";
 import {
   openLedgerRegistry,
   type LedgerEntry,
@@ -242,6 +246,26 @@ export function LedgerProvider({
             // 開き直しは current の変化が引き起こす
             setState({ status: "loading" });
             setCurrent(id);
+          },
+          create: async (name) => {
+            const ledgers = registry.current;
+            if (ledgers === undefined) {
+              throw new Error("The ledgers are not loaded yet, so none can be made");
+            }
+
+            const entry = await ledgers.add(name);
+            // 作った台帳に入口ファイルを一つ置く。開くには入口が要る
+            const resources = await open(entry.id);
+            try {
+              await startLedger(resources.files, name);
+            } finally {
+              closeLedgerResources(resources);
+            }
+
+            await ledgers.select(entry.id);
+            setEntries(await ledgers.list());
+            setState({ status: "loading" });
+            setCurrent(entry.id);
           },
         },
         save: async (path, content) => {

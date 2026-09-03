@@ -67,6 +67,8 @@ export type LedgerContextValue = {
     /** いま開いている台帳の id。読み込みが済むまでは undefined。 */
     current: string | undefined;
     select(id: string): Promise<void>;
+    /** 新しい台帳を作って開く。中身は題名だけの入口ファイル一つ。 */
+    create(name: string): Promise<void>;
   };
   /**
    * 台帳の git。画面から叩ける操作を、git の単位のまま配る。

@@ -1023,6 +1023,36 @@ button.row:hover {
   content: "✓";
 }
 
+/* 台帳の一覧と、それを増やす操作を線で分ける */
+.ledger-menu-divider {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.ledger-naming {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.ledger-naming label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--muted);
+}
+
+.ledger-naming input,
+.ledger-naming button {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
 /* リモートリポジトリ。入力と二つのボタンを一行に並べ、履歴の上に置く */
 .remote {
   display: flex;

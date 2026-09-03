@@ -33,6 +33,9 @@ const en = {
   ledgers: {
     /** 見出しを押すと、この端末にある台帳が並ぶ。 */
     switch: "Switch ledger",
+    new: "New ledger",
+    name: "Name",
+    create: "Create",
   },
   journal: {
     /** 一覧の頭に出す桁の名前。 */
@@ -231,6 +234,9 @@ const ja: Messages = {
   },
   ledgers: {
     switch: "台帳を切り替える",
+    new: "新しい台帳",
+    name: "台帳の名前",
+    create: "作る",
   },
   journal: {
     columns: {

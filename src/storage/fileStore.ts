@@ -338,6 +338,28 @@ async function migrateFromDatabase(
 }
 
 /**
+ * 新しい台帳を始める。入口ファイルを一つ置くだけで、中身は題名だけ。
+ *
+ * 空のままにはできない。台帳を開くには入口ファイルが要るし、題名がそのまま
+ * 一覧に出る名前になる。何を記録するかは、その人が書き足していくもの。
+ */
+export async function startLedger(
+  store: FileStore,
+  title: string,
+): Promise<void> {
+  // beancount の文字列に引用符は入れられないので落とす
+  const name = title.replace(/"/g, "").trim();
+  await store.writeAll(
+    { [START_FILE]: `option "title" "${name}"\n` },
+    "start the ledger",
+  );
+  await store.setEntryPoint(START_FILE);
+}
+
+/** 新しい台帳の入口ファイル。 */
+const START_FILE = "main.beancount";
+
+/**
  * サンプル家計簿を投入する。空の保存領域への初回投入と、まだ誰も編集して
  * いないサンプルの入れ替えを行い、何か書いたなら書いたものを残す。
  *
