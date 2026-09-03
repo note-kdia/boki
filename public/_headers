@@ -1,0 +1,14 @@
+# ファイル名に指紋が入っているものは、そのまま長く持たせる。
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 入口は毎回確かめる。ここが古いと、新しい assets を指せない。
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# 台帳は端末から出ないので、外に繋がる口は開けない。
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
