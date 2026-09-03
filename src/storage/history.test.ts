@@ -97,6 +97,9 @@ describe("履歴が残せなくても台帳は書ける", () => {
         commit: () => Promise.reject(new Error("保存領域がいっぱいです")),
         log: () => Promise.resolve([]),
         readLedger: () => Promise.resolve({}),
+        getRemote: () => Promise.resolve(undefined),
+        setRemote: () => Promise.resolve(),
+        push: () => Promise.reject(new Error("送り先はない")),
       }),
       onHistoryFailure: (error) => failures.push(error),
     });

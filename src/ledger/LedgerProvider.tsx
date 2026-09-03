@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
-import type { LedgerCommit } from "../storage/repository";
+import type { LedgerCommit, PushOutcome } from "../storage/repository";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
   closeLedgerResources,
@@ -45,6 +45,13 @@ type History = {
   restore(oid: string): Promise<void>;
 };
 
+/** 送り先を決め、そこへ送る処理。読み込みが済んでから差し込まれる。 */
+type Remote = {
+  get(): Promise<string | undefined>;
+  set(url: string): Promise<void>;
+  push(): Promise<PushOutcome>;
+};
+
 export type LedgerProviderProps = {
   children: ReactNode;
   open?: () => Promise<LedgerResources>;
@@ -61,6 +68,7 @@ export function LedgerProvider({
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
   const past = useRef<History | undefined>(undefined);
+  const away = useRef<Remote | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +130,12 @@ export function LedgerProvider({
         },
       };
 
+      away.current = {
+        get: () => files.history.getRemote(),
+        set: (url) => files.history.setRemote(url),
+        push: () => files.history.push(),
+      };
+
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
       return scheduler;
@@ -135,6 +149,7 @@ export function LedgerProvider({
       cancelled = true;
       rebuild.current = undefined;
       past.current = undefined;
+      away.current = undefined;
       inspect.current = undefined;
       suggest.current = undefined;
       ask.current = undefined;
@@ -187,6 +202,29 @@ export function LedgerProvider({
               throw new Error("The ledger is not loaded yet, so nothing can be restored");
             }
             await past_.restore(oid);
+          },
+        },
+        remote: {
+          get: async () => {
+            const away_ = away.current;
+            if (away_ === undefined) {
+              throw new Error("The ledger is not loaded yet, so the destination cannot be read");
+            }
+            return await away_.get();
+          },
+          set: async (url) => {
+            const away_ = away.current;
+            if (away_ === undefined) {
+              throw new Error("The ledger is not loaded yet, so the destination cannot be set");
+            }
+            await away_.set(url);
+          },
+          push: async () => {
+            const away_ = away.current;
+            if (away_ === undefined) {
+              throw new Error("The ledger is not loaded yet, so nothing can be sent");
+            }
+            return await away_.push();
           },
         },
         query: async (queryString) => {

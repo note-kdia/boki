@@ -9,7 +9,7 @@ import { IncomeStatementPage } from "./balances/IncomeStatementPage";
 import { EditorPage } from "./editor/EditorPage";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
-import { HistoryPage } from "./history/HistoryPage";
+import { GitPage } from "./git/GitPage";
 import { JournalPage } from "./journal/JournalPage";
 import { OptionsPage } from "./options/OptionsPage";
 
@@ -53,7 +53,7 @@ export function App() {
             </NavLink>
           </div>
           <div className="nav-group">
-            <NavLink to="/history">{m.nav.history}</NavLink>
+            <NavLink to="/git">{m.nav.git}</NavLink>
             <NavLink to="/options">{m.nav.options}</NavLink>
           </div>
         </nav>
@@ -66,7 +66,7 @@ export function App() {
           <Route path="/new" element={<EntryFormPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
-          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/git" element={<GitPage />} />
           <Route path="/options" element={<OptionsPage />} />
           <Route path="*" element={<Navigate to="/journal" replace />} />
         </Routes>

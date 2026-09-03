@@ -930,6 +930,37 @@ button.row:hover {
   font-weight: 600;
 }
 
+/* リモートリポジトリ。入力と二つのボタンを一行に並べ、履歴の上に置く */
+.remote {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.remote label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.remote input,
+.remote button {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.remote button:disabled {
+  color: var(--muted);
+}
+
 /* 履歴 */
 .history {
   list-style: none;

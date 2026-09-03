@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { LedgerCommit } from "../storage/repository";
+import type { LedgerCommit, PushOutcome } from "../storage/repository";
 import type {
   BeancountError,
   EditorCompletionResult,
@@ -59,6 +59,15 @@ export type LedgerContextValue = {
   history: {
     list(): Promise<LedgerCommit[]>;
     restore(oid: string): Promise<void>;
+  };
+  /**
+   * 送り先。台帳の控えを自分のサーバに置く。履歴とは別の関心 (向こうに
+   * 届くかどうか) なので、口も分けてある。
+   */
+  remote: {
+    get(): Promise<string | undefined>;
+    set(url: string): Promise<void>;
+    push(): Promise<PushOutcome>;
   };
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を

@@ -1,0 +1,117 @@
+import type { HttpClient } from "isomorphic-git";
+import { describe, expect, it } from "vitest";
+
+import { openFileStore, type FileStore } from "./fileStore";
+import { openRepository } from "./repository";
+
+/**
+ * 送り先。端末を失っても台帳が残るように、手元の履歴をサーバへ送る。
+ *
+ * 送り先とのやり取りそのもの (smart HTTP) は isomorphic-git の受け持ちで、
+ * ここで確かめるのは ray が受け持つところ — 送り先を覚えていること、そして
+ * 送れなかったときに保存した台帳が巻き添えにならないこと。
+ */
+
+const LEDGER = `2025-01-01 open Assets:Cash JPY
+
+2025-01-05 * "スーパー" "食料品"
+  Expenses:Food   1200 JPY
+  Assets:Cash
+`;
+
+const DESTINATION = "https://ledger.example/ray.git";
+
+let counter = 0;
+const freshName = () => `ray-remote-${counter++}`;
+
+/** 送り先との口を差し替えた台帳を開く。同じ名前で開き直せば再起動になる。 */
+function openStore(name: string, http?: HttpClient): Promise<FileStore> {
+  return openFileStore(name, {
+    openHistory: (fs) =>
+      openRepository(fs, "/", {
+        openHttp: () =>
+          http === undefined
+            ? Promise.reject(new Error("この台帳は送らない"))
+            : Promise.resolve(http),
+      }),
+  });
+}
+
+describe("送り先を覚える", () => {
+  it("決めた送り先は、アプリを開き直しても残っている", async () => {
+    const name = freshName();
+
+    const store = await openStore(name);
+    await store.history.setRemote(DESTINATION);
+    store.close();
+
+    const reopened = await openStore(name);
+    expect(await reopened.history.getRemote()).toBe(DESTINATION);
+  });
+
+  it("決めるまでは送り先が無い", async () => {
+    const store = await openStore(freshName());
+    expect(await store.history.getRemote()).toBeUndefined();
+  });
+
+  it("決め直すと、新しいほうに送るようになる", async () => {
+    const store = await openStore(freshName());
+
+    await store.history.setRemote(DESTINATION);
+    await store.history.setRemote("https://ledger.example/moved.git");
+
+    expect(await store.history.getRemote()).toBe(
+      "https://ledger.example/moved.git",
+    );
+  });
+});
+
+describe("送り先に届かないとき", () => {
+  it("送れなかったことは値で返り、書いた台帳はそのまま残る", async () => {
+    // ネットワークが切れているとき、fetch は TypeError を投げる
+    const offline: HttpClient = {
+      request: () => Promise.reject(new TypeError("Failed to fetch")),
+    };
+    const store = await openStore(freshName(), offline);
+    await store.write("main.beancount", LEDGER);
+    await store.history.setRemote(DESTINATION);
+
+    const outcome = await store.history.push();
+
+    expect(outcome.status).toBe("unreachable");
+    expect(await store.readAll()).toEqual({ "main.beancount": LEDGER });
+    // 送れなくても、手元の履歴は積まれたまま
+    expect(await store.history.log()).toHaveLength(1);
+  });
+
+  it("git ではないものが応えたときも、届かなかったこととして返る", async () => {
+    // URL を打ち間違えて、ただの Web ページに当たった場合
+    const store = await openStore(freshName(), respondWith("<html>ray</html>"));
+    await store.write("main.beancount", LEDGER);
+    await store.history.setRemote("https://ledger.example/");
+
+    const outcome = await store.history.push();
+
+    expect(outcome).toEqual({
+      status: "unreachable",
+      reason: expect.stringContaining("git") as string,
+    });
+  });
+});
+
+/** git ではない応答を返す口。 */
+function respondWith(html: string): HttpClient {
+  return {
+    request: ({ url, method = "GET" }) =>
+      Promise.resolve({
+        url,
+        method,
+        statusCode: 200,
+        statusMessage: "OK",
+        headers: { "content-type": "text/html" },
+        body: (async function* () {
+          yield new TextEncoder().encode(html);
+        })(),
+      }),
+  };
+}

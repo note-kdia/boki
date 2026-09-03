@@ -24,7 +24,7 @@ const en = {
     newEntry: "New entry",
     editor: "Editor",
     errors: "Errors",
-    history: "History",
+    git: "Git",
     options: "Options",
   },
   status: {
@@ -130,14 +130,26 @@ const en = {
   errors: {
     none: "No errors.",
   },
-  history: {
+  git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
-    current: "now",
+    current: "HEAD",
     restore: "Restore",
     restoring: "Restoring…",
-    confirm: (what: string) =>
-      `Restore the ledger to the state right after "${what}"? The current text is kept in the history, so you can come back.`,
-    empty: "Nothing saved yet.",
+    confirm: (oid: string, message: string) =>
+      `Restore the ledger to ${oid} "${message}"? The current commit stays in the log, so you can come back.`,
+    empty: "No commits yet.",
+    /** 台帳の控えを置く、自分のサーバの git リポジトリ。 */
+    remote: "Remote repository",
+    registerRemote: "Register",
+    push: "Push",
+    pushing: "Pushing…",
+    pushed: "Pushed to the remote repository.",
+    /** リモートが先に進んでいる。pull はまだ作っていない。 */
+    behind:
+      "The remote has moved ahead. Pull is not built yet, so this cannot be pushed.",
+    unreachable: (reason: string) =>
+      `Could not reach the remote repository. ${reason}`,
+    noRemote: "Register a remote repository to sync with your other devices.",
   },
   options: {
     rayHeading: "ray options",
@@ -166,7 +178,7 @@ const ja: Messages = {
     newEntry: "記入",
     editor: "エディタ",
     errors: "エラー",
-    history: "履歴",
+    git: "Git",
     options: "オプション",
   },
   status: {
@@ -265,13 +277,21 @@ const ja: Messages = {
   errors: {
     none: "誤りはありません。",
   },
-  history: {
-    current: "いま",
-    restore: "この時点に戻す",
-    restoring: "戻しています…",
-    confirm: (what) =>
-      `「${what}」の直後の状態に戻します。いまのテキストも履歴に残るので、また戻ってこられます。よろしいですか。`,
-    empty: "まだ保存されていません。",
+  git: {
+    current: "HEAD",
+    restore: "Restore",
+    restoring: "Restore しています…",
+    confirm: (oid, message) =>
+      `${oid}「${message}」の状態に restore します。いまのコミットもログに残るので、戻ってこられます。`,
+    empty: "コミットがまだありません。",
+    remote: "リモートリポジトリ",
+    registerRemote: "登録",
+    push: "Push",
+    pushing: "Push しています…",
+    pushed: "リモートリポジトリに push しました。",
+    behind: "リモートが先に進んでいます。pull がまだ無いため push できません。",
+    unreachable: (reason) => `リモートリポジトリに接続できませんでした。${reason}`,
+    noRemote: "リモートリポジトリを登録すると、他のデバイスと同期できます。",
   },
   options: {
     rayHeading: "rayオプション",

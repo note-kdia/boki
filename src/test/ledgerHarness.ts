@@ -6,7 +6,7 @@ import {
 } from "../ledger/worker/ledgerClient";
 import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
 import type { LedgerResponseEnvelope } from "../ledger/worker/protocol";
-import { openFileStore } from "../storage/fileStore";
+import { openFileStore, type FileStoreOptions } from "../storage/fileStore";
 import { openLedgerCache } from "../storage/ledgerCache";
 
 /**
@@ -24,14 +24,17 @@ export type TestLedgerOptions = {
   /** 投入しておく台帳。省略するとサンプル家計簿が投入される。 */
   files?: FileMap;
   entryPoint?: string;
+  /** 履歴と送り先の持ち方。送るところを差し替えるときに渡す。 */
+  openHistory?: FileStoreOptions["openHistory"];
 };
 
 export async function openTestLedger({
   name = `ray-test-${sequence++}`,
   files,
   entryPoint,
+  openHistory,
 }: TestLedgerOptions = {}): Promise<LedgerResources> {
-  const store = await openFileStore(name);
+  const store = await openFileStore(name, { openHistory });
   if (files !== undefined) {
     await store.writeAll(files);
     await store.setEntryPoint(entryPoint ?? Object.keys(files)[0]);
