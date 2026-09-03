@@ -6,6 +6,7 @@ import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 
 /**
  * 損益計算書。「今月いくら入って、いくら使ったか」を見にくる場面をなぞる。
@@ -138,7 +139,7 @@ describe("その月の損益計算書を見る", () => {
   it("その期間に何も無ければ、その旨が出る", async () => {
     await openIncomeStatement("/income-statement?from=2020-01-01&to=2020-12-31");
 
-    expect(await screen.findByText("この期間の記録はありません。")).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
   });
 });
 

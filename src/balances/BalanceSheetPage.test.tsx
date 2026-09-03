@@ -6,6 +6,7 @@ import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 
 /**
  * 貸借対照表。「いま何をどれだけ持っていて、どれだけ借りているか」を見にくる
@@ -134,7 +135,7 @@ describe("その日の貸借対照表を見る", () => {
   it("何も記録が無ければ、その旨が出る", async () => {
     await openBalanceSheet("/balance-sheet?to=2020-12-31");
 
-    expect(await screen.findByText("この期間の記録はありません。")).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
   });
 });
 

@@ -6,6 +6,7 @@ import { App } from "../App";
 import { openLedgerRegistry } from "../storage/ledgers";
 import { openRepository } from "../storage/repository";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 import { LedgerProvider } from "./LedgerProvider";
 import type { FileMap } from "./rustledger";
 
@@ -254,9 +255,7 @@ it("clone に失敗したら、窓は開いたままで理由が出る", async (
   fireEvent.click(screen.getByRole("button", { name: "clone" }));
 
   expect(
-    await screen.findByText(
-      "リモートリポジトリに接続できませんでした。Failed to fetch",
-    ),
+    await screen.findByText(MESSAGES.ja.git.unreachable("Failed to fetch")),
   ).toBeTruthy();
   // 窓は開いたまま。URL を直してやり直せる
   expect(screen.getByLabelText("リモートの URL")).toBeTruthy();

@@ -14,6 +14,7 @@ import type { LedgerResources } from "../ledger/ledgerResources";
 import type { FileStoreOptions } from "../storage/fileStore";
 import type { LedgerFs } from "../storage/fs";
 import { openRepository } from "../storage/repository";
+import { MESSAGES } from "../ui/messages";
 import { openTestLedger } from "../test/ledgerHarness";
 
 /**
@@ -120,18 +121,14 @@ describe("リモートリポジトリに push する", () => {
     }));
 
     // まだリモートが無いので、Push は押せない
-    await screen.findByText(
-      "リモートリポジトリを登録すると、他のデバイスと同期できます。",
-    );
+    await screen.findByText(MESSAGES.ja.git.noRemote);
     expect(pushButton().disabled).toBe(true);
 
     register(REMOTE);
     await waitFor(() => expect(pushButton().disabled).toBe(false));
 
     fireEvent.click(pushButton());
-    expect(
-      await screen.findByText("リモートリポジトリに push しました。"),
-    ).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
   });
 
   it("Pull で競合したら、直す場所が分かる形で知らせる", async () => {
@@ -148,9 +145,7 @@ describe("リモートリポジトリに push する", () => {
     fireEvent.click(pull());
 
     expect(
-      await screen.findByText(
-        "main.beancount が競合しました。エディタでマーカーを直して保存してください。",
-      ),
+      await screen.findByText(MESSAGES.ja.git.conflicted(["main.beancount"])),
     ).toBeTruthy();
   });
 
@@ -166,7 +161,9 @@ describe("リモートリポジトリに push する", () => {
     await waitFor(() => expect(fetch().disabled).toBe(false));
     fireEvent.click(fetch());
 
-    expect(await screen.findByText("リモートを取ってきました。")).toBeTruthy();
+    // 見るのは「取ってきた」という知らせが出ること。文言そのものではないので、
+    // 台帳の language (ja) で引ける辞書から取る
+    expect(await screen.findByText(MESSAGES.ja.git.fetched)).toBeTruthy();
   });
 
   it("リモートに届かないときは、そう知らせるだけで台帳はそのまま", async () => {
@@ -181,8 +178,11 @@ describe("リモートリポジトリに push する", () => {
     await waitFor(() => expect(pushButton().disabled).toBe(false));
     fireEvent.click(pushButton());
 
+    // 理由の文はリモートから来るので、前半だけを見る
     expect(
-      await screen.findByText(/リモートリポジトリに接続できませんでした。/),
+      await screen.findByText(MESSAGES.ja.git.unreachable(""), {
+        exact: false,
+      }),
     ).toBeTruthy();
     // 送れなくても、手元に保存したものはそのまま残っている
     const items = await screen.findAllByRole("listitem");
@@ -211,11 +211,7 @@ describe("merge の途中", () => {
     await screen.findByText("Merge の競合");
     const link = await screen.findByRole("link", { name: "main.beancount" });
     expect(link.getAttribute("href")).toBe("/editor?file=main.beancount");
-    expect(
-      screen.getByText(
-        "エディタでマーカーを直し、コミットすると merge が完了します。",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(MESSAGES.ja.git.conflictsLeft)).toBeTruthy();
   });
 
   it("merge をやめると、合わせる前に戻したことが分かる", async () => {
@@ -227,7 +223,7 @@ describe("merge の途中", () => {
       await screen.findByRole("button", { name: "Merge をやめる" }),
     );
 
-    expect(await screen.findByText("merge をやめました。")).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.git.aborted)).toBeTruthy();
     expect(aborted).toHaveBeenCalled();
   });
 });
@@ -255,7 +251,7 @@ describe("コミットされていない変更", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Commit" }));
 
-    expect(await screen.findByText("コミットしました。")).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.git.committed)).toBeTruthy();
     expect(committed).toHaveBeenCalledWith("fix the amount");
   });
 });

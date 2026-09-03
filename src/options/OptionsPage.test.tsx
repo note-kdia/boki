@@ -14,6 +14,7 @@ import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
 import { openLedgerRegistry } from "../storage/ledgers";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 
 /**
  * 設定の一覧。書いた設定が効いているのか、無視されているのかを、
@@ -73,7 +74,7 @@ describe("設定の一覧を見る", () => {
     const commodityFormat = row("commodity_format");
     expect(within(commodityFormat).getByText("Ignored")).toBeTruthy();
     expect(
-      within(commodityFormat).getByText(/sample of one thousand/),
+      within(commodityFormat).getByText(MESSAGES.en.options.formatSample),
     ).toBeTruthy();
   });
 
@@ -84,7 +85,9 @@ describe("設定の一覧を見る", () => {
 
     const unknown = row("sidebar_width");
     expect(within(unknown).getByText("20rem")).toBeTruthy();
-    expect(within(unknown).getByText(/does not know this setting/)).toBeTruthy();
+    expect(
+      within(unknown).getByText(MESSAGES.en.options.unknownKey),
+    ).toBeTruthy();
   });
 
   it("台帳自身の設定も、同じ画面で確かめられる", async () => {

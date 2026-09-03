@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
+import {
+  DEFAULT_ACCOUNT_ROOTS,
+  rootNames,
+} from "../ledger/accountRoots";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 
 /**
  * 記入の画面。家計簿を付ける人の操作をそのままなぞる。
@@ -140,7 +145,7 @@ describe("一件書いて台帳に入れる", () => {
     saveEntry();
 
     expect(
-      await screen.findByText("main.beancount に保存しました。"),
+      await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount")),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "仕訳帳" }));
@@ -168,7 +173,7 @@ describe("一件書いて台帳に入れる", () => {
       ],
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     const text = await readInEditor("main.beancount");
     expect(text).toContain('2025-02-05 * "コンビニ" "昼食"');
@@ -197,7 +202,7 @@ describe("一件書いて台帳に入れる", () => {
       ],
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     // 通貨が 40 桁目 (1 始まり) から始まる
     expect(await readInEditor("main.beancount")).toContain(
@@ -218,7 +223,7 @@ describe("一件書いて台帳に入れる", () => {
       ],
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     // 摘要と金額は空き、日付は残る (同じ日の記入を続けて打てる)
     expect(screen.getByLabelText("摘要")).toHaveProperty("value", "");
@@ -243,7 +248,7 @@ describe("記号を切り替える", () => {
       ],
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     expect(await readInEditor("main.beancount")).toContain(
       '2025-02-05 ! "コンビニ"',
@@ -265,8 +270,14 @@ describe("書き損じたとき", () => {
     });
     saveEntry();
 
-    expect(screen.getByText(/Assets・Liabilities/)).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(
+      screen.getByText(
+        MESSAGES.ja.entry.problems.account_name(
+          rootNames(DEFAULT_ACCOUNT_ROOTS),
+        ),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 
   it("いちばん下の明細に打ち始めると、その下に空の行が出る", async () => {
@@ -301,7 +312,7 @@ describe("書き損じたとき", () => {
     saveEntry();
 
     // 空の行は咎められず、そのまま保存できる
-    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeTruthy();
   });
 
   it("保存を押すと、いちばん早い誤りの欄に吹き出しが出る", async () => {
@@ -372,8 +383,10 @@ describe("書き損じたとき", () => {
     });
     saveEntry();
 
-    expect(screen.getByText("英数字と - _ / . だけ使えます。")).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(
+      screen.getByText(MESSAGES.ja.entry.problems.label_name),
+    ).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 
   it("open していない勘定科目でも記録は残せる (誤りは台帳の側に出る)", async () => {
@@ -389,7 +402,7 @@ describe("書き損じたとき", () => {
     });
     saveEntry();
 
-    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeTruthy();
     expect(
       screen.getByRole("link", { name: /エラー/ }).textContent,
     ).toContain("1");
@@ -414,9 +427,9 @@ describe("台帳のテキストが壊れているとき", () => {
     saveEntry();
 
     expect(
-      await screen.findByText(/先にエディタで直してください/),
+      await screen.findByText(MESSAGES.ja.entry.ledgerBroken),
     ).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 });
 
@@ -430,7 +443,7 @@ describe("口座を開く", () => {
       target: { value: "JPY" },
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     expect(await readInEditor("main.beancount")).toContain(
       "2025-01-02 open Assets:Cash JPY",
@@ -457,7 +470,7 @@ describe("口座を開く", () => {
 
     expect((account as HTMLInputElement).value).toBe("Expenses:Food");
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 
   it("候補が出ているとき、Tab でも選べる (そのまま次の欄へ移る)", async () => {
@@ -480,7 +493,7 @@ describe("口座を開く", () => {
       target: { value: "JPY USD" },
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     expect(await readInEditor("main.beancount")).toContain(
       "2025-01-02 open Assets:Bank:Foreign JPY,USD",
@@ -494,7 +507,7 @@ describe("口座を開く", () => {
     fillHead("2025-01-02", "Assets:Cash");
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "" } });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     const text = await readInEditor("main.beancount");
     expect(text).toContain("2025-01-02 open Assets:Cash");
@@ -514,7 +527,7 @@ describe("口座を閉じる", () => {
 
     fillHead("2025-06-30", "Expenses:Rent");
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     expect(await readInEditor("main.beancount")).toContain(
       "2025-06-30 close Expenses:Rent",
@@ -533,7 +546,7 @@ describe("残高を確認する", () => {
       target: { value: "315,800" },
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     // 打ち込んだ桁区切りは落として書く
     expect(await readInEditor("main.beancount")).toContain(
@@ -552,7 +565,7 @@ describe("残高を確認する", () => {
     });
     saveEntry();
 
-    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeTruthy();
     expect(screen.getByRole("link", { name: /エラー/ }).textContent).toContain(
       "1",
     );
@@ -565,8 +578,8 @@ describe("残高を確認する", () => {
     fillHead("2025-01-29", "Assets:Bank:Yucho");
     saveEntry();
 
-    expect(screen.getByText("入力してください。")).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(screen.getByText(MESSAGES.ja.entry.problems.missing)).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 });
 
@@ -584,7 +597,7 @@ describe("残高を調整する", () => {
       target: { value: "Equity:Opening-Balances" },
     });
     saveEntry();
-    await screen.findByText("main.beancount に保存しました。");
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     expect(await readInEditor("main.beancount")).toContain(
       "2025-01-01 pad Assets:Bank:Yucho Equity:Opening-Balances",
@@ -598,8 +611,8 @@ describe("残高を調整する", () => {
     fillHead("2025-01-01", "Assets:Bank:Yucho");
     saveEntry();
 
-    expect(screen.getByText("入力してください。")).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(screen.getByText(MESSAGES.ja.entry.problems.missing)).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 });
 
@@ -668,7 +681,7 @@ option "name_expenses" "費用"
     });
     saveEntry();
 
-    expect(await screen.findByText(/保存しました/)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeTruthy();
     expect(await readInEditor("main.beancount")).toContain("費用:食費");
   });
 
@@ -685,7 +698,17 @@ option "name_expenses" "費用"
     });
     saveEntry();
 
-    expect(screen.getByText(/資産・Liabilities・Equity・Income・費用/)).toBeTruthy();
-    expect(screen.queryByText(/保存しました/)).toBeNull();
+    expect(
+      screen.getByText(
+        MESSAGES.ja.entry.problems.account_name([
+          "資産",
+          "Liabilities",
+          "Equity",
+          "Income",
+          "費用",
+        ]),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
   });
 });

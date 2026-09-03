@@ -12,6 +12,7 @@ import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
 import { openTestLedger } from "../test/ledgerHarness";
+import { MESSAGES } from "../ui/messages";
 
 /**
  * 仕訳帳の画面。台帳を開いてから、絞り込み・展開・誤りの確認までを
@@ -101,7 +102,7 @@ describe("仕訳帳を見る", () => {
       "Income:Salary (JPY)",
       "Assets:Bank:Yucho (JPY)",
     ]);
-    expect(screen.getByText("9 of 9 entries")).toBeTruthy();
+    expect(screen.getByText(MESSAGES.en.journal.count(9, 9))).toBeTruthy();
   });
 
   it("取引を開くと、その仕訳の posting が金額つきで見える", async () => {
@@ -212,7 +213,7 @@ describe("仕訳帳を絞り込む", () => {
   it("どれにも当たらない条件では、その旨が出る", async () => {
     await openJournal(LEDGER, "/journal?q=旅行");
 
-    expect(screen.getByText("No entries match these filters.")).toBeTruthy();
+    expect(screen.getByText(MESSAGES.en.journal.empty)).toBeTruthy();
   });
 });
 
@@ -382,6 +383,6 @@ describe("台帳の誤りを見る", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Errors" }));
 
-    expect(screen.getByText("No errors.")).toBeTruthy();
+    expect(screen.getByText(MESSAGES.en.errors.none)).toBeTruthy();
   });
 });
