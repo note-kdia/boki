@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -51,6 +51,12 @@ async function openForm(files: FileMap = LEDGER) {
   // 台帳を読むと、そこに書いてある language が効いて画面が日本語になる
   await screen.findByRole("link", { name: "仕訳帳" });
 }
+
+/** いま出ている候補。ファイル選びの option と混ざらないよう、一覧の中だけ見る。 */
+const suggested = () =>
+  within(screen.getByRole("listbox"))
+    .getAllByRole("option")
+    .map((option) => option.textContent);
 
 /** 一件ぶんの欄を埋める。埋めない欄はそのまま (既定) にする。 */
 function fill(entry: {
@@ -403,10 +409,38 @@ describe("口座を開く", () => {
     );
 
     fireEvent.click(screen.getByRole("link", { name: "記入" }));
-    const accounts = [
-      ...document.querySelectorAll("#entry-accounts option"),
-    ].map((option) => option.getAttribute("value"));
-    expect(accounts).toContain("Assets:Cash");
+    const account = screen.getByLabelText("勘定科目 1");
+    fireEvent.change(account, { target: { value: "Assets:Ca" } });
+    expect(suggested()).toContain("Assets:Cash");
+  });
+
+  it("候補は打ちながら絞れて、上下と Enter で選べる", async () => {
+    await openForm();
+
+    const account = screen.getByLabelText("勘定科目 1");
+    fireEvent.change(account, { target: { value: "food" } });
+
+    // 途中の語でも引ける (Expenses:Food)
+    expect(suggested()).toEqual(["Expenses:Food"]);
+
+    // 下を押して選び、Enter で確かめる。記入はまだ保存されない
+    fireEvent.keyDown(account, { key: "ArrowDown" });
+    fireEvent.keyDown(account, { key: "Enter" });
+
+    expect((account as HTMLInputElement).value).toBe("Expenses:Food");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.queryByText(/保存しました/)).toBeNull();
+  });
+
+  it("候補が出ているとき、Tab でも選べる (そのまま次の欄へ移る)", async () => {
+    await openForm();
+
+    const account = screen.getByLabelText("勘定科目 1");
+    fireEvent.change(account, { target: { value: "food" } });
+    fireEvent.keyDown(account, { key: "Tab" });
+
+    expect((account as HTMLInputElement).value).toBe("Expenses:Food");
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("通貨は複数書ける (空白でもカンマでも区切れる)", async () => {

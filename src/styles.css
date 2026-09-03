@@ -805,6 +805,48 @@ button.row:hover {
   width: 22%;
 }
 
+/*
+ * 候補の一覧。datalist をやめて自前で描く (`SuggestInput`)。欄のすぐ下に
+ * 重ね、指しているものを地の色で示す。
+ */
+.suggest {
+  position: relative;
+  display: block;
+}
+
+.suggest input {
+  width: 100%;
+}
+
+.suggest-list {
+  position: absolute;
+  top: calc(100% + 0.15rem);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  max-height: 24rem;
+  margin: 0;
+  padding: 0.2rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 0.85rem;
+  list-style: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+}
+
+.suggest-list li {
+  padding: 0.25rem 0.4rem;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.suggest-list li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+}
+
 /* 明細を消す × 印。押せることは、指したときの色で示す */
 .remove-posting {
   padding: 0 0.3rem;

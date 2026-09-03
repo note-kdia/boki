@@ -15,7 +15,8 @@ import {
   type PostingDraft,
   type TransactionDraft,
 } from "./draft";
-import { collectSuggestions, type EntrySuggestions } from "./suggestions";
+import { collectSuggestions } from "./suggestions";
+import { SuggestInput } from "./SuggestInput";
 import { chooseTarget } from "./target";
 
 /**
@@ -366,7 +367,6 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         void submit();
       }}
     >
-      <Datalists suggestions={suggestions} />
 
       <div
         className="entry-kind"
@@ -439,13 +439,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               </div>
               <label className="wide">
                 {m.entry.payee}
-                <input
-                  list="entry-payees"
+                <SuggestInput
+                  options={suggestions.payees}
                   value={form.payee}
-                  onChange={(event) => update({ payee: event.target.value })}
+                  onChange={(payee) => update({ payee })}
+                  label={m.entry.payee}
+                  field="payee"
+                  invalid={invalid("payee")}
                   onBlur={() => touch("payee")}
-                  aria-invalid={invalid("payee")}
-                data-field="payee"
                 />
               </label>
               <label className="wide">
@@ -462,13 +463,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
           ) : (
             <label className="wide">
               {m.entry.account}
-              <input
-                list="entry-accounts"
+              <SuggestInput
+                options={suggestions.accounts}
                 value={form.account}
-                onChange={(event) => update({ account: event.target.value })}
+                onChange={(account) => update({ account })}
+                label={m.entry.account}
+                field="account"
+                invalid={invalid("account")}
                 onBlur={() => touch("account")}
-                aria-invalid={invalid("account")}
-                data-field="account"
               />
             </label>
           )}
@@ -515,13 +517,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
               </label>
               <label>
                 {m.entry.currency}
-                <input
-                  list="entry-currencies"
+                <SuggestInput
+                  options={suggestions.currencies}
                   value={form.currency}
-                  onChange={(event) => update({ currency: event.target.value })}
+                  onChange={(currency) => update({ currency })}
+                  label={m.entry.currency}
+                  field="currency"
+                  invalid={invalid("currency")}
                   onBlur={() => touch("currency")}
-                  aria-invalid={invalid("currency")}
-                data-field="currency"
                 />
               </label>
             </>
@@ -543,16 +546,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                 {form.postings.map((posting, index) => (
                   <tr key={index}>
                     <td>
-                      <input
-                        list="entry-accounts"
-                        aria-label={`${m.entry.account} ${index + 1}`}
+                      <SuggestInput
+                        options={suggestions.accounts}
                         value={posting.account}
-                        onChange={(event) =>
-                          updatePosting(index, { account: event.target.value })
-                        }
+                        onChange={(account) => updatePosting(index, { account })}
+                        label={`${m.entry.account} ${index + 1}`}
+                        field={`account:${index}`}
+                        invalid={invalid(`account:${index}`)}
                         onBlur={() => touch(`account:${index}`)}
-                        aria-invalid={invalid(`account:${index}`)}
-                data-field={`account:${index}`}
                       />
                     </td>
                     <td>
@@ -569,16 +570,16 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                       />
                     </td>
                     <td>
-                      <input
-                        list="entry-currencies"
-                        aria-label={`${m.entry.currency} ${index + 1}`}
+                      <SuggestInput
+                        options={suggestions.currencies}
                         value={posting.currency}
-                        onChange={(event) =>
-                          updatePosting(index, { currency: event.target.value })
+                        onChange={(currency) =>
+                          updatePosting(index, { currency })
                         }
+                        label={`${m.entry.currency} ${index + 1}`}
+                        field={`currency:${index}`}
+                        invalid={invalid(`currency:${index}`)}
                         onBlur={() => touch(`currency:${index}`)}
-                        aria-invalid={invalid(`currency:${index}`)}
-                data-field={`currency:${index}`}
                       />
                     </td>
                     <td>
@@ -714,26 +715,5 @@ function Outcome({
         ))}
       </ul>
     </div>
-  );
-}
-
-/** 候補は datalist で出す。打ちながら絞れて、候補に無い名前も書ける。 */
-function Datalists({ suggestions }: { suggestions: EntrySuggestions }) {
-  const lists: [string, string[]][] = [
-    ["entry-accounts", suggestions.accounts],
-    ["entry-currencies", suggestions.currencies],
-    ["entry-payees", suggestions.payees],
-  ];
-
-  return (
-    <>
-      {lists.map(([id, values]) => (
-        <datalist key={id} id={id}>
-          {values.map((value) => (
-            <option key={value} value={value} />
-          ))}
-        </datalist>
-      ))}
-    </>
   );
 }
