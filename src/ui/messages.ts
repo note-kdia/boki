@@ -40,7 +40,10 @@ const en = {
     name: "Name",
     remoteUrl: "Remote URL",
     create: "Create",
+    creating: "Creating…",
     clone: "Clone",
+    cloning: "Cloning…",
+    cancel: "Cancel",
     empty: "That address has no ledger in it.",
   },
   journal: {
@@ -246,7 +249,10 @@ const ja: Messages = {
     name: "台帳の名前",
     remoteUrl: "リモートの URL",
     create: "作る",
+    creating: "作っています…",
     clone: "clone",
+    cloning: "clone しています…",
+    cancel: "キャンセル",
     empty: "その URL に台帳がありません。",
   },
   journal: {

@@ -207,3 +207,65 @@ option "operating_currency" "JPY"
   const menu = screen.getByRole("list", { name: "台帳を切り替える" });
   expect(within(menu).getByRole("button", { name: "家計簿" })).toBeTruthy();
 });
+
+it("clone に失敗したら、窓は開いたままで理由が出る", async () => {
+  const registry = await openLedgerRegistry();
+  const [household] = await registry.list();
+  await registry.select(household.id);
+  registry.close();
+
+  const files: Record<string, FileMap> = {
+    [household.id]: { "main.beancount": HOUSEHOLD },
+  };
+
+  render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <LedgerProvider
+        open={(id) =>
+          openTestLedger({
+            name: `fail-${id}`,
+            files: files[id],
+            entryPoint: files[id] === undefined ? undefined : "main.beancount",
+            openHistory:
+              files[id] === undefined
+                ? (fs) => ({
+                    ...openRepository(fs),
+                    clone: () =>
+                      Promise.resolve({
+                        status: "unreachable",
+                        reason: "Failed to fetch",
+                      }),
+                  })
+                : undefined,
+          })
+        }
+      >
+        <App />
+      </LedgerProvider>
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
+  fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
+  fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
+  fireEvent.change(screen.getByLabelText("リモートの URL"), {
+    target: { value: "http://git.example/nowhere.git" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "clone" }));
+
+  expect(
+    await screen.findByText(
+      "リモートリポジトリに接続できませんでした。Failed to fetch",
+    ),
+  ).toBeTruthy();
+  // 窓は開いたまま。URL を直してやり直せる
+  expect(screen.getByLabelText("リモートの URL")).toBeTruthy();
+
+  // 開いている台帳は家計簿のまま。作りかけは残らない
+  expect(screen.getByRole("button", { name: "家計簿" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+  fireEvent.click(screen.getByRole("button", { name: "家計簿" }));
+  const menu = screen.getByRole("list", { name: "台帳を切り替える" });
+  // URL から採った仮の名前 (nowhere) の台帳は、登録簿に残っていない
+  expect(within(menu).queryByRole("button", { name: "nowhere" })).toBeNull();
+});

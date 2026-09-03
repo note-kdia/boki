@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { useMessages } from "../ui/useMessages";
 import { useLedger } from "./ledgerContext";
+import { NewLedgerDialog } from "./NewLedgerDialog";
 
 /**
  * 台帳の切り替え。見出し (台帳の題名) を押すと、この端末にある台帳が並ぶ。
@@ -15,20 +16,15 @@ export function LedgerSwitcher({ title }: { title: string }) {
   const m = useMessages();
 
   const [open, setOpen] = useState(false);
-  // 台帳を増やしているあいだは、一覧の代わりに入力欄を出す
+  // 台帳を増やすときは、一覧ではなく窓で訊く
   const [adding, setAdding] = useState(false);
-  const [source, setSource] = useState<"here" | "remote">("here");
-  const [value, setValue] = useState("");
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   // 外を押すか Escape で閉じる。開いているあいだだけ見張る
   useEffect(() => {
     if (!open) return;
 
-    const close = () => {
-      setOpen(false);
-      setAdding(false);
-    };
+    const close = () => setOpen(false);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -50,30 +46,6 @@ export function LedgerSwitcher({ title }: { title: string }) {
     ledgers.select(id).catch(fail);
   };
 
-  /** ここに作るか、リモートから引いてくるか。どちらも台帳が一つ増える。 */
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    const text = value.trim();
-    setOpen(false);
-    setAdding(false);
-    setProblem(undefined);
-    setValue("");
-
-    if (source === "here") {
-      ledgers.create(text).catch(fail);
-      return;
-    }
-    ledgers
-      .clone(text)
-      .then((outcome) => {
-        if (outcome.status === "empty") setProblem(m.ledgers.empty);
-        else if (outcome.status === "unreachable") {
-          setProblem(m.git.unreachable(outcome.reason));
-        }
-      })
-      .catch(fail);
-  };
-
   return (
     <div
       className="ledger-switcher"
@@ -92,68 +64,34 @@ export function LedgerSwitcher({ title }: { title: string }) {
         </button>
       </h1>
 
-      {open &&
-        (adding ? (
-          <form className="ledger-menu ledger-new" onSubmit={add}>
-            <div className="toggles">
+      {open && (
+        <ul className="ledger-menu" aria-label={m.ledgers.switch}>
+          {ledgers.entries.map((entry) => (
+            <li key={entry.id}>
               <button
                 type="button"
-                className="toggle"
-                aria-pressed={source === "here"}
-                onClick={() => setSource("here")}
+                aria-current={entry.id === ledgers.current}
+                onClick={() => choose(entry.id)}
               >
-                {m.ledgers.here}
-              </button>
-              <button
-                type="button"
-                className="toggle"
-                aria-pressed={source === "remote"}
-                onClick={() => setSource("remote")}
-              >
-                {m.ledgers.fromRemote}
-              </button>
-            </div>
-            <div className="ledger-new-row">
-              <label>
-                {source === "here" ? m.ledgers.name : m.ledgers.remoteUrl}
-                <input
-                  type={source === "here" ? "text" : "url"}
-                  value={value}
-                  autoFocus
-                  // 台帳の名前も URL も、覚えさせたい類のものではない。
-                  // パスワードマネージャが割り込まないよう、それぞれの印を置く
-                  autoComplete="off"
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-form-type="other"
-                  onChange={(event) => setValue(event.target.value)}
-                />
-              </label>
-              <button type="submit" disabled={value.trim() === ""}>
-                {source === "here" ? m.ledgers.create : m.ledgers.clone}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <ul className="ledger-menu" aria-label={m.ledgers.switch}>
-            {ledgers.entries.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  aria-current={entry.id === ledgers.current}
-                  onClick={() => choose(entry.id)}
-                >
-                  {entry.name}
-                </button>
-              </li>
-            ))}
-            <li className="ledger-menu-divider">
-              <button type="button" onClick={() => setAdding(true)}>
-                {m.ledgers.new}
+                {entry.name}
               </button>
             </li>
-          </ul>
-        ))}
+          ))}
+          <li className="ledger-menu-divider">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setAdding(true);
+              }}
+            >
+              {m.ledgers.new}
+            </button>
+          </li>
+        </ul>
+      )}
+
+      {adding && <NewLedgerDialog onClose={() => setAdding(false)} />}
 
       {problem !== undefined && <p className="notice error">{problem}</p>}
     </div>
