@@ -86,7 +86,10 @@ describe("送り先に届かないとき", () => {
 
   it("git ではないものが応えたときも、届かなかったこととして返る", async () => {
     // URL を打ち間違えて、ただの Web ページに当たった場合
-    const store = await openStore(freshName(), respondWith("<html>ray</html>"));
+    const store = await openStore(
+      freshName(),
+      serving("<html>ray</html>", "text/html"),
+    );
     await store.write("main.beancount", LEDGER);
     await store.history.setRemote("https://ledger.example/");
 
@@ -99,8 +102,48 @@ describe("送り先に届かないとき", () => {
   });
 });
 
-/** git ではない応答を返す口。 */
-function respondWith(html: string): HttpClient {
+describe("リモートが先に進んでいるとき", () => {
+  it("こちらの知らないコミットを持っていたら、push は弾かれたことになる", async () => {
+    // 別の端末が既に push したあと。そのコミットは手元の履歴には無い
+    const store = await openStore(
+      freshName(),
+      advertising("54cd2a2f699a64f050088361f359cb931736ed2c"),
+    );
+    await store.write("main.beancount", LEDGER);
+    await store.history.setRemote(DESTINATION);
+
+    // oid をそのまま見せるのではなく、分岐として扱う
+    expect(await store.history.push()).toEqual({ status: "rejected" });
+  });
+});
+
+/** 手元の知らないコミットを main に持っているリモートを演じる口。 */
+function advertising(oid: string): HttpClient {
+  const capabilities = "report-status side-band-64k object-format=sha1";
+  const advertisement = [
+    packet("# service=git-receive-pack\n"),
+    FLUSH,
+    packet(`${oid} refs/heads/main\0${capabilities}\n`),
+    FLUSH,
+  ].join("");
+
+  return serving(
+    advertisement,
+    "application/x-git-receive-pack-advertisement",
+  );
+}
+
+/** pkt-line 一つ。長さを四桁の十六進で頭に付ける git の決まり。 */
+function packet(payload: string): string {
+  const length = new TextEncoder().encode(payload).length + 4;
+  return `${length.toString(16).padStart(4, "0")}${payload}`;
+}
+
+/** pkt-line の切れ目。 */
+const FLUSH = "0000";
+
+/** 決まった中身をそのまま返す口。 */
+function serving(body: string, contentType: string): HttpClient {
   return {
     request: ({ url, method = "GET" }) =>
       Promise.resolve({
@@ -108,9 +151,9 @@ function respondWith(html: string): HttpClient {
         method,
         statusCode: 200,
         statusMessage: "OK",
-        headers: { "content-type": "text/html" },
+        headers: { "content-type": contentType },
         body: (async function* () {
-          yield new TextEncoder().encode(html);
+          yield new TextEncoder().encode(body);
         })(),
       }),
   };

@@ -216,6 +216,12 @@ function describePushFailure(error: unknown): PushOutcome {
     return { status: "rejected" };
   }
 
+  // 相手が、こちらの知らないコミットを持っている。共通の祖先を探す途中で
+  // その object を引けずに終わるので、oid を見せずに分岐として扱う
+  if (code === "NotFoundError" && isOid(whatOf(error))) {
+    return { status: "rejected" };
+  }
+
   // HttpError は 2xx 以外の応答、SmartHttpError は git ではないものが応えた
   // とき (URL の打ち間違い)、TypeError は fetch 自体が通らなかったとき
   // (相手が落ちている、CORS のヘッダが返らない)
@@ -228,6 +234,17 @@ function describePushFailure(error: unknown): PushOutcome {
   }
 
   throw error;
+}
+
+/** `NotFoundError` が引けなかったもの。object の oid か、ref の名前が入る。 */
+function whatOf(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const { data } = error as { data?: { what?: unknown } };
+  return typeof data?.what === "string" ? data.what : undefined;
+}
+
+function isOid(what: string | undefined): boolean {
+  return what !== undefined && /^[0-9a-f]{40}$/.test(what);
 }
 
 function codeOf(error: unknown): string | undefined {
