@@ -645,6 +645,28 @@ describe("残高を調整する", () => {
     );
   });
 
+  it("補填元も、勘定科目の候補から選べる", async () => {
+    await openForm();
+
+    chooseKind("残高調整");
+    fillHead("2025-01-01", "Assets:Bank:Yucho");
+    // 勘定科目の欄から離れる。出しっぱなしの候補と混ざらないように
+    fireEvent.blur(screen.getByLabelText("勘定科目"));
+
+    const source = screen.getByLabelText("補填元");
+    fireEvent.change(source, { target: { value: "salary" } });
+    expect(suggested()).toEqual(["Income:Salary"]);
+
+    fireEvent.keyDown(source, { key: "ArrowDown" });
+    fireEvent.keyDown(source, { key: "Enter" });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "2025-01-01 pad Assets:Bank:Yucho Income:Salary",
+    );
+  });
+
   it("補填元が空のままでは書かせない", async () => {
     await openForm();
 

@@ -511,13 +511,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
           {form.kind === "pad" && (
           <label className="wide">
             {m.entry.source}
-            <input
-              list="entry-accounts"
+            <SuggestInput
+              options={suggestions.accounts}
               value={form.source}
-              onChange={(event) => update({ source: event.target.value })}
+              onChange={(source) => update({ source })}
+              label={m.entry.source}
+              field="source"
+              invalid={invalid("source")}
               onBlur={() => touch("source")}
-              aria-invalid={invalid("source")}
-                data-field="source"
             />
           </label>
         )}
