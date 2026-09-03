@@ -37,7 +37,7 @@ function SnapshotReadout() {
 }
 
 function renderApp(open: typeof openTestLedger, name?: string) {
-  const opener = name === undefined ? open : () => open({ name });
+  const opener = () => (name === undefined ? open() : open({ name }));
   return render(
     <LedgerProvider open={opener}>
       <MemoryRouter initialEntries={["/editor"]}>

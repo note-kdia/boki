@@ -15,8 +15,9 @@ export type LedgerResources = {
   cache: LedgerCacheStore;
 };
 
-export function openLedgerResources(): Promise<LedgerResources> {
-  return Promise.all([openFileStore(), openLedgerCache()]).then(
+/** 台帳の id で開く。id は保存領域の名前になる (`storage/ledgers.ts`)。 */
+export function openLedgerResources(id: string): Promise<LedgerResources> {
+  return Promise.all([openFileStore(id), openLedgerCache(id)]).then(
     ([files, cache]) => ({ client: spawnLedgerClient(), files, cache }),
   );
 }

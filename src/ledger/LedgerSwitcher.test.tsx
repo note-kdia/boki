@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { expect, it } from "vitest";
+
+import { App } from "../App";
+import { openLedgerRegistry } from "../storage/ledgers";
+import { openTestLedger } from "../test/ledgerHarness";
+import { LedgerProvider } from "./LedgerProvider";
+import type { FileMap } from "./rustledger";
+
+/**
+ * 台帳の切り替え。家計簿と屋号の帳簿を、見出しから行き来する。
+ *
+ * 台帳ごとに保存領域が分かれているので、切り替えると仕訳帳の中身も題名も
+ * 入れ替わる。
+ */
+
+const HOUSEHOLD = `option "title" "家計簿"
+option "operating_currency" "JPY"
+
+1999-01-01 custom "ray-option" "language" "ja"
+
+2025-01-01 open Assets:Cash JPY
+2025-01-01 open Expenses:Food JPY
+
+2025-01-05 * "食堂" "昼食"
+  Expenses:Food   800 JPY
+  Assets:Cash
+`;
+
+const BUSINESS = `option "title" "屋号の帳簿"
+option "operating_currency" "JPY"
+
+1999-01-01 custom "ray-option" "language" "ja"
+
+2025-01-01 open Assets:Bank JPY
+2025-01-01 open Income:Work JPY
+
+2025-02-01 * "取引先" "報酬"
+  Assets:Bank    50000 JPY
+  Income:Work
+`;
+
+it("見出しから、もう一つの台帳に切り替えられる", async () => {
+  // 二つ目の台帳を持っている端末
+  const registry = await openLedgerRegistry();
+  const [household] = await registry.list();
+  await registry.select(household.id);
+  const business = await registry.add("屋号の帳簿");
+  registry.close();
+
+  const files: Record<string, FileMap> = {
+    [household.id]: { "main.beancount": HOUSEHOLD },
+    [business.id]: { "main.beancount": BUSINESS },
+  };
+
+  render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <LedgerProvider
+        open={(id) =>
+          openTestLedger({
+            name: `switch-${id}`,
+            files: files[id],
+            entryPoint: "main.beancount",
+          })
+        }
+      >
+        <App />
+      </LedgerProvider>
+    </MemoryRouter>,
+  );
+
+  // 開いているのは家計簿。見出しに題名が出て、仕訳帳にその取引がある
+  fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
+  expect(await screen.findByText("昼食")).toBeTruthy();
+
+  const menu = screen.getByRole("list", { name: "台帳を切り替える" });
+  fireEvent.click(within(menu).getByRole("button", { name: "屋号の帳簿" }));
+
+  // 題名も仕訳帳も、もう一つの台帳のものに入れ替わる
+  expect(await screen.findByText("報酬")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "屋号の帳簿" })).toBeTruthy();
+  expect(screen.queryByText("昼食")).toBeNull();
+});

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
+import {
+  openLedgerRegistry,
+  type LedgerEntry,
+  type LedgerRegistry,
+} from "../storage/ledgers";
 import type { LedgerContextValue } from "./ledgerContext";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
@@ -44,7 +49,8 @@ type Git = LedgerContextValue["git"];
 
 export type LedgerProviderProps = {
   children: ReactNode;
-  open?: () => Promise<LedgerResources>;
+  /** 台帳の id を受け取って開く。テストからは同じ形の別物を差し込む。 */
+  open?: (id: string) => Promise<LedgerResources>;
 };
 
 export function LedgerProvider({
@@ -52,6 +58,10 @@ export function LedgerProvider({
   open = openLedgerResources,
 }: LedgerProviderProps) {
   const [state, setState] = useState<LedgerState>({ status: "loading" });
+  // この端末にある台帳と、いま開いているもの。読み込みはこれが決まってから。
+  const [entries, setEntries] = useState<LedgerEntry[]>([]);
+  const [current, setCurrent] = useState<string | undefined>(undefined);
+  const registry = useRef<LedgerRegistry | undefined>(undefined);
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
   const inspect = useRef<Check | undefined>(undefined);
@@ -59,12 +69,38 @@ export function LedgerProvider({
   const ask = useRef<Ask | undefined>(undefined);
   const repository = useRef<Git | undefined>(undefined);
 
+  // 登録簿を開くのは一度だけ。ここで「いまどれを開くか」が決まる。
   useEffect(() => {
+    let cancelled = false;
+    let opened: LedgerRegistry | undefined;
+
+    const started = (async () => {
+      const ledgers = await openLedgerRegistry();
+      opened = ledgers;
+      if (cancelled) return;
+      registry.current = ledgers;
+      setEntries(await ledgers.list());
+      setCurrent(await ledgers.current());
+    })();
+
+    started.catch((error: unknown) => {
+      if (!cancelled) setState({ status: "failed", message: describe(error) });
+    });
+
+    return () => {
+      cancelled = true;
+      registry.current = undefined;
+      void started.catch(() => undefined).finally(() => opened?.close());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (current === undefined) return;
     let cancelled = false;
     let opened: LedgerResources | undefined;
 
     const started = (async () => {
-      const resources = await open();
+      const resources = await open(current);
       opened = resources;
       const { client, files, cache } = resources;
 
@@ -148,6 +184,15 @@ export function LedgerProvider({
 
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+
+      // 一覧に出す名前は、開いて分かった題名で覚え直す
+      const title = snapshot.options.title;
+      const ledgers = registry.current;
+      if (typeof title === "string" && title !== "" && ledgers !== undefined) {
+        await ledgers.rename(current, title);
+        if (!cancelled) setEntries(await ledgers.list());
+      }
+
       return scheduler;
     })();
 
@@ -170,7 +215,7 @@ export function LedgerProvider({
           if (opened) closeLedgerResources(opened);
         });
     };
-  }, [open]);
+  }, [open, current]);
 
   /** 読み込みが済んでいれば git の操作。まだなら断る。 */
   const loaded = (): Git => {
@@ -185,6 +230,20 @@ export function LedgerProvider({
     <LedgerContext
       value={{
         state,
+        ledgers: {
+          entries,
+          current,
+          select: async (id) => {
+            const ledgers = registry.current;
+            if (ledgers === undefined) {
+              throw new Error("The ledgers are not loaded yet, so none can be opened");
+            }
+            await ledgers.select(id);
+            // 開き直しは current の変化が引き起こす
+            setState({ status: "loading" });
+            setCurrent(id);
+          },
+        },
         save: async (path, content) => {
           const apply = rebuild.current;
           if (apply === undefined) {

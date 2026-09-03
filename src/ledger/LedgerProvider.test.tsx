@@ -41,7 +41,7 @@ function LedgerReadout({ edit }: { edit?: { path: string; content: string } }) {
 describe("台帳を画面に配る", () => {
   it("初回起動では、サンプル家計簿が投入されて仕訳帳を描ける状態になる", async () => {
     render(
-      <LedgerProvider open={openTestLedger}>
+      <LedgerProvider open={() => openTestLedger()}>
         <LedgerReadout />
       </LedgerProvider>,
     );
@@ -95,7 +95,7 @@ describe("台帳を画面に配る", () => {
 
   it("編集を保存すると、組み直された台帳が画面に反映される", async () => {
     render(
-      <LedgerProvider open={openTestLedger}>
+      <LedgerProvider open={() => openTestLedger()}>
         <LedgerReadout
           edit={{
             path: SAMPLE_ENTRY_POINT,
@@ -121,7 +121,7 @@ describe("台帳を画面に配る", () => {
 
   it("編集で台帳が壊れても、仕訳帳は描けたまま誤りが伝わる", async () => {
     render(
-      <LedgerProvider open={openTestLedger}>
+      <LedgerProvider open={() => openTestLedger()}>
         <LedgerReadout
           edit={{
             path: SAMPLE_ENTRY_POINT,

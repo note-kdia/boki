@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { useLedger } from "./ledger/ledgerContext";
+import { LedgerSwitcher } from "./ledger/LedgerSwitcher";
 import { useRayOptions } from "./ledger/useRayOptions";
 import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
@@ -34,7 +35,7 @@ export function App() {
   return (
     <div className="app">
       <header className="app-side">
-        <h1>{snapshot?.options.title ?? "ray"}</h1>
+        <LedgerSwitcher title={snapshot?.options.title ?? "ray"} />
         {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
         <nav>
           <div className="nav-group">

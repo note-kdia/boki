@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { LedgerEntry } from "../storage/ledgers";
 import type {
   FetchOutcome,
   GitStatus,
@@ -58,6 +59,15 @@ export type LedgerContextValue = {
     line: number,
     character: number,
   ): Promise<EditorCompletionResult>;
+  /**
+   * この端末にある台帳と、その切り替え。台帳を選ぶことは、台帳を開き直すこと。
+   */
+  ledgers: {
+    entries: LedgerEntry[];
+    /** いま開いている台帳の id。読み込みが済むまでは undefined。 */
+    current: string | undefined;
+    select(id: string): Promise<void>;
+  };
   /**
    * 台帳の git。画面から叩ける操作を、git の単位のまま配る。
    *

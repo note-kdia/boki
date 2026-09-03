@@ -30,6 +30,10 @@ const en = {
   status: {
     loading: "Loading…",
   },
+  ledgers: {
+    /** 見出しを押すと、この端末にある台帳が並ぶ。 */
+    switch: "Switch ledger",
+  },
   journal: {
     /** 一覧の頭に出す桁の名前。 */
     columns: {
@@ -224,6 +228,9 @@ const ja: Messages = {
   },
   status: {
     loading: "読み込み中…",
+  },
+  ledgers: {
+    switch: "台帳を切り替える",
   },
   journal: {
     columns: {
