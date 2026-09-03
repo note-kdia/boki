@@ -22,7 +22,7 @@ import { OptionsPage } from "./options/OptionsPage";
  */
 
 export function App() {
-  const { state } = useLedger();
+  const { state, git } = useLedger();
   const { options } = useRayOptions();
   const m = useMessages();
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
@@ -54,7 +54,25 @@ export function App() {
             </NavLink>
           </div>
           <div className="nav-group">
-            <NavLink to="/git">{m.nav.git}</NavLink>
+            <NavLink to="/git">
+              {m.nav.git}
+              {git.tracking !== undefined && (
+                <span
+                  className="tracking"
+                  title={m.git.trackingLabel(
+                    git.tracking.ahead,
+                    git.tracking.behind,
+                  )}
+                >
+                  <span data-some={git.tracking.ahead > 0}>
+                    ↑{git.tracking.ahead}
+                  </span>
+                  <span data-some={git.tracking.behind > 0}>
+                    ↓{git.tracking.behind}
+                  </span>
+                </span>
+              )}
+            </NavLink>
             <NavLink to="/options">{m.nav.options}</NavLink>
           </div>
         </nav>

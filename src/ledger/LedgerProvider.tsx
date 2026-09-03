@@ -12,7 +12,7 @@ import {
   type LedgerEntry,
   type LedgerRegistry,
 } from "../storage/ledgers";
-import type { CloneOutcome } from "../storage/repository";
+import type { CloneOutcome, GitStatus } from "../storage/repository";
 import type { LedgerContextValue } from "./ledgerContext";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
@@ -51,8 +51,12 @@ type Complete = (
 /** 台帳に BQL を投げる処理。読み込みが済んでから差し込まれる。 */
 type Ask = (queryString: string) => Promise<QueryResult>;
 
-/** git の操作。読み込みが済んでから差し込まれる。 */
-type Git = LedgerContextValue["git"];
+/**
+ * git の操作。読み込みが済んでから差し込まれる。
+ *
+ * 進み遅れ (`tracking`) はここではなく画面に配る値なので、操作の側は持たない。
+ */
+type GitOps = Omit<LedgerContextValue["git"], "tracking">;
 
 export type LedgerProviderProps = {
   children: ReactNode;
@@ -68,13 +72,14 @@ export function LedgerProvider({
   // この端末にある台帳と、いま開いているもの。読み込みはこれが決まってから。
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [current, setCurrent] = useState<string | undefined>(undefined);
+  const [tracking, setTracking] = useState<GitStatus["tracking"]>(undefined);
   const registry = useRef<LedgerRegistry | undefined>(undefined);
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
   const inspect = useRef<Check | undefined>(undefined);
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
-  const repository = useRef<Git | undefined>(undefined);
+  const repository = useRef<GitOps | undefined>(undefined);
 
   // 登録簿を開くのは一度だけ。ここで「いまどれを開くか」が決まる。
   useEffect(() => {
@@ -140,6 +145,7 @@ export function LedgerProvider({
       const scheduler = createRebuildScheduler(build);
       rebuild.current = async (path, content) => {
         await files.write(path, content);
+        countAgain();
         // 組み直しの入力は、常に保存済みのテキスト全体から作り直す
         const snapshot = await scheduler.request(await readAll(), entryPoint);
         if (!cancelled) setState({ status: "ready", snapshot, files: latest });
@@ -152,10 +158,24 @@ export function LedgerProvider({
         client.complete(source, line, character);
       ask.current = (queryString) => client.query(queryString);
 
+      /**
+       * 左の柱に出す進み遅れを読み直す。見せるためだけのものなので、読めなく
+       * ても止めない (台帳そのものの誤りは、git の画面が知らせる)。
+       */
+      const countAgain = () => {
+        files.history
+          .status()
+          .then((status) => {
+            if (!cancelled) setTracking(status.tracking);
+          })
+          .catch((error: unknown) => console.error(error));
+      };
+
       // 働く木が動いたら、そのテキストで組み直す
       const refresh = async () => {
         const snapshot = await scheduler.request(await readAll(), entryPoint);
         if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+        countAgain();
       };
 
       repository.current = {
@@ -173,7 +193,9 @@ export function LedgerProvider({
         },
         commit: async (message) => {
           await files.history.stage();
-          return await files.history.commit(message);
+          const oid = await files.history.commit(message);
+          countAgain();
+          return oid;
         },
         discard: async (path) => {
           await files.history.discard(path);
@@ -181,13 +203,21 @@ export function LedgerProvider({
         },
         getRemote: () => files.history.getRemote(),
         setRemote: (url) => files.history.setRemote(url),
-        fetch: () => files.history.fetch(),
+        fetch: async () => {
+          const outcome = await files.history.fetch();
+          countAgain();
+          return outcome;
+        },
         pull: async () => {
           const outcome = await files.history.pull();
           await refresh();
           return outcome;
         },
-        push: () => files.history.push(),
+        push: async () => {
+          const outcome = await files.history.push();
+          countAgain();
+          return outcome;
+        },
         mergeAbort: async () => {
           await files.history.mergeAbort();
           await refresh();
@@ -196,6 +226,7 @@ export function LedgerProvider({
 
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+      countAgain();
 
       // 一覧に出す名前は、開いて分かった題名で覚え直す
       const title = snapshot.options.title;
@@ -230,7 +261,7 @@ export function LedgerProvider({
   }, [open, current]);
 
   /** 読み込みが済んでいれば git の操作。まだなら断る。 */
-  const loaded = (): Git => {
+  const loaded = (): GitOps => {
     const ops = repository.current;
     if (ops === undefined) {
       throw new Error("The ledger is not loaded yet, so git is not available");
@@ -253,6 +284,7 @@ export function LedgerProvider({
             await ledgers.select(id);
             // 開き直しは current の変化が引き起こす
             setState({ status: "loading" });
+            setTracking(undefined);
             setCurrent(id);
           },
           create: async (name) => {
@@ -345,6 +377,7 @@ export function LedgerProvider({
           return await list(source, line, character);
         },
         git: {
+          tracking,
           status: () => loaded().status(),
           log: () => loaded().log(),
           restore: (oid) => loaded().restore(oid),

@@ -115,6 +115,8 @@ body {
 
 .app-side a {
   /* 押せる場所を文字の周りまで広げる。左端は文字で揃えたいので余白の分だけ戻す */
+  display: flex;
+  align-items: baseline;
   margin: 0 -0.4rem;
   padding: 0.2rem 0.4rem;
   border-radius: 4px;
@@ -170,8 +172,34 @@ body {
   }
 }
 
+/*
+ * origin との進み遅れ。送っていない分 (↑) と取り込んでいない分 (↓) を、
+ * git の行き先の右端に添える。0 のほうは薄く置く。
+ */
+.tracking {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  /* 行き先の名前の長さに関わらず、柱の右端で揃える */
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 桁が増えても ↓ の位置が動かないよう、数字は桁を取って右に寄せる */
+.tracking span {
+  min-width: 1.1rem;
+  text-align: right;
+  color: var(--muted);
+}
+
+.tracking span[data-some="true"] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
 .count-badge {
-  margin-left: 0.35rem;
+  margin-left: auto;
   padding: 0 0.4rem;
   border-radius: 999px;
   background: var(--error);

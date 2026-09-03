@@ -88,6 +88,11 @@ export type LedgerContextValue = {
    * ここを通ると台帳も組み直される。競合マーカーが入っていても画面は描ける。
    */
   git: {
+    /**
+     * origin との進み遅れ。左の柱に出す目印で、git の操作のたびに読み直す。
+     * まだ一度も fetch していなければ undefined。
+     */
+    tracking: GitStatus["tracking"];
     status(): Promise<GitStatus>;
     log(): Promise<LedgerCommit[]>;
     /** ある時点に戻す。戻すこと自体もコミットなので、戻しすぎたらまた戻せる。 */

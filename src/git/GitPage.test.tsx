@@ -259,3 +259,27 @@ describe("コミットされていない変更", () => {
     expect(committed).toHaveBeenCalledWith("fix the amount");
   });
 });
+
+describe("origin との進み遅れ", () => {
+  it("左の柱の Git に、送っていない分と取り込んでいない分が出る", async () => {
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      status: () =>
+        Promise.resolve({
+          changes: [],
+          conflicts: [],
+          merging: undefined,
+          tracking: { ahead: 2, behind: 0 },
+        }),
+    }));
+
+    const git = await screen.findByRole("link", { name: /Git/ });
+    expect(git.textContent).toContain("↑2");
+    expect(git.textContent).toContain("↓0");
+
+    // 0 でないほうだけ濃くする
+    const [ahead, behind] = [...git.querySelectorAll("[data-some]")];
+    expect(ahead.getAttribute("data-some")).toBe("true");
+    expect(behind.getAttribute("data-some")).toBe("false");
+  });
+});
