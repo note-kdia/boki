@@ -137,3 +137,8 @@ fs に載せることで、working tree が本当にあるので isomorphic-git 
   同期は git CLI なり何なりに任せられて、ray がリモートを持たなくて済む。
   いまは余地として残すだけで、実 fs の実装も、外から書き換えられた台帳を
   読み直す仕組みも作らない。
+
+## 参考
+
+- gitのUIとしては、VSCode, GitHub Desktopを参考にする
+- 一般利用者向けのgit隠蔽方式としては、Obsidian git プラグインを参考にする
