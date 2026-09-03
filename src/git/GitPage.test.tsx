@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -131,22 +132,52 @@ describe("リモートリポジトリに push する", () => {
     expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
   });
 
+  it("送れたという知らせは、しばらく出てから消える", async () => {
+    // 実時間は進めたまま、setTimeout だけ手で進められるようにする
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openGitPage((fs) => ({
+        ...openRepository(fs),
+        push: () => Promise.resolve({ status: "pushed", oid: "0123456" }),
+      }));
+
+      register(REMOTE);
+      await waitFor(() => expect(pushButton().disabled).toBe(false));
+      fireEvent.click(pushButton());
+      await screen.findByText(MESSAGES.ja.git.pushed);
+
+      // 読むだけの知らせなので、そのまま置いておかない
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.queryByText(MESSAGES.ja.git.pushed)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Pull で競合したら、直す場所が分かる形で知らせる", async () => {
-    await openGitPage((fs) => ({
-      ...openRepository(fs),
-      pull: () =>
-        Promise.resolve({ status: "conflicted", paths: ["main.beancount"] }),
-    }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openGitPage((fs) => ({
+        ...openRepository(fs),
+        pull: () =>
+          Promise.resolve({ status: "conflicted", paths: ["main.beancount"] }),
+      }));
 
-    register(REMOTE);
-    const pull = () =>
-      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
-    await waitFor(() => expect(pull().disabled).toBe(false));
-    fireEvent.click(pull());
+      register(REMOTE);
+      const pull = () =>
+        screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+      await waitFor(() => expect(pull().disabled).toBe(false));
+      fireEvent.click(pull());
 
-    expect(
-      await screen.findByText(MESSAGES.ja.git.conflicted(["main.beancount"])),
-    ).toBeTruthy();
+      const message = MESSAGES.ja.git.conflicted(["main.beancount"]);
+      expect(await screen.findByText(message)).toBeTruthy();
+
+      // 直す手が要る知らせなので、置きっぱなしにする
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.queryByText(message)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Fetch は取ってきたことだけを知らせる", async () => {
