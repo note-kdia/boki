@@ -6,8 +6,8 @@
 ## 方針
 
 - 台帳ファイルをgit管理にする - done
-- リモートgitリポジトリとの同期を実装する
-- git操作のインターフェースを実装する
+- リモートgitリポジトリとの同期を実装する - done (push / pull)
+- git操作のインターフェースを実装する - いまここ
 - 一般利用者向けのgit隠蔽方式を検討する
 
 ## 記憶の層
@@ -130,12 +130,75 @@ fs に載せることで、working tree が本当にあるので isomorphic-git 
 2. pull と、分岐したときのマージ。二台目の端末が使えるようになる。 — 済
 3. 自動化 (起動時に取り込み、保存が落ち着いたら送る)。
 
+## git の操作をそのまま出す
+
+同期が動いたので、次は口を git に揃える。二段に分ける。
+
+一段目は git の操作そのもの。stage・commit・fetch・merge・pull・push を、git と
+同じ単位で、同じ断り方で持つ。二段目は、それを束ねた ray の振る舞い (保存したら
+add して commit する。いずれ「保存が落ち着いたら push」「開いたら pull」)。
+
+境目は既にある。`repository.ts` が一段目、`fileStore.ts` が二段目で、足りないのは
+一段目に操作が揃っていないこと (status・stage・fetch・merge が commit と pull の
+中に埋まっている) と、git が持つガードが無いことだけ。
+
+### 一段目の口
+
+```
+status()        変更・未解決の競合・途中の merge・origin との進み遅れ
+add / remove    stage
+commit(message) stage されたものをコミットする。MERGE_HEAD があれば親は二つ
+fetch / merge(ref) / mergeAbort / pull / push
+log / readTree / getRemote / setRemote
+discard(path)   working tree のそのファイルを HEAD に戻す
+```
+
+### 断り方は git に合わせる
+
+git 2.52 で実測した挙動。
+
+- 未解決の競合が残っているとき。`Pulling is not possible because you have
+  unmerged files.` で終了コード 128。fetch もしない (origin/main は動かない)。
+  working tree も書き換わらない。
+- 直して `git add` まで済ませ、まだ commit していないとき。
+  `You have not concluded your merge (MERGE_HEAD exists).`
+- 逃げ道は二つ。直して commit して取り込みを完了させるか、`git merge --abort`
+  で取り込む前に戻すか。git status がその二つを案内する。
+
+ray も同じにする。断りは例外ではなく値で返し、文言は画面が作る。ray には index が
+表に出ないので、中断状態は MERGE_HEAD が在ることそのものになる。
+
+### 画面 (VS Code の Source Control に寄せる)
+
+上から順に、
+
+- リモートリポジトリの登録
+- Fetch / Pull / Push と、origin/main との進み遅れ (↓1 ↑2 に当たるもの)
+- Merge Changes — 競合しているファイルと「取り込みをやめる」(merge --abort)
+- Changes — working tree の変更、メッセージ欄と Commit、ファイルごとの
+  「変更を捨てる」
+- ログ — oid・メッセージ・日時・HEAD・Restore
+
+VS Code と違えるところが三つ。stage の節は出さない (口としては持つ)。Commit は
+変更をまとめて拾う (`git commit -a` に当たる)。差分は出さず、ファイルを押したら
+エディタで開く。
+
+通常運転では Merge Changes も Changes も空で、画面はリモートの状態とログだけに
+なる。節が現れるのは、競合したときと、コミットに失敗したとき。
+
+### 段取り
+
+1. 一段目を揃える。振る舞いは変えず、いまのテストが緑のままであることが完了条件。
+2. ガードを入れる。競合中の pull と merge を断る。
+3. 画面を四つの節に組み直す。
+4. 二段目の自動化 (開いたら pull、保存が落ち着いたら push)。
+
 ## 今回やらないこと
 
 - 認証。送り先を閉じた場所に置くことで代える。外へ出すときに、トークンを
   どこに預けるかを決める (台帳には書かない)。
 - 差分の表示。まず一覧と復元だけで、復旧はできる。戻しすぎたらまた戻せる。
-- ブランチ・マージ。一本の履歴しか作らない。
+- ブランチ。枝は main 一本だけ作る (取り込みで merge のコミットはできる)。
 - Tauri。ただし将来そうしたときに、利用者に見せるフォルダそのものを台帳とし、
   その中の `.git` を本物として扱えるように、fs を境界にしておく。そうなれば
   同期は git CLI なり何なりに任せられて、ray がリモートを持たなくて済む。
