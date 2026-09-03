@@ -948,7 +948,11 @@ button.row:hover {
 }
 
 .remote input,
-.remote button {
+.remote button,
+.git-bar button,
+.file-changes button,
+.git-commit input,
+.git-commit button {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -957,8 +961,66 @@ button.row:hover {
   font: inherit;
 }
 
-.remote button:disabled {
+.remote button:disabled,
+.git-bar button:disabled,
+.file-changes button:disabled,
+.git-commit button:disabled {
   color: var(--muted);
+}
+
+/* Fetch / Pull / Push と、origin との進み遅れ */
+.git-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+/* 競合・変更・ログの節。VS Code の Source Control と同じ並び */
+.git-section {
+  padding-top: 0.75rem;
+}
+
+.git-section h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.file-changes {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.file-changes li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A / M / D。git status --short と同じ一文字 */
+.change-kind {
+  width: 1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.file-changes button {
+  margin-left: auto;
+}
+
+.git-commit {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.git-commit input {
+  flex: 1;
 }
 
 /* 履歴 */

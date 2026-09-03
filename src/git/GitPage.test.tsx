@@ -12,6 +12,7 @@ import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { LedgerResources } from "../ledger/ledgerResources";
 import type { FileStoreOptions } from "../storage/fileStore";
+import type { LedgerFs } from "../storage/fs";
 import { openRepository } from "../storage/repository";
 import { openTestLedger } from "../test/ledgerHarness";
 
@@ -153,6 +154,21 @@ describe("リモートリポジトリに push する", () => {
     ).toBeTruthy();
   });
 
+  it("Fetch は取ってきたことだけを知らせる", async () => {
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      fetch: () => Promise.resolve({ status: "fetched", remote: "0123456" }),
+    }));
+
+    register(REMOTE);
+    const fetch = () =>
+      screen.getByRole("button", { name: "Fetch" }) as HTMLButtonElement;
+    await waitFor(() => expect(fetch().disabled).toBe(false));
+    fireEvent.click(fetch());
+
+    expect(await screen.findByText("リモートを取ってきました。")).toBeTruthy();
+  });
+
   it("リモートに届かないときは、そう知らせるだけで台帳はそのまま", async () => {
     // ネットワークが切れているとき、fetch は TypeError を投げる
     const offline = () =>
@@ -171,5 +187,75 @@ describe("リモートリポジトリに push する", () => {
     // 送れなくても、手元に保存したものはそのまま残っている
     const items = await screen.findAllByRole("listitem");
     expect(items[0].textContent).toContain("modify main.beancount");
+  });
+});
+
+describe("merge の途中", () => {
+  /** 競合したまま止まっている状態を見せる。 */
+  const stuck = (mergeAbort: () => Promise<void>) => (fs: LedgerFs) => ({
+    ...openRepository(fs),
+    status: () =>
+      Promise.resolve({
+        changes: [{ path: "main.beancount", kind: "modified" as const }],
+        conflicts: ["main.beancount"],
+        merging: "c5dac05df99f3fd64ce86ae532921b2ac8be2a7a",
+        tracking: { ahead: 1, behind: 1 },
+      }),
+    mergeAbort,
+  });
+
+  it("競合したファイルが並び、エディタで開ける", async () => {
+    await openGitPage(stuck(() => Promise.resolve()));
+
+    // 節の見出しと、直す場所への行き先が出ている
+    await screen.findByText("Merge の競合");
+    const link = await screen.findByRole("link", { name: "main.beancount" });
+    expect(link.getAttribute("href")).toBe("/editor?file=main.beancount");
+    expect(
+      screen.getByText(
+        "エディタでマーカーを直し、コミットすると merge が完了します。",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("merge をやめると、合わせる前に戻したことが分かる", async () => {
+    const aborted = vi.fn(() => Promise.resolve());
+    await openGitPage(stuck(aborted));
+    vi.stubGlobal("confirm", () => true);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Merge をやめる" }),
+    );
+
+    expect(await screen.findByText("merge をやめました。")).toBeTruthy();
+    expect(aborted).toHaveBeenCalled();
+  });
+});
+
+describe("コミットされていない変更", () => {
+  it("変更を並べ、メッセージを添えてコミットできる", async () => {
+    const committed = vi.fn(() => Promise.resolve("0123456"));
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      status: () =>
+        Promise.resolve({
+          changes: [{ path: "main.beancount", kind: "modified" as const }],
+          conflicts: [],
+          merging: undefined,
+          tracking: undefined,
+        }),
+      commit: committed,
+    }));
+
+    await screen.findByText("変更");
+    expect(screen.getByTitle("変更").textContent).toBe("M");
+
+    fireEvent.change(screen.getByPlaceholderText("メッセージ"), {
+      target: { value: "fix the amount" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Commit" }));
+
+    expect(await screen.findByText("コミットしました。")).toBeTruthy();
+    expect(committed).toHaveBeenCalledWith("fix the amount");
   });
 });

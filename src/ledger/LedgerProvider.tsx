@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isLedgerFile, seedSampleLedger } from "../storage/fileStore";
-import type {
-  LedgerCommit,
-  PullOutcome,
-  PushOutcome,
-} from "../storage/repository";
+import type { LedgerContextValue } from "./ledgerContext";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
   closeLedgerResources,
@@ -43,19 +39,8 @@ type Complete = (
 /** 台帳に BQL を投げる処理。読み込みが済んでから差し込まれる。 */
 type Ask = (queryString: string) => Promise<QueryResult>;
 
-/** 履歴を読み、ある時点に戻す処理。読み込みが済んでから差し込まれる。 */
-type History = {
-  list(): Promise<LedgerCommit[]>;
-  restore(oid: string): Promise<void>;
-};
-
-/** 送り先を決め、そこへ送る処理。読み込みが済んでから差し込まれる。 */
-type Remote = {
-  get(): Promise<string | undefined>;
-  set(url: string): Promise<void>;
-  push(): Promise<PushOutcome>;
-  pull(): Promise<PullOutcome>;
-};
+/** git の操作。読み込みが済んでから差し込まれる。 */
+type Git = LedgerContextValue["git"];
 
 export type LedgerProviderProps = {
   children: ReactNode;
@@ -72,8 +57,7 @@ export function LedgerProvider({
   const inspect = useRef<Check | undefined>(undefined);
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
-  const past = useRef<History | undefined>(undefined);
-  const away = useRef<Remote | undefined>(undefined);
+  const repository = useRef<Git | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,8 +104,15 @@ export function LedgerProvider({
         client.complete(source, line, character);
       ask.current = (queryString) => client.query(queryString);
 
-      past.current = {
-        list: () => files.history.log(),
+      // 働く木が動いたら、そのテキストで組み直す
+      const refresh = async () => {
+        const snapshot = await scheduler.request(await readAll(), entryPoint);
+        if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+      };
+
+      repository.current = {
+        status: () => files.history.status(),
+        log: () => files.history.log(),
         restore: async (oid) => {
           const at = await files.history.readLedger(oid);
           // 戻すのは台帳のテキストだけ。入口ファイルの設定 (ray.json) は今の
@@ -130,22 +121,28 @@ export function LedgerProvider({
             Object.entries(at).filter(([path]) => isLedgerFile(path)),
           );
           await files.replaceAll(text, `restore ${oid.slice(0, 7)}`);
-          const snapshot = await scheduler.request(await readAll(), entryPoint);
-          if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+          await refresh();
         },
-      };
-
-      away.current = {
-        get: () => files.history.getRemote(),
-        set: (url) => files.history.setRemote(url),
-        push: () => files.history.push(),
+        commit: async (message) => {
+          await files.history.stage();
+          return await files.history.commit(message);
+        },
+        discard: async (path) => {
+          await files.history.discard(path);
+          await refresh();
+        },
+        getRemote: () => files.history.getRemote(),
+        setRemote: (url) => files.history.setRemote(url),
+        fetch: () => files.history.fetch(),
         pull: async () => {
           const outcome = await files.history.pull();
-          // 取り込んだテキストで組み直す。競合マーカーが入っていれば、
-          // それは台帳の誤りとして誤りの画面に出る
-          const snapshot = await scheduler.request(await readAll(), entryPoint);
-          if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+          await refresh();
           return outcome;
+        },
+        push: () => files.history.push(),
+        mergeAbort: async () => {
+          await files.history.mergeAbort();
+          await refresh();
         },
       };
 
@@ -161,8 +158,7 @@ export function LedgerProvider({
     return () => {
       cancelled = true;
       rebuild.current = undefined;
-      past.current = undefined;
-      away.current = undefined;
+      repository.current = undefined;
       inspect.current = undefined;
       suggest.current = undefined;
       ask.current = undefined;
@@ -175,6 +171,15 @@ export function LedgerProvider({
         });
     };
   }, [open]);
+
+  /** 読み込みが済んでいれば git の操作。まだなら断る。 */
+  const loaded = (): Git => {
+    const ops = repository.current;
+    if (ops === undefined) {
+      throw new Error("The ledger is not loaded yet, so git is not available");
+    }
+    return ops;
+  };
 
   return (
     <LedgerContext
@@ -201,51 +206,18 @@ export function LedgerProvider({
           }
           return await list(source, line, character);
         },
-        history: {
-          list: async () => {
-            const past_ = past.current;
-            if (past_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so the history cannot be read");
-            }
-            return await past_.list();
-          },
-          restore: async (oid) => {
-            const past_ = past.current;
-            if (past_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so nothing can be restored");
-            }
-            await past_.restore(oid);
-          },
-        },
-        remote: {
-          get: async () => {
-            const away_ = away.current;
-            if (away_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so the destination cannot be read");
-            }
-            return await away_.get();
-          },
-          set: async (url) => {
-            const away_ = away.current;
-            if (away_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so the destination cannot be set");
-            }
-            await away_.set(url);
-          },
-          push: async () => {
-            const away_ = away.current;
-            if (away_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so nothing can be sent");
-            }
-            return await away_.push();
-          },
-          pull: async () => {
-            const away_ = away.current;
-            if (away_ === undefined) {
-              throw new Error("The ledger is not loaded yet, so nothing can be pulled");
-            }
-            return await away_.pull();
-          },
+        git: {
+          status: () => loaded().status(),
+          log: () => loaded().log(),
+          restore: (oid) => loaded().restore(oid),
+          commit: (message) => loaded().commit(message),
+          discard: (path) => loaded().discard(path),
+          getRemote: () => loaded().getRemote(),
+          setRemote: (url) => loaded().setRemote(url),
+          fetch: () => loaded().fetch(),
+          pull: () => loaded().pull(),
+          push: () => loaded().push(),
+          mergeAbort: () => loaded().mergeAbort(),
         },
         query: async (queryString) => {
           const run = ask.current;

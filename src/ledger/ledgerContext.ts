@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
 
 import type {
+  FetchOutcome,
+  GitStatus,
   LedgerCommit,
   PullOutcome,
   PushOutcome,
@@ -57,23 +59,27 @@ export type LedgerContextValue = {
     character: number,
   ): Promise<EditorCompletionResult>;
   /**
-   * 台帳の履歴。保存のたびに積まれたものを読み、ある時点に戻す。
-   * 戻すこと自体も保存なので、戻しすぎたらまた戻せる。
+   * 台帳の git。画面から叩ける操作を、git の単位のまま配る。
+   *
+   * working tree を動かすもの (restore・discard・pull・mergeAbort) は、
+   * ここを通ると台帳も組み直される。競合マーカーが入っていても画面は描ける。
    */
-  history: {
-    list(): Promise<LedgerCommit[]>;
+  git: {
+    status(): Promise<GitStatus>;
+    log(): Promise<LedgerCommit[]>;
+    /** ある時点に戻す。戻すこと自体もコミットなので、戻しすぎたらまた戻せる。 */
     restore(oid: string): Promise<void>;
-  };
-  /**
-   * 送り先。台帳の控えを自分のサーバに置く。履歴とは別の関心 (向こうに
-   * 届くかどうか) なので、口も分けてある。
-   */
-  remote: {
-    get(): Promise<string | undefined>;
-    set(url: string): Promise<void>;
-    push(): Promise<PushOutcome>;
-    /** 取り込んだら台帳も組み直す。競合マーカーが入っていても画面は描ける。 */
+    /** 変更をすべて stage してコミットする。 */
+    commit(message: string): Promise<string | undefined>;
+    /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
+    discard(path: string): Promise<void>;
+    getRemote(): Promise<string | undefined>;
+    setRemote(url: string): Promise<void>;
+    fetch(): Promise<FetchOutcome>;
     pull(): Promise<PullOutcome>;
+    push(): Promise<PushOutcome>;
+    /** 取り込みをやめ、合わせる前に戻す。 */
+    mergeAbort(): Promise<void>;
   };
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を

@@ -160,7 +160,37 @@ const en = {
     unrelated: "The remote has an unrelated history, so it cannot be pulled.",
     /** 前の取り込みが終わっていない。git も同じところで断る。 */
     unfinishedMerge:
-      "A merge is still in progress. Fix the conflicts and save, or abort the merge.",
+      "A merge is still in progress. Fix the conflicts and commit, or abort the merge.",
+    fetch: "Fetch",
+    fetching: "Fetching…",
+    fetched: "Fetched from the remote.",
+    /** origin との進み遅れ。↑ が送っていない分、↓ が取り込んでいない分。 */
+    trackingLabel: (ahead: number, behind: number) =>
+      `${ahead} ahead of and ${behind} behind origin`,
+    mergeHeading: "Merge conflicts",
+    conflictsLeft: "Fix the markers in the editor, then commit to conclude the merge.",
+    conflictsResolved: "No markers left. Commit to conclude the merge.",
+    abortMerge: "Abort merge",
+    confirmAbort: "Abort the merge and go back to the state before it?",
+    aborted: "The merge was aborted.",
+    changesHeading: "Changes",
+    kind: {
+      added: "Added",
+      modified: "Modified",
+      deleted: "Deleted",
+    },
+    /** 一覧に出す一文字。git status --short と同じ。 */
+    kindMark: { added: "A", modified: "M", deleted: "D" },
+    discard: "Discard",
+    confirmDiscard: (path: string) =>
+      `Discard the changes in ${path} and go back to the last commit?`,
+    discarded: "The changes were discarded.",
+    commit: "Commit",
+    committed: "Committed.",
+    nothingToCommit: "Nothing to commit.",
+    messagePlaceholder: "Message",
+    logHeading: "Log",
+    restored: "Restored.",
   },
   options: {
     rayHeading: "ray options",
@@ -312,7 +342,36 @@ const ja: Messages = {
       `${paths.join("、")} が競合しました。エディタでマーカーを直して保存してください。`,
     unrelated: "リモートの履歴は系統が違うため、取り込めません。",
     unfinishedMerge:
-      "取り込みの途中です。競合を直して保存するか、取り込みをやめてください。",
+      "merge の途中です。競合を直してコミットするか、merge をやめてください。",
+    fetch: "Fetch",
+    fetching: "Fetch しています…",
+    fetched: "リモートを取ってきました。",
+    trackingLabel: (ahead, behind) =>
+      `origin より ${ahead} 進み、${behind} 遅れています`,
+    mergeHeading: "Merge の競合",
+    conflictsLeft:
+      "エディタでマーカーを直し、コミットすると merge が完了します。",
+    conflictsResolved: "マーカーは残っていません。コミットすると merge が完了します。",
+    abortMerge: "Merge をやめる",
+    confirmAbort: "merge をやめて、合わせる前の状態に戻しますか。",
+    aborted: "merge をやめました。",
+    changesHeading: "変更",
+    kind: {
+      added: "追加",
+      modified: "変更",
+      deleted: "削除",
+    },
+    kindMark: { added: "A", modified: "M", deleted: "D" },
+    discard: "変更を捨てる",
+    confirmDiscard: (path) =>
+      `${path} の変更を捨てて、最後のコミットの状態に戻しますか。`,
+    discarded: "変更を捨てました。",
+    commit: "Commit",
+    committed: "コミットしました。",
+    nothingToCommit: "コミットするものはありません。",
+    messagePlaceholder: "メッセージ",
+    logHeading: "ログ",
+    restored: "restore しました。",
   },
   options: {
     rayHeading: "rayオプション",
