@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { openLedgerRegistry } from "./ledgers";
+import { nameFromUrl, openLedgerRegistry } from "./ledgers";
 
 /**
  * 台帳の登録簿。この端末にどんな台帳があり、いまどれを開いているか。
@@ -58,5 +58,18 @@ describe("台帳の登録簿", () => {
       added.id,
     );
     registry.close();
+  });
+});
+
+describe("リモートの URL から仮の名前を作る", () => {
+  it("リポジトリの名前を採り、.git は落とす", () => {
+    expect(nameFromUrl("http://git.example/test-ledger.git")).toBe(
+      "test-ledger",
+    );
+    expect(nameFromUrl("https://git.example/家計/2025.git/")).toBe("2025");
+  });
+
+  it("採れるものが無ければ URL のまま出す", () => {
+    expect(nameFromUrl("http://git.example")).toBe("git.example");
   });
 });

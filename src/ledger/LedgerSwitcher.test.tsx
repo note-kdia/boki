@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 
 import { App } from "../App";
 import { openLedgerRegistry } from "../storage/ledgers";
+import { openRepository } from "../storage/repository";
 import { openTestLedger } from "../test/ledgerHarness";
 import { LedgerProvider } from "./LedgerProvider";
 import type { FileMap } from "./rustledger";
@@ -112,6 +113,7 @@ it("新しい台帳を作ると、その名前の空の台帳が開く", async (
   fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
 
+  // 既定は「ここに作る」。名前を訊かれる
   fireEvent.change(screen.getByLabelText("台帳の名前"), {
     target: { value: "屋号の帳簿" },
   });
@@ -127,5 +129,81 @@ it("新しい台帳を作ると、その名前の空の台帳が開く", async (
   fireEvent.click(screen.getByRole("button", { name: "屋号の帳簿" }));
   const menu = screen.getByRole("list", { name: "Switch ledger" });
   // 切り替えの一覧には、前の台帳も並んでいる
+  expect(within(menu).getByRole("button", { name: "家計簿" })).toBeTruthy();
+});
+
+it("リモートから clone すると、その台帳が増えて開く", async () => {
+  const registry = await openLedgerRegistry();
+  const [household] = await registry.list();
+  await registry.select(household.id);
+  registry.close();
+
+  const CLONED = `option "title" "取り込んだ帳簿"
+option "operating_currency" "JPY"
+
+1999-01-01 custom "ray-option" "language" "ja"
+
+2025-01-01 open Assets:Bank JPY
+2025-01-01 open Income:Work JPY
+
+2025-03-01 * "取引先" "三月分"
+  Assets:Bank    30000 JPY
+  Income:Work
+`;
+
+  const files: Record<string, FileMap> = {
+    [household.id]: { "main.beancount": HOUSEHOLD },
+  };
+
+  render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <LedgerProvider
+        open={(id) =>
+          openTestLedger({
+            name: `clone-${id}`,
+            files: files[id],
+            entryPoint: files[id] === undefined ? undefined : "main.beancount",
+            // 引いてくるところは本物の git に任せる。ここでは、リモートから
+            // テキストが届いたところまでを作る
+            openHistory:
+              files[id] === undefined
+                ? (fs) => ({
+                    ...openRepository(fs),
+                    clone: async () => {
+                      await fs.promises.writeFile(
+                        "/main.beancount",
+                        CLONED,
+                        "utf8",
+                      );
+                      return { status: "cloned" };
+                    },
+                  })
+                : undefined,
+          })
+        }
+      >
+        <App />
+      </LedgerProvider>
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
+  fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
+  fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
+
+  fireEvent.change(screen.getByLabelText("リモートの URL"), {
+    target: { value: "http://git.example/test-ledger.git" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "clone" }));
+
+  // 引いてきた台帳が開く。入口ファイルは ray.json が無くても決まる
+  expect(await screen.findByText("三月分")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "取り込んだ帳簿" }),
+  ).toBeTruthy();
+
+  // 元の台帳も残っている
+  fireEvent.click(screen.getByRole("button", { name: "取り込んだ帳簿" }));
+  const menu = screen.getByRole("list", { name: "台帳を切り替える" });
   expect(within(menu).getByRole("button", { name: "家計簿" })).toBeTruthy();
 });

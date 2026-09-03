@@ -34,8 +34,14 @@ const en = {
     /** 見出しを押すと、この端末にある台帳が並ぶ。 */
     switch: "Switch ledger",
     new: "New ledger",
+    /** 台帳を増やす道は二つ。ここに作るか、リモートから引いてくるか。 */
+    here: "Start here",
+    fromRemote: "Clone a remote",
     name: "Name",
+    remoteUrl: "Remote URL",
     create: "Create",
+    clone: "Clone",
+    empty: "That address has no ledger in it.",
   },
   journal: {
     /** 一覧の頭に出す桁の名前。 */
@@ -235,8 +241,13 @@ const ja: Messages = {
   ledgers: {
     switch: "台帳を切り替える",
     new: "新しい台帳",
+    here: "ここに作る",
+    fromRemote: "リモートから clone",
     name: "台帳の名前",
+    remoteUrl: "リモートの URL",
     create: "作る",
+    clone: "clone",
+    empty: "その URL に台帳がありません。",
   },
   journal: {
     columns: {

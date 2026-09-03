@@ -100,6 +100,14 @@ export type MergeOutcome =
    */
   | { status: "unfinished-merge" };
 
+/** 引いてきた結果。 */
+export type CloneOutcome =
+  /** 相手の履歴も working tree も、まるごと手元に来た。 */
+  | { status: "cloned" }
+  /** 相手に枝が無かった。台帳として開けるものが来ていない。 */
+  | { status: "empty" }
+  | { status: "unreachable"; reason: string };
+
 /** 取り込みの結果。fetch して merge するので、両方の失敗が来る。 */
 export type PullOutcome =
   | MergeOutcome
@@ -129,6 +137,11 @@ export type Repository = {
   getRemote(): Promise<string | undefined>;
   /** 送り先を決める。`.git/config` に書くので、台帳と一緒には運ばれない。 */
   setRemote(url: string): Promise<void>;
+  /**
+   * 空の保存領域に、リモートの台帳をまるごと引いてくる。
+   * 送り先も一緒に覚える (`origin`)。
+   */
+  clone(url: string): Promise<CloneOutcome>;
   /** 相手の枝を取ってくるだけ。working tree も HEAD も動かさない。 */
   fetch(): Promise<FetchOutcome>;
   /**
@@ -454,6 +467,29 @@ export function openRepository(
       const { addRemote } = await git();
       // 既にあれば差し替える。送り先は一つしか持たない
       await addRemote({ fs, dir, remote: REMOTE, url, force: true });
+    },
+
+    async clone(url) {
+      // ここでは prepare() を呼ばない。clone は自分で init するし、
+      // 空の場所に引いてくるものだから
+      const { clone } = await git();
+
+      try {
+        await clone({
+          fs,
+          http: await openHttp(),
+          dir,
+          url,
+          remote: REMOTE,
+          singleBranch: true,
+        });
+      } catch (error) {
+        // 相手に枝が一つも無いと、取り出す先が決まらずに終わる
+        if (codeOf(error) === "NotFoundError") return { status: "empty" };
+        return describeReachFailure(error);
+      }
+
+      return { status: "cloned" };
     },
 
     fetch: fetchRemote,

@@ -15,9 +15,10 @@ export function LedgerSwitcher({ title }: { title: string }) {
   const m = useMessages();
 
   const [open, setOpen] = useState(false);
-  // 名前を訊いているあいだは、一覧の代わりに入力欄を出す
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
+  // 台帳を増やしているあいだは、一覧の代わりに入力欄を出す
+  const [adding, setAdding] = useState(false);
+  const [source, setSource] = useState<"here" | "remote">("here");
+  const [value, setValue] = useState("");
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   // 外を押すか Escape で閉じる。開いているあいだだけ見張る
@@ -26,7 +27,7 @@ export function LedgerSwitcher({ title }: { title: string }) {
 
     const close = () => {
       setOpen(false);
-      setNaming(false);
+      setAdding(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -49,13 +50,28 @@ export function LedgerSwitcher({ title }: { title: string }) {
     ledgers.select(id).catch(fail);
   };
 
-  const create = (event: FormEvent) => {
+  /** ここに作るか、リモートから引いてくるか。どちらも台帳が一つ増える。 */
+  const add = (event: FormEvent) => {
     event.preventDefault();
+    const text = value.trim();
     setOpen(false);
-    setNaming(false);
+    setAdding(false);
     setProblem(undefined);
-    ledgers.create(name.trim()).catch(fail);
-    setName("");
+    setValue("");
+
+    if (source === "here") {
+      ledgers.create(text).catch(fail);
+      return;
+    }
+    ledgers
+      .clone(text)
+      .then((outcome) => {
+        if (outcome.status === "empty") setProblem(m.ledgers.empty);
+        else if (outcome.status === "unreachable") {
+          setProblem(m.git.unreachable(outcome.reason));
+        }
+      })
+      .catch(fail);
   };
 
   return (
@@ -77,20 +93,46 @@ export function LedgerSwitcher({ title }: { title: string }) {
       </h1>
 
       {open &&
-        (naming ? (
-          <form className="ledger-menu ledger-naming" onSubmit={create}>
-            <label>
-              {m.ledgers.name}
-              <input
-                type="text"
-                value={name}
-                autoFocus
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <button type="submit" disabled={name.trim() === ""}>
-              {m.ledgers.create}
-            </button>
+        (adding ? (
+          <form className="ledger-menu ledger-new" onSubmit={add}>
+            <div className="toggles">
+              <button
+                type="button"
+                className="toggle"
+                aria-pressed={source === "here"}
+                onClick={() => setSource("here")}
+              >
+                {m.ledgers.here}
+              </button>
+              <button
+                type="button"
+                className="toggle"
+                aria-pressed={source === "remote"}
+                onClick={() => setSource("remote")}
+              >
+                {m.ledgers.fromRemote}
+              </button>
+            </div>
+            <div className="ledger-new-row">
+              <label>
+                {source === "here" ? m.ledgers.name : m.ledgers.remoteUrl}
+                <input
+                  type={source === "here" ? "text" : "url"}
+                  value={value}
+                  autoFocus
+                  // 台帳の名前も URL も、覚えさせたい類のものではない。
+                  // パスワードマネージャが割り込まないよう、それぞれの印を置く
+                  autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-form-type="other"
+                  onChange={(event) => setValue(event.target.value)}
+                />
+              </label>
+              <button type="submit" disabled={value.trim() === ""}>
+                {source === "here" ? m.ledgers.create : m.ledgers.clone}
+              </button>
+            </div>
           </form>
         ) : (
           <ul className="ledger-menu" aria-label={m.ledgers.switch}>
@@ -106,7 +148,7 @@ export function LedgerSwitcher({ title }: { title: string }) {
               </li>
             ))}
             <li className="ledger-menu-divider">
-              <button type="button" onClick={() => setNaming(true)}>
+              <button type="button" onClick={() => setAdding(true)}>
                 {m.ledgers.new}
               </button>
             </li>

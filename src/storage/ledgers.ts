@@ -33,7 +33,7 @@ export type LedgerRegistry = {
   add(name: string): Promise<LedgerEntry>;
   /** 一覧に出す名前を覚え直す。台帳を開いて題名が分かったときに呼ぶ。 */
   rename(id: string, name: string): Promise<void>;
-  /** 台帳を登録簿から外し、保存領域も消す。開いたままでは消せない。 */
+  /** 台帳を登録簿から外し、保存領域も消す。 */
   remove(id: string): Promise<void>;
   close(): void;
 };
@@ -125,6 +125,18 @@ export async function openLedgerRegistry(): Promise<LedgerRegistry> {
   };
 }
 
+/**
+ * リモートの URL から、一覧に出す仮の名前を作る。
+ *
+ * 開いて題名が分かれば、その題名で覚え直される (`rename`)。それまでの繋ぎ。
+ */
+export function nameFromUrl(url: string): string {
+  const path = url.replace(/\/+$/, "").split("/");
+  const last = path[path.length - 1] ?? "";
+  const name = last.replace(/\.git$/, "");
+  return name === "" ? url : name;
+}
+
 /** 台帳の id。保存領域の名前になるので、他と重ならないようにする。 */
 function newId(): string {
   const random = Math.random().toString(36).slice(2, 8);
@@ -153,13 +165,14 @@ function openRegistry(): Promise<IDBDatabase> {
   });
 }
 
-/** 開いたままのデータベースは消せないので、そのときは失敗として知らせる。 */
+/** 消す。開いたままの繋ぎがあれば、閉じたときに消えるので待たない。 */
 function deleteDatabase(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
-    request.onblocked = () =>
-      reject(new Error(`The ledger "${name}" is still open, so it was kept`));
+    // 開いたままの繋ぎがあると待たされる。消す要求は残るので、閉じたときか
+    // 次に開いたときに消える。ここで待ち続けても仕方がないので先へ進む
+    request.onblocked = () => resolve();
     request.onerror = () =>
       reject(
         new Error(`Could not delete the ledger "${name}"`, {

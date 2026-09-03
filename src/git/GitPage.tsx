@@ -143,6 +143,11 @@ export function GitPage() {
             type="url"
             value={draft}
             placeholder="https://…"
+            // パスワードマネージャに拾わせない (`LedgerSwitcher` と同じ)
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-form-type="other"
             onChange={(event) => setDraft(event.target.value)}
           />
         </label>
@@ -243,6 +248,10 @@ export function GitPage() {
               type="text"
               value={message}
               placeholder={m.git.messagePlaceholder}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-form-type="other"
               onChange={(event) => setMessage(event.target.value)}
             />
             <button type="submit" disabled={message.trim() === "" || !idle}>

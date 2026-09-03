@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 import type { LedgerEntry } from "../storage/ledgers";
 import type {
+  CloneOutcome,
   FetchOutcome,
   GitStatus,
   LedgerCommit,
@@ -69,6 +70,11 @@ export type LedgerContextValue = {
     select(id: string): Promise<void>;
     /** 新しい台帳を作って開く。中身は題名だけの入口ファイル一つ。 */
     create(name: string): Promise<void>;
+    /**
+     * リモートの台帳を新しい台帳として引いてきて開く。引けなければ、
+     * 作りかけの台帳は残さない。
+     */
+    clone(url: string): Promise<CloneOutcome>;
   };
   /**
    * 台帳の git。画面から叩ける操作を、git の単位のまま配る。

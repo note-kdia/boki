@@ -1030,21 +1030,31 @@ button.row:hover {
   border-top: 1px solid var(--line);
 }
 
-.ledger-naming {
+.ledger-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ledger-new .toggles {
+  padding: 0;
+}
+
+.ledger-new-row {
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
 }
 
-.ledger-naming label {
+.ledger-new label {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   color: var(--muted);
 }
 
-.ledger-naming input,
-.ledger-naming button {
+.ledger-new input,
+.ledger-new-row button {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 4px;

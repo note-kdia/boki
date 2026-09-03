@@ -360,6 +360,28 @@ export async function startLedger(
 const START_FILE = "main.beancount";
 
 /**
+ * 引いてきた台帳の入口ファイルを決める。
+ *
+ * `ray.json` があればそれに従う。git の CLI で作った台帳のように無いことも
+ * あるので、そのときは `main.beancount`、それも無ければ台帳の拡張子を持つ
+ * ファイルを名前順に並べて先頭を選ぶ。台帳のテキストが一つも無ければ
+ * undefined を返す (台帳として開けない)。
+ */
+export async function adoptEntryPoint(
+  store: FileStore,
+): Promise<string | undefined> {
+  const known = await store.getEntryPoint();
+  const paths = Object.keys(await store.readAll()).sort();
+  if (known !== undefined && paths.includes(known)) return known;
+
+  const chosen = paths.includes(START_FILE) ? START_FILE : paths[0];
+  if (chosen === undefined) return undefined;
+
+  await store.setEntryPoint(chosen);
+  return chosen;
+}
+
+/**
  * サンプル家計簿を投入する。空の保存領域への初回投入と、まだ誰も編集して
  * いないサンプルの入れ替えを行い、何か書いたなら書いたものを残す。
  *

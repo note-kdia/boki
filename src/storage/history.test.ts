@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { openFileStore } from "./fileStore";
+import { adoptEntryPoint, openFileStore } from "./fileStore";
 import { openLedgerFs } from "./fs";
 import { openRepository } from "./repository";
 
@@ -126,5 +126,32 @@ describe("履歴が残せなくても台帳は書ける", () => {
 
     expect(await store.readAll()).toEqual({ "main.beancount": JANUARY });
     expect(failures).not.toHaveLength(0);
+  });
+});
+
+describe("引いてきた台帳の入口ファイル", () => {
+  it("ray.json が無くても、main.beancount があればそれを入口にする", async () => {
+    const store = await freshStore();
+    // git の CLI で作った台帳を引いてきた状態
+    await store.writeAll({
+      "main.beancount": JANUARY,
+      "sub.beancount": "2025-02-01 open Assets:Bank JPY\n",
+    });
+
+    expect(await adoptEntryPoint(store)).toBe("main.beancount");
+    expect(await store.getEntryPoint()).toBe("main.beancount");
+  });
+
+  it("main.beancount も無ければ、名前順の先頭を入口にする", async () => {
+    const store = await freshStore();
+    await store.writeAll({ "zz.beancount": JANUARY, "aa.beancount": JANUARY });
+
+    expect(await adoptEntryPoint(store)).toBe("aa.beancount");
+  });
+
+  it("台帳のテキストが一つも無ければ、入口は決まらない", async () => {
+    const store = await freshStore();
+
+    expect(await adoptEntryPoint(store)).toBeUndefined();
   });
 });

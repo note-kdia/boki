@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
+  adoptEntryPoint,
   isLedgerFile,
   seedSampleLedger,
   startLedger,
 } from "../storage/fileStore";
 import {
+  nameFromUrl,
   openLedgerRegistry,
   type LedgerEntry,
   type LedgerRegistry,
 } from "../storage/ledgers";
+import type { CloneOutcome } from "../storage/repository";
 import type { LedgerContextValue } from "./ledgerContext";
 import { LedgerContext, type LedgerState } from "./ledgerContext";
 import {
@@ -266,6 +269,41 @@ export function LedgerProvider({
             setEntries(await ledgers.list());
             setState({ status: "loading" });
             setCurrent(entry.id);
+          },
+          clone: async (url) => {
+            const ledgers = registry.current;
+            if (ledgers === undefined) {
+              throw new Error("The ledgers are not loaded yet, so none can be cloned");
+            }
+
+            const entry = await ledgers.add(nameFromUrl(url));
+            const resources = await open(entry.id);
+            let outcome: CloneOutcome;
+            try {
+              outcome = await resources.files.history.clone(url);
+              // 台帳のテキストが一つも来なければ、開くことはできない
+              if (
+                outcome.status === "cloned" &&
+                (await adoptEntryPoint(resources.files)) === undefined
+              ) {
+                outcome = { status: "empty" };
+              }
+            } finally {
+              closeLedgerResources(resources);
+            }
+
+            if (outcome.status !== "cloned") {
+              // 作りかけを残さない
+              await ledgers.remove(entry.id);
+              setEntries(await ledgers.list());
+              return outcome;
+            }
+
+            await ledgers.select(entry.id);
+            setEntries(await ledgers.list());
+            setState({ status: "loading" });
+            setCurrent(entry.id);
+            return outcome;
           },
         },
         save: async (path, content) => {
