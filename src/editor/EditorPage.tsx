@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { autocompletion } from "@codemirror/autocomplete";
@@ -15,6 +21,7 @@ import {
 } from "@codemirror/view";
 
 import { useLedger } from "../ledger/ledgerContext";
+import { useRayOptions } from "../ledger/useRayOptions";
 import type { BeancountError, FileMap } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -140,6 +147,7 @@ function FileEditor({
   m: Messages;
 }) {
   const { save, check, complete } = useLedger();
+  const { options } = useRayOptions();
   const host = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
   /** 最後に保存したテキスト。ここと違えば書きかけ。 */
@@ -306,7 +314,17 @@ function FileEditor({
         </button>
       </header>
       {problem !== undefined && <p className="notice error">{problem}</p>}
-      <div className="editor-host" ref={host} />
+      {/*
+        通貨を揃える桁の目印。線は styles.css が引く。CodeMirror の設定には
+        入れない (桁が変わるたびにエディタを組み直さずに済む)。
+      */}
+      <div
+        className="editor-host"
+        ref={host}
+        style={
+          { "--currency-column": options.currencyColumn } as CSSProperties
+        }
+      />
     </section>
   );
 }

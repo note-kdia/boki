@@ -694,6 +694,29 @@ button.row:hover {
   caret-color: var(--fg);
 }
 
+/*
+ * 通貨を揃える桁 (ray-option の currency_column) の目印。手で posting を
+ * 書くときに、どこまで打てば揃うかが見える。
+ *
+ * 桁は 1 始まりなので、線は (桁 - 1) 文字分だけ右に引く。行は content-box の
+ * 左端から文字が始まるので、そこを起点にすれば桁と一致する。行ごとに引いた線が
+ * 縦に繋がって一本に見える。桁が読めていないときは背景ごと無効になり、線は
+ * 出ない (計算に var が残るため)。
+ */
+.editor-host .cm-line {
+  --ruler: calc((var(--currency-column) - 1) * 1ch);
+
+  background-image: linear-gradient(
+    to right,
+    transparent var(--ruler),
+    var(--line) var(--ruler),
+    var(--line) calc(var(--ruler) + 1px),
+    transparent calc(var(--ruler) + 1px)
+  );
+  background-origin: content-box;
+  background-repeat: no-repeat;
+}
+
 .editor-host .cm-cursor {
   border-left-color: var(--fg);
 }

@@ -336,6 +336,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         files,
         target,
         roots,
+        currencyColumn: options.currencyColumn,
         errors: snapshot.errors,
         check,
         save,

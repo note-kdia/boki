@@ -45,6 +45,7 @@ describe("台帳に書いた設定を読む", () => {
       { key: "commodity_format", value: "1000", status: "default" },
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
+      { key: "currency_column", value: "38", status: "default" },
     ]);
   });
 
@@ -83,6 +84,7 @@ describe("読めない設定の扱い", () => {
       { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
+      { key: "currency_column", status: "default" },
     ]);
     // 直し方は画面側で訳せるよう、理由を符号で返す
     expect(rows[0].reason).toBe("format_sample");
@@ -97,9 +99,10 @@ describe("読めない設定の扱い", () => {
       { key: "commodity_format", status: "default" },
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
+      { key: "currency_column", status: "default" },
       { key: "sidebar_width", value: "20rem", status: "ignored" },
     ]);
-    expect(rows[3].reason).toBe("unknown_key");
+    expect(rows[4].reason).toBe("unknown_key");
   });
 
   it("表示の言語も台帳から決まり、既定は英語", () => {
@@ -123,6 +126,7 @@ describe("読めない設定の扱い", () => {
       { key: "commodity_format", status: "default" },
       { key: "language", value: "fr", status: "ignored", reason: "unknown_language" },
       { key: "default_file", status: "default" },
+      { key: "currency_column", status: "default" },
     ]);
   });
 
@@ -135,7 +139,38 @@ describe("読めない設定の扱い", () => {
       { key: "commodity_format", value: "1000", status: "default" },
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
+      { key: "currency_column", value: "38", status: "default" },
     ]);
+  });
+});
+
+describe("posting 行を揃える桁", () => {
+  it("currency_column に書いた桁が効く", () => {
+    const { options } = readRayOptions(
+      build('2026-09-01 custom "ray-option" "currency_column" "50"\n'),
+    );
+
+    expect(options.currencyColumn).toBe(50);
+  });
+
+  it("書かなければ 38 桁目", () => {
+    expect(readRayOptions(build("")).options.currencyColumn).toBe(38);
+  });
+
+  it("桁として読めない値は無視され、既定のまま動く", () => {
+    for (const written of ["0", "-3", "61px", "6100000000"]) {
+      const { options, rows } = readRayOptions(
+        build(`2026-09-01 custom "ray-option" "currency_column" "${written}"\n`),
+      );
+
+      expect(options.currencyColumn).toBe(38);
+      expect(rows[3]).toEqual({
+        key: "currency_column",
+        value: written,
+        status: "ignored",
+        reason: "not_a_column",
+      });
+    }
   });
 });
 

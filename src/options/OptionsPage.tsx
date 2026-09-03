@@ -27,6 +27,7 @@ export function OptionsPage() {
   const reasons = {
     format_sample: m.options.formatSample,
     unknown_language: m.options.unknownLanguage,
+    not_a_column: m.options.notAColumn,
     unknown_key: m.options.unknownKey,
   };
 

@@ -24,6 +24,13 @@ export type RayOptions = {
   /** 画面の言語。 */
   language: Locale;
   /**
+   * posting 行の通貨を始める桁 (1 始まり)。記入をテキストに直すときに、
+   * 通貨がこの桁から始まるよう空白を置く。台帳のどこでも同じ桁なので、
+   * 取引をまたいでも金額が縦に並ぶ。取り決めは Fava の currency-column と
+   * 同じ (Fava の既定は 61 桁目)。
+   */
+  currencyColumn: number;
+  /**
    * 新しい記入の書き込み先。空なら入口ファイルに書く。ここに書かれた値が
    * 台帳のファイルを指しているかは、台帳のテキストを見ないと分からないので
    * 確かめない。指していなければ書き込み先を選ぶ側が入口に落とす。
@@ -36,7 +43,11 @@ export const DEFAULT_RAY_OPTIONS: RayOptions = {
   thousandsSeparator: "",
   language: DEFAULT_LOCALE,
   defaultFile: "",
+  currencyColumn: 38,
 };
+
+/** 桁として受ける範囲。これを超える値は打ち間違いとして無視する。 */
+const CURRENCY_COLUMN_RANGE = { min: 1, max: 200 } as const;
 
 /** 設定一覧に出す一行。どの値がどこから来たのかを見せるためのもの。 */
 export type RayOptionRow = {
@@ -52,6 +63,7 @@ export type RayOptionRow = {
 export type RayOptionProblem =
   | "format_sample"
   | "unknown_language"
+  | "not_a_column"
   | "unknown_key";
 
 export type RayOptionsView = {
@@ -60,7 +72,12 @@ export type RayOptionsView = {
 };
 
 /** ray が解釈するキーと、その既定値の出どころ。 */
-const KNOWN_KEYS = ["commodity_format", "language", "default_file"] as const;
+const KNOWN_KEYS = [
+  "commodity_format",
+  "language",
+  "default_file",
+  "currency_column",
+] as const;
 
 export function readRayOptions(
   directives: readonly DirectiveJson[],
@@ -125,7 +142,26 @@ function apply(
       options.defaultFile = value;
       return undefined;
     }
+    case "currency_column": {
+      const column = columnOf(value);
+      if (column === undefined) return "not_a_column";
+      options.currencyColumn = column;
+      return undefined;
+    }
   }
+}
+
+/**
+ * 桁として読める値だけを返す。桁は 1 始まりの整数で、範囲を外れた値
+ * (`0`、`-3`、`6100000000`、`61px`) は読めなかったものとして扱う。
+ */
+function columnOf(value: string): number | undefined {
+  if (!/^\d+$/.test(value)) return undefined;
+
+  const column = Number(value);
+  if (column < CURRENCY_COLUMN_RANGE.min) return undefined;
+  if (column > CURRENCY_COLUMN_RANGE.max) return undefined;
+  return column;
 }
 
 /** ray-option の行かどうか。仕訳帳から外すために使う。 */
@@ -153,6 +189,8 @@ function shownValue(key: (typeof KNOWN_KEYS)[number], options: RayOptions) {
       return options.language;
     case "default_file":
       return options.defaultFile;
+    case "currency_column":
+      return String(options.currencyColumn);
   }
 }
 

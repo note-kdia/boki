@@ -26,6 +26,8 @@ export type AddEntryDeps = {
   target: string;
   /** その台帳が使っている勘定科目の根の名前。 */
   roots: AccountRoots;
+  /** posting 行の通貨を始める桁 (ray-option の `currency_column`)。 */
+  currencyColumn: number;
   /** いまの台帳の誤り。パースが通っているかを見るために使う。 */
   errors: readonly BeancountError[];
   /** 書きかけのテキストを試す。台帳は差し替わらない。 */
@@ -67,7 +69,11 @@ export async function addEntry(
   const broken = parseErrors(deps.errors);
   if (broken.length > 0) return { status: "ledger_broken", errors: broken };
 
-  const next = insertEntry(content, formatEntry(draft), draft.date);
+  const next = insertEntry(
+    content,
+    formatEntry(draft, { currencyColumn: deps.currencyColumn }),
+    draft.date,
+  );
 
   const found = parseErrors(await deps.check(deps.target, next));
   if (found.length > 0) return { status: "generated_broken", errors: found };

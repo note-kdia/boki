@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { DEFAULT_RAY_OPTIONS } from "../ledger/rayOptions";
 import { loadRustledger, type BeancountError, type FileMap } from "../ledger/rustledger";
 import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
 import { addEntry, type AddEntryDeps } from "./addEntry";
@@ -50,6 +51,7 @@ beforeAll(async () => {
         get roots() {
           return snapshot.accountRoots;
         },
+        currencyColumn: DEFAULT_RAY_OPTIONS.currencyColumn,
         get errors() {
           return snapshot.errors;
         },
@@ -108,7 +110,11 @@ describe("記入を書き足す", () => {
 
     expect(result).toEqual({ status: "saved" });
     expect(ledger.read("main.beancount")).toContain(
-      ['2025-01-27 * "大家" "2月分家賃"', "  Expenses:Rent      85000 JPY", "  Assets:Bank:Yucho"].join("\n"),
+      [
+        '2025-01-27 * "大家" "2月分家賃"',
+        "  Expenses:Rent                85000 JPY",
+        "  Assets:Bank:Yucho",
+      ].join("\n"),
     );
     expect(ledger.errors()).toEqual([]);
   });

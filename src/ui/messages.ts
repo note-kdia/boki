@@ -223,6 +223,7 @@ const en = {
     none: "(none)",
     formatSample: "Write a sample of one thousand (1,000 / 1 000 / 1000).",
     unknownLanguage: "ray speaks en and ja.",
+    notAColumn: "Write a column between 1 and 200.",
     unknownKey: "ray does not know this setting.",
     ledgersHeading: "Ledgers",
     ledgersHint:
@@ -426,6 +427,7 @@ const ja: Messages = {
     none: "(なし)",
     formatSample: "千の位を含む見本で書いてください (1,000 / 1 000 / 1000)。",
     unknownLanguage: "ray が話せるのは en と ja です。",
+    notAColumn: "1 から 200 のあいだの桁を書いてください。",
     unknownKey: "ray が知らない設定です。",
     ledgersHeading: "台帳",
     ledgersHint:

@@ -101,6 +101,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("金額を揃える桁の目印", () => {
+  /** 目印の桁。線そのものは CSS が引くので、桁だけを見る。 */
+  const ruler = () =>
+    document
+      .querySelector<HTMLElement>(".editor-host")
+      ?.style.getPropertyValue("--currency-column");
+
+  it("台帳に書いた currency_column の桁に目印が出る", async () => {
+    renderApp((options) =>
+      openTestLedger({
+        ...options,
+        files: {
+          "main.beancount": `1999-01-01 custom "ray-option" "currency_column" "40"
+
+${GROCERIES}`,
+        },
+      }),
+    );
+    await waitForEditor();
+
+    expect(ruler()).toBe("40");
+  });
+
+  it("書いていなければ、記入と同じ 38 桁目に出る", async () => {
+    renderApp(openTestLedger);
+    await waitForEditor();
+
+    expect(ruler()).toBe("38");
+  });
+});
+
 describe("台帳のテキストを書く", () => {
   it("保存すると、書いた取引が仕訳帳に出る", async () => {
     renderApp(openTestLedger);

@@ -177,6 +177,34 @@ describe("一件書いて台帳に入れる", () => {
     expect(text).not.toContain("-780");
   });
 
+  it("金額を揃える桁は、台帳に書いた currency_column で決まる", async () => {
+    await openForm({
+      ...LEDGER,
+      "main.beancount": LEDGER["main.beancount"].replace(
+        '1999-01-01 custom "ray-option" "language" "ja"',
+        `1999-01-01 custom "ray-option" "language" "ja"
+1999-01-01 custom "ray-option" "currency_column" "40"`,
+      ),
+    });
+
+    fill({
+      date: "2025-02-05",
+      payee: "コンビニ",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+    await screen.findByText("main.beancount に保存しました。");
+
+    // 通貨が 40 桁目 (1 始まり) から始まる
+    expect(await readInEditor("main.beancount")).toContain(
+      "  Expenses:Food                    780 JPY",
+    );
+  });
+
   it("保存しても画面は閉じず、続けて記入できる", async () => {
     await openForm();
 
