@@ -191,6 +191,8 @@ function told(outcome: PullOutcome, m: Messages): string {
       return m.git.conflicted(outcome.paths);
     case "unrelated":
       return m.git.unrelated;
+    case "unfinished-merge":
+      return m.git.unfinishedMerge;
     case "unreachable":
       return m.git.unreachable(outcome.reason);
   }

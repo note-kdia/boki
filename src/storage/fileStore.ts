@@ -118,6 +118,8 @@ function createFileStore(
   /** 書いたものを履歴に残す。残せなくても保存は成功として返す。 */
   const record = async (note: string) => {
     try {
+      // 保存は「変更をすべて stage して commit する」という一まとまり
+      await history.stage();
       await history.commit(note);
     } catch (error) {
       onHistoryFailure(

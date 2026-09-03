@@ -95,6 +95,23 @@ async function contents(store: FileStore): Promise<FileMap> {
 
 const headOf = async (store: FileStore) => (await store.history.log())[0].oid;
 
+/** 同じ行を二人が別々に直した状態を作る。 */
+async function bothEdited() {
+  const remote: Remote = { tip: undefined };
+  const { store, fs } = await openStore(remote);
+  const base = await headOf(store);
+
+  remote.tip = await theirCommit(
+    fs,
+    { ...(await contents(store)), "main.beancount": OURS.replace("1200", "1500") },
+    [base],
+    "fix the amount",
+  );
+  await store.write("main.beancount", OURS.replace("1200", "1800"));
+
+  return { store, remote, fs };
+}
+
 describe("リモートの変更を取り込む", () => {
   it("手元で何も書いていなければ、相手の履歴をそのまま繋ぐ", async () => {
     const remote: Remote = { tip: undefined };
@@ -176,23 +193,6 @@ describe("リモートの変更を取り込む", () => {
 });
 
 describe("同じところを直していたら", () => {
-  /** 同じ行を二人が別々に直した状態を作る。 */
-  async function bothEdited() {
-    const remote: Remote = { tip: undefined };
-    const { store, fs } = await openStore(remote);
-    const base = await headOf(store);
-
-    remote.tip = await theirCommit(
-      fs,
-      { ...(await contents(store)), "main.beancount": OURS.replace("1200", "1500") },
-      [base],
-      "fix the amount",
-    );
-    await store.write("main.beancount", OURS.replace("1200", "1800"));
-
-    return { store, remote, fs };
-  }
-
   it("競合マーカーの入ったテキストが、そのまま台帳に残る", async () => {
     const { store } = await bothEdited();
 
@@ -223,6 +223,67 @@ describe("同じところを直していたら", () => {
     });
     expect(commit.parent).toHaveLength(2);
     expect(commit.parent).toContain(remote.tip);
+  });
+});
+
+describe("取り込みの途中は先へ進めない", () => {
+  it("競合したまま Pull しても断られ、テキストは書き換わらない", async () => {
+    const { store } = await bothEdited();
+    await store.history.pull();
+    const conflicted = (await store.readAll())["main.beancount"];
+
+    // git も同じところで断る (fetch もしない)
+    expect(await store.history.pull()).toEqual({ status: "unfinished-merge" });
+    expect((await store.readAll())["main.beancount"]).toBe(conflicted);
+  });
+
+  it("いまの様子として、途中であることと競合したファイルが分かる", async () => {
+    const { store, remote } = await bothEdited();
+    await store.history.pull();
+
+    const status = await store.history.status();
+
+    expect(status.merging).toBe(remote.tip);
+    expect(status.conflicts).toEqual(["main.beancount"]);
+  });
+
+  it("取り込みをやめると、合わせる前の台帳に戻り、また取り込める", async () => {
+    const { store } = await bothEdited();
+    await store.history.pull();
+
+    await store.history.mergeAbort();
+
+    expect((await store.readAll())["main.beancount"]).toBe(
+      OURS.replace("1200", "1800"),
+    );
+    expect((await store.history.status()).merging).toBeUndefined();
+    expect((await store.history.pull()).status).toBe("conflicted");
+  });
+});
+
+describe("取ってくるだけ", () => {
+  it("Fetch は台帳を動かさず、進み遅れだけが分かるようになる", async () => {
+    const remote: Remote = { tip: undefined };
+    const { store, fs } = await openStore(remote);
+    const base = await headOf(store);
+    remote.tip = await theirCommit(
+      fs,
+      { ...(await contents(store)), "sub.beancount": "2025-02-01 open Assets:Bank JPY\n" },
+      [base],
+      "add sub.beancount",
+    );
+    await store.write("main.beancount", `${OURS}; ours\n`);
+
+    const fetched = await store.history.fetch();
+
+    expect(fetched).toEqual({ status: "fetched", remote: remote.tip });
+    // 働く木は触られていない
+    expect(Object.keys(await store.readAll())).toEqual(["main.beancount"]);
+    // 一つ進んでいて、一つ遅れている
+    expect((await store.history.status()).tracking).toEqual({
+      ahead: 1,
+      behind: 1,
+    });
   });
 });
 

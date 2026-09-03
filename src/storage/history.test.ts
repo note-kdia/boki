@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { openFileStore } from "./fileStore";
+import { openLedgerFs } from "./fs";
+import { openRepository } from "./repository";
 
 /**
  * 台帳の履歴。書き間違えても前の状態に戻れることを確かめる。
@@ -88,19 +90,35 @@ describe("前の状態に戻る", () => {
   });
 });
 
+describe("コミットされていない変更", () => {
+  it("捨てれば、最後にコミットした中身に戻る", async () => {
+    const name = `ray-history-${counter++}`;
+    const store = await openFileStore(name);
+    await store.write("main.beancount", JANUARY);
+
+    // 保存を経ずにテキストが変わった状態 (コミットに失敗した後など)
+    const fs = openLedgerFs(name);
+    await fs.promises.writeFile("/main.beancount", "2025-01-01 誤り\n", "utf8");
+
+    expect((await store.history.status()).changes).toEqual([
+      { path: "main.beancount", kind: "modified" },
+    ]);
+
+    await store.history.discard("main.beancount");
+
+    expect((await store.readAll())["main.beancount"]).toBe(JANUARY);
+    expect((await store.history.status()).changes).toEqual([]);
+  });
+});
+
 describe("履歴が残せなくても台帳は書ける", () => {
   it("履歴の側が壊れていても、保存は成功して知らせだけが届く", async () => {
     const failures: unknown[] = [];
 
     const store = await openFileStore(`ray-history-${counter++}`, {
-      openHistory: () => ({
+      openHistory: (fs) => ({
+        ...openRepository(fs),
         commit: () => Promise.reject(new Error("保存領域がいっぱいです")),
-        log: () => Promise.resolve([]),
-        readLedger: () => Promise.resolve({}),
-        getRemote: () => Promise.resolve(undefined),
-        setRemote: () => Promise.resolve(),
-        push: () => Promise.reject(new Error("送り先はない")),
-        pull: () => Promise.reject(new Error("送り先はない")),
       }),
       onHistoryFailure: (error) => failures.push(error),
     });

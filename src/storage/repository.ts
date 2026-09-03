@@ -4,16 +4,17 @@ import type { FileMap } from "../ledger/rustledger";
 import { isNotFound, type LedgerFs } from "./fs";
 
 /**
- * 台帳の履歴。保存のたびにコミットし、あとから前の状態に戻せるようにする。
+ * 台帳の git。
  *
- * git に触るのはここだけ。isomorphic-git は保存のときにだけ要るので、
- * 動的 import で取り込む (初期表示のバンドルに入れないため)。
+ * git に触るのはここだけ。isomorphic-git は保存のときにだけ要るので、動的
+ * import で取り込む (初期表示のバンドルに入れないため)。
+ *
+ * 口は git の操作をそのままの単位で並べる (stage・commit・fetch・merge・
+ * push・pull)。それを束ねた ray の振る舞い — 保存したら stage して commit
+ * する — は、一段上の `fileStore.ts` が持つ。
  *
  * 台帳のディレクトリをそのまま作業ツリーとして扱う。追跡するのはそこにある
  * ものすべて (台帳のテキストと `ray.json`) で、選り分けはしない。
- *
- * 送り先 (リモート) もここが持つ。push は commit と同じ working tree と HEAD を
- * 動かすので、分けると git の状態を二箇所から触ることになる。
  */
 
 /**
@@ -29,12 +30,35 @@ async function provideBuffer(): Promise<void> {
   Object.assign(globalThis, { Buffer });
 }
 
-/** 一つのコミット。履歴の一覧に要る分だけ。 */
+/** 一つのコミット。ログの一覧に要る分だけ。 */
 export type LedgerCommit = {
   oid: string;
   message: string;
   /** コミットした時刻 (epoch ミリ秒)。 */
   at: number;
+};
+
+/** working tree の一つのファイルが、HEAD からどう変わっているか。 */
+export type FileChange = {
+  path: string;
+  kind: "added" | "modified" | "deleted";
+};
+
+/** いまの git の様子。画面が見るのはこれだけ。 */
+export type GitStatus = {
+  /** HEAD と違うファイル。stage したかどうかは分けない。 */
+  changes: FileChange[];
+  /**
+   * 競合マーカーが残っているファイル。取り込みの途中でだけ見る。
+   *
+   * index の stage ではなくテキストから拾う。正は beancount のテキストで、
+   * 直したかどうかもそこに出るため。直せばこの一覧から消える。
+   */
+  conflicts: string[];
+  /** 取り込みの途中なら、相手のコミット (MERGE_HEAD)。 */
+  merging: string | undefined;
+  /** origin との進み遅れ。まだ一度も fetch していなければ undefined。 */
+  tracking: { ahead: number; behind: number } | undefined;
 };
 
 /**
@@ -49,51 +73,78 @@ export type PushOutcome =
   /** 送り先に届かなかった (落ちている・URL が違う・CORS が返らない)。 */
   | { status: "unreachable"; reason: string };
 
-/**
- * 取り込んだ結果。競合もネットワークの失敗も普通に起きるので、例外ではなく
- * 値で返す。文言を作るのは画面の側。
- */
-export type PullOutcome =
-  /** 取り込むものが無かった (相手が空、または既に持っている)。 */
+/** 取ってきた結果。working tree は動かさないので、何を得たかだけ。 */
+export type FetchOutcome =
+  /** 取れた。`remote` は相手の枝が指すコミット (相手が空なら undefined)。 */
+  | { status: "fetched"; remote: string | undefined }
+  | { status: "unreachable"; reason: string };
+
+/** 合わせた結果。 */
+export type MergeOutcome =
+  /** 合わせるものが無かった (相手が空、または既に持っている)。 */
   | { status: "up-to-date" }
-  /** 手元に何も無かったので、相手の履歴をそのまま繋いだ。 */
+  /** 手元で何も書いていなかったので、相手の履歴をそのまま繋いだ。 */
   | { status: "fast-forwarded"; oid: string }
   /** 分岐していたので 3-way で合わせ、merge のコミットを作った。 */
   | { status: "merged"; oid: string }
   /**
    * 合わせられない行があった。競合マーカーの入ったテキストが working tree に
-   * 置いてあるので、エディタで直して保存すると merge のコミットになる。
+   * 置いてあるので、直して保存すると merge のコミットになる。
    */
   | { status: "conflicted"; paths: string[] }
   /** 相手の履歴が、この台帳とは繋がっていない (共通の祖先が無い)。 */
   | { status: "unrelated" }
-  /** 送り先に届かなかった。 */
+  /**
+   * 前の取り込みがまだ終わっていない。git も同じところで断る
+   * (`You have not concluded your merge`)。直して保存するか、やめるかの二つ。
+   */
+  | { status: "unfinished-merge" };
+
+/** 取り込みの結果。fetch して merge するので、両方の失敗が来る。 */
+export type PullOutcome =
+  | MergeOutcome
   | { status: "unreachable"; reason: string };
 
 export type Repository = {
+  /** いまの様子。画面を描くのに要るものを一度に返す。 */
+  status(): Promise<GitStatus>;
   /**
-   * いまの台帳をコミットする。前と変わっていなければ何もしない
-   * (Ctrl+S を続けて押しても履歴は伸びない)。
+   * stage する。パスを渡さなければ、変わったものすべて (`git add -A`)。
+   * 消えたファイルは index からも外す。
+   */
+  stage(paths?: readonly string[]): Promise<void>;
+  /**
+   * stage したものをコミットする。何も stage されていなければ何もしない
+   * (Ctrl+S を続けて押してもログは伸びない)。ただし取り込みの途中なら、
+   * 中身が同じでも締めくくる (親が二つのコミットになる)。
    */
   commit(message: string): Promise<string | undefined>;
+  /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
+  discard(path: string): Promise<void>;
   /** 新しいものから順に。 */
   log(options?: { limit?: number }): Promise<LedgerCommit[]>;
-  /** ある時点の台帳を丸ごと取り出す。復元と、履歴の突き合わせに使う。 */
+  /** ある時点の台帳を丸ごと取り出す。復元と、ログの突き合わせに使う。 */
   readLedger(oid: string): Promise<FileMap>;
   /** 送り先の URL。まだ決めていなければ undefined。 */
   getRemote(): Promise<string | undefined>;
   /** 送り先を決める。`.git/config` に書くので、台帳と一緒には運ばれない。 */
   setRemote(url: string): Promise<void>;
+  /** 相手の枝を取ってくるだけ。working tree も HEAD も動かさない。 */
+  fetch(): Promise<FetchOutcome>;
+  /**
+   * 取ってきた枝を、いまの枝に合わせる。既定は `origin/<いまの枝>`。
+   * 合わせられない行は、競合マーカーのままテキストに残す。
+   */
+  merge(ref?: string): Promise<MergeOutcome>;
+  /** 取り込みをやめ、合わせる前に戻す (`git merge --abort`)。 */
+  mergeAbort(): Promise<void>;
+  /** fetch して merge する。取り込みの途中なら、git と同じく fetch もしない。 */
+  pull(): Promise<PullOutcome>;
   /**
    * いまの履歴を送り先に送る。早送りできるときだけ送り、分岐していたら
    * `rejected` を返す (相手の履歴を書き換えない)。
    */
   push(): Promise<PushOutcome>;
-  /**
-   * 送り先の履歴を取り込む。早送りできるならそのまま繋ぎ、分岐していたら
-   * 3-way で合わせる。合わせられない行は、競合マーカーのままテキストに残す。
-   */
-  pull(): Promise<PullOutcome>;
 };
 
 /** コミットに書く名前。台帳から与えられるようにするのは `git_author` を足すとき。 */
@@ -104,6 +155,9 @@ const BRANCH = "main";
 
 /** 送り先の呼び名。ray は一つしか持たない。 */
 const REMOTE = "origin";
+
+/** 競合したときに git が入れる印。テキストから競合を見つけるのに使う。 */
+const CONFLICT_MARKER = "<<<<<<<";
 
 export type RepositoryOptions = {
   /**
@@ -128,6 +182,9 @@ export function openRepository(
     return await import("isomorphic-git");
   };
 
+  /** 働く木の中のパスを、fs のパスにする。 */
+  const at = (path: string) => `${dir === "/" ? "" : dir}/${path}`;
+
   /**
    * 途中の merge の相手。競合したまま置いてあるときだけ在る。
    *
@@ -135,7 +192,7 @@ export function openRepository(
    * 書き、次のコミットで両方の親を繋いでから消す。これが無いと、競合を直して
    * 保存しても相手の履歴が親に入らず、いつまでも push が弾かれる。
    */
-  const mergeHead = `${dir === "/" ? "" : dir}/.git/MERGE_HEAD`;
+  const mergeHead = at(".git/MERGE_HEAD");
 
   const readMergeHead = async (): Promise<string | undefined> => {
     try {
@@ -154,21 +211,172 @@ export function openRepository(
     await prepared;
   };
 
+  /** いまの枝。HEAD がまだどこも指していなければ既定の名前。 */
+  const branchName = async (): Promise<string> => {
+    const { currentBranch } = await git();
+    const branch = await currentBranch({ fs, dir });
+    return typeof branch === "string" ? branch : BRANCH;
+  };
+
+  const trackingRef = async () => `refs/remotes/${REMOTE}/${await branchName()}`;
+
+  /** 在れば oid、無ければ undefined。まだ何も指していない ref のため。 */
+  const resolve = async (ref: string): Promise<string | undefined> => {
+    const { resolveRef } = await git();
+    return await resolveRef({ fs, dir, ref }).catch(() => undefined);
+  };
+
+  /** その ref から辿れるコミットの oid。 */
+  const reachable = async (ref: string): Promise<string[]> => {
+    const { log } = await git();
+    const entries = await log({ fs, dir, ref }).catch(() => []);
+    return entries.map(({ oid }) => oid);
+  };
+
+  /** 競合マーカーが残っているファイル。 */
+  const marked = async (rows: StatusRow[]): Promise<string[]> => {
+    const found: string[] = [];
+
+    for (const [path, , workdir] of rows) {
+      if (workdir === 0) continue;
+      const text = await fs.promises
+        .readFile(at(path), "utf8")
+        .catch(() => "");
+      if (text.includes(CONFLICT_MARKER)) found.push(path);
+    }
+
+    return found;
+  };
+
+  /** origin との進み遅れ。数えるのはコミットの数で、git の ↑↓ と同じ。 */
+  const tracking = async (): Promise<GitStatus["tracking"]> => {
+    const branch = await branchName();
+    const theirs = await trackingRef();
+    if ((await resolve(theirs)) === undefined) return undefined;
+    if ((await resolve(branch)) === undefined) return undefined;
+
+    const [ours, them] = await Promise.all([
+      reachable(branch),
+      reachable(theirs),
+    ]);
+    const theirSet = new Set(them);
+    const ourSet = new Set(ours);
+
+    return {
+      ahead: ours.filter((oid) => !theirSet.has(oid)).length,
+      behind: them.filter((oid) => !ourSet.has(oid)).length,
+    };
+  };
+
+  const fetchRemote: Repository["fetch"] = async () => {
+    await prepare();
+    const { fetch } = await git();
+    const ref = await branchName();
+
+    try {
+      await fetch({
+        fs,
+        http: await openHttp(),
+        dir,
+        remote: REMOTE,
+        ref,
+        singleBranch: true,
+      });
+    } catch (error) {
+      return describeReachFailure(error);
+    }
+
+    return { status: "fetched", remote: await resolve(await trackingRef()) };
+  };
+
+  const mergeInto: Repository["merge"] = async (ref) => {
+    await prepare();
+    const { checkout, findMergeBase, merge, resolveRef } = await git();
+
+    // 前の取り込みが終わっていないうちは動かさない。git と同じ
+    if ((await readMergeHead()) !== undefined) {
+      return { status: "unfinished-merge" };
+    }
+
+    const branch = await branchName();
+    const theirs = ref ?? (await trackingRef());
+    const theirOid = await resolve(theirs);
+    // 相手にまだ枝が無い (誰も push していない)
+    if (theirOid === undefined) return { status: "up-to-date" };
+
+    // 共通の祖先が無い履歴は、繋いでも台帳にならない。手前で止める
+    const ourOid = await resolveRef({ fs, dir, ref: branch });
+    const base = await findMergeBase({ fs, dir, oids: [ourOid, theirOid] });
+    if (base.length === 0) return { status: "unrelated" };
+
+    try {
+      const result = await merge({
+        fs,
+        dir,
+        ours: branch,
+        theirs,
+        author: AUTHOR,
+        message: `merge ${theirs}`,
+        // 競合しても中断せず、マーカーの入ったテキストを working tree に残す
+        abortOnConflict: false,
+      });
+      if (result.alreadyMerged === true) return { status: "up-to-date" };
+
+      // merge は ref と index までしか動かさないので、働く木は自分で揃える
+      await checkout({ fs, dir, ref: branch, force: true });
+      const oid = await resolveRef({ fs, dir, ref: branch });
+      return result.fastForward === true
+        ? { status: "fast-forwarded", oid }
+        : { status: "merged", oid };
+    } catch (error) {
+      if (codeOf(error) !== "MergeConflictError") throw error;
+      await fs.promises.writeFile(mergeHead, `${theirOid}\n`, "utf8");
+      return { status: "conflicted", paths: conflictedPaths(error) };
+    }
+  };
+
   return {
+    async status() {
+      await prepare();
+      const { statusMatrix } = await git();
+
+      const rows = await statusMatrix({ fs, dir });
+      const merging = await readMergeHead();
+
+      return {
+        changes: rows.filter(isChanged).map(toChange),
+        // 競合の印は、取り込みの途中でしか意味を持たない
+        conflicts: merging === undefined ? [] : await marked(rows),
+        merging,
+        tracking: await tracking(),
+      };
+    },
+
+    async stage(paths) {
+      await prepare();
+      const { add, remove, statusMatrix } = await git();
+
+      const rows = await statusMatrix({ fs, dir });
+      const targets =
+        paths === undefined
+          ? rows.filter(isChanged)
+          : rows.filter(([path]) => paths.includes(path));
+
+      for (const [path, , workdir] of targets) {
+        if (workdir === 0) await remove({ fs, dir, filepath: path });
+        else await add({ fs, dir, filepath: path });
+      }
+    },
+
     async commit(message) {
       await prepare();
-      const { add, remove, commit, resolveRef, statusMatrix } = await git();
+      const { commit, resolveRef, statusMatrix } = await git();
 
       const merging = await readMergeHead();
-      const status = await statusMatrix({ fs, dir });
-      // 中身が同じでも、途中の merge は締めくくる (親が二つのコミットになる)
-      if (!status.some(isChanged) && merging === undefined) return undefined;
+      const rows = await statusMatrix({ fs, dir });
+      if (!rows.some(isStaged) && merging === undefined) return undefined;
 
-      for (const [path, head, workdir] of status) {
-        if (workdir === 0) await remove({ fs, dir, filepath: path });
-        else if (head !== 1 || workdir !== 1) await add({ fs, dir, filepath: path });
-      }
-
+      // 途中の merge を締めくくるコミットは、相手の履歴も親に持つ
       const parent =
         merging === undefined
           ? undefined
@@ -178,11 +386,24 @@ export function openRepository(
       return oid;
     },
 
+    async discard(path) {
+      await prepare();
+      const { checkout } = await git();
+
+      try {
+        await checkout({ fs, dir, ref: "HEAD", filepaths: [path], force: true });
+      } catch (error) {
+        // HEAD に無いファイル (足したばかり) は、捨てるとは消すこと
+        if (codeOf(error) !== "NotFoundError") throw error;
+        await fs.promises.unlink(at(path));
+      }
+    },
+
     async log({ limit } = {}) {
       await prepare();
       const { log } = await git();
 
-      // 一度もコミットしていなければ、履歴はまだ無い (HEAD が指す先が無い)
+      // 一度もコミットしていなければ、ログはまだ無い (HEAD が指す先が無い)
       const entries = await log({ fs, dir, depth: limit }).catch(() => []);
       return entries.map(({ oid, commit }) => ({
         oid,
@@ -235,12 +456,37 @@ export function openRepository(
       await addRemote({ fs, dir, remote: REMOTE, url, force: true });
     },
 
+    fetch: fetchRemote,
+    merge: mergeInto,
+
+    async mergeAbort() {
+      await prepare();
+      const { abortMerge } = await git();
+
+      if ((await readMergeHead()) === undefined) return;
+      // 競合したファイルを HEAD の中身に戻す。MERGE_HEAD は ray が書いたもの
+      // なので、isomorphic-git は消さない
+      await abortMerge({ fs, dir });
+      await fs.promises.unlink(mergeHead);
+    },
+
+    async pull() {
+      await prepare();
+      // 取り込みの途中なら、fetch もしないで断る。git と同じ
+      if ((await readMergeHead()) !== undefined) {
+        return { status: "unfinished-merge" };
+      }
+
+      const fetched = await fetchRemote();
+      if (fetched.status === "unreachable") return fetched;
+      return await mergeInto();
+    },
+
     async push() {
       await prepare();
-      const { currentBranch, push, resolveRef } = await git();
+      const { push, resolveRef } = await git();
 
-      const branch = await currentBranch({ fs, dir });
-      const ref = typeof branch === "string" ? branch : BRANCH;
+      const ref = await branchName();
       const oid = await resolveRef({ fs, dir, ref });
 
       try {
@@ -250,94 +496,30 @@ export function openRepository(
         return describePushFailure(error);
       }
     },
-
-    async pull() {
-      await prepare();
-      const {
-        checkout,
-        currentBranch,
-        fetch,
-        findMergeBase,
-        merge,
-        resolveRef,
-      } = await git();
-
-      const branch = await currentBranch({ fs, dir });
-      const ref = typeof branch === "string" ? branch : BRANCH;
-
-      try {
-        await fetch({
-          fs,
-          http: await openHttp(),
-          dir,
-          remote: REMOTE,
-          ref,
-          singleBranch: true,
-        });
-      } catch (error) {
-        return describeReachFailure(error);
-      }
-
-      const theirs = `refs/remotes/${REMOTE}/${ref}`;
-      const theirOid = await resolveRef({ fs, dir, ref: theirs }).catch(
-        // 相手にまだ枝が無い (誰も push していない)
-        () => undefined,
-      );
-      if (theirOid === undefined) return { status: "up-to-date" };
-
-      // 共通の祖先が無い履歴は、繋いでも台帳にならない。手前で止める
-      const ourOid = await resolveRef({ fs, dir, ref });
-      const base = await findMergeBase({ fs, dir, oids: [ourOid, theirOid] });
-      if (base.length === 0) return { status: "unrelated" };
-
-      try {
-        const result = await merge({
-          fs,
-          dir,
-          ours: ref,
-          theirs,
-          author: AUTHOR,
-          message: `merge ${REMOTE}/${ref}`,
-          // 競合しても中断せず、マーカーの入ったテキストを working tree に残す
-          abortOnConflict: false,
-        });
-        if (result.alreadyMerged === true) return { status: "up-to-date" };
-
-        // merge は ref と index までしか動かさないので、働く木は自分で揃える
-        await checkout({ fs, dir, ref, force: true });
-        const oid = await resolveRef({ fs, dir, ref });
-        return result.fastForward === true
-          ? { status: "fast-forwarded", oid }
-          : { status: "merged", oid };
-      } catch (error) {
-        if (codeOf(error) !== "MergeConflictError") throw error;
-        await fs.promises.writeFile(mergeHead, `${theirOid}\n`, "utf8");
-        return { status: "conflicted", paths: conflictedPaths(error) };
-      }
-    },
   };
 }
 
-/** 競合したファイル。`MergeConflictError` が持っている。 */
-function conflictedPaths(error: unknown): string[] {
-  if (typeof error !== "object" || error === null) return [];
-  const { data } = error as { data?: { filepaths?: unknown } };
-  return Array.isArray(data?.filepaths)
-    ? data.filepaths.filter((path): path is string => typeof path === "string")
-    : [];
+/** `statusMatrix` の一行。[パス, HEAD, 作業ツリー, index]。 */
+type StatusRow = [string, number, number, number];
+
+/**
+ * 前のコミットから変わった行か。
+ *
+ * HEAD と作業ツリーがどちらも 1 なら中身が同じ、どちらも 0 ならどちらにも無い。
+ */
+function isChanged([, head, workdir]: StatusRow): boolean {
+  return !(head === 1 && workdir === 1) && !(head === 0 && workdir === 0);
 }
 
-/** 相手に届かなかったことだけを値にする。それ以外はそのまま投げる。 */
-function describeReachFailure(error: unknown): PullOutcome {
-  const code = codeOf(error);
-  if (
-    code === "HttpError" ||
-    code === "SmartHttpError" ||
-    error instanceof TypeError
-  ) {
-    return { status: "unreachable", reason: messageOf(error) };
-  }
-  throw error;
+/** stage されて、HEAD と違うものになっている行か。 */
+function isStaged([, head, , index]: StatusRow): boolean {
+  return !(head === 1 && index === 1) && !(head === 0 && index === 0);
+}
+
+function toChange([path, head, workdir]: StatusRow): FileChange {
+  if (head === 0) return { path, kind: "added" };
+  if (workdir === 0) return { path, kind: "deleted" };
+  return { path, kind: "modified" };
 }
 
 /**
@@ -361,6 +543,16 @@ function describePushFailure(error: unknown): PushOutcome {
     return { status: "rejected" };
   }
 
+  return describeReachFailure(error);
+}
+
+/** 相手に届かなかったことだけを値にする。それ以外はそのまま投げる。 */
+function describeReachFailure(error: unknown): {
+  status: "unreachable";
+  reason: string;
+} {
+  const code = codeOf(error);
+
   // HttpError は 2xx 以外の応答、SmartHttpError は git ではないものが応えた
   // とき (URL の打ち間違い)、TypeError は fetch 自体が通らなかったとき
   // (相手が落ちている、CORS のヘッダが返らない)
@@ -373,6 +565,15 @@ function describePushFailure(error: unknown): PushOutcome {
   }
 
   throw error;
+}
+
+/** 競合したファイル。`MergeConflictError` が持っている。 */
+function conflictedPaths(error: unknown): string[] {
+  if (typeof error !== "object" || error === null) return [];
+  const { data } = error as { data?: { filepaths?: unknown } };
+  return Array.isArray(data?.filepaths)
+    ? data.filepaths.filter((path): path is string => typeof path === "string")
+    : [];
 }
 
 /** `NotFoundError` が引けなかったもの。object の oid か、ref の名前が入る。 */
@@ -394,14 +595,4 @@ function codeOf(error: unknown): string | undefined {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * 前のコミットから変わった行か。
- *
- * `statusMatrix` の行は [パス, HEAD, 作業ツリー, インデックス] で、HEAD と
- * 作業ツリーがどちらも 1 なら中身が同じ、どちらも 0 ならどちらにも無い。
- */
-function isChanged([, head, workdir]: [string, number, number, number]): boolean {
-  return !(head === 1 && workdir === 1) && !(head === 0 && workdir === 0);
 }

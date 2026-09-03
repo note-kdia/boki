@@ -158,6 +158,9 @@ const en = {
     conflicted: (paths: string[]) =>
       `Conflicts in ${paths.join(", ")}. Fix the markers in the editor and save.`,
     unrelated: "The remote has an unrelated history, so it cannot be pulled.",
+    /** 前の取り込みが終わっていない。git も同じところで断る。 */
+    unfinishedMerge:
+      "A merge is still in progress. Fix the conflicts and save, or abort the merge.",
   },
   options: {
     rayHeading: "ray options",
@@ -308,6 +311,8 @@ const ja: Messages = {
     conflicted: (paths) =>
       `${paths.join("、")} が競合しました。エディタでマーカーを直して保存してください。`,
     unrelated: "リモートの履歴は系統が違うため、取り込めません。",
+    unfinishedMerge:
+      "取り込みの途中です。競合を直して保存するか、取り込みをやめてください。",
   },
   options: {
     rayHeading: "rayオプション",
