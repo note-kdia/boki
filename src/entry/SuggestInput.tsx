@@ -1,5 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 
+import { useComposingText } from "../ui/composingText";
+
 /**
  * 候補を出す入力欄。
  *
@@ -20,6 +22,7 @@ export type SuggestInputProps = {
   /** 誤りを指すときの目印 (`EntryFormPage` が DOM の並び順で探す)。 */
   field: string;
   invalid?: boolean;
+  placeholder?: string;
   /** 欄から離れたとき。触り終えた欄を覚えるのに使う。 */
   onBlur?: () => void;
   /**
@@ -41,27 +44,35 @@ export function SuggestInput({
   label,
   field,
   invalid = false,
+  placeholder,
   onBlur,
   suggestOnEmpty = true,
 }: SuggestInputProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // 変換中の字も候補は追う。外に渡すのは確まってから
+  const typed = useComposingText(value, onChange);
 
   const shown = useMemo(
     () =>
-      !suggestOnEmpty && value.trim() === "" ? [] : match(options, value),
-    [options, value, suggestOnEmpty],
+      !suggestOnEmpty && typed.text.trim() === ""
+        ? []
+        : match(options, typed.text),
+    [options, typed.text, suggestOnEmpty],
   );
   const visible = open && shown.length > 0;
 
   const choose = (option: string) => {
-    onChange(option);
+    typed.set(option);
     setOpen(false);
     setActive(0);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // 変換中のキーは変換のもの。確定の Enter で候補を選んでしまわないように
+    if (typed.isComposing()) return;
+
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) {
@@ -105,9 +116,16 @@ export function SuggestInput({
         aria-invalid={invalid}
         data-field={field}
         autoComplete="off"
-        value={value}
+        placeholder={placeholder}
+        value={typed.text}
         onChange={(event) => {
-          onChange(event.target.value);
+          typed.handlers.onChange(event);
+          setOpen(true);
+          setActive(0);
+        }}
+        onCompositionStart={typed.handlers.onCompositionStart}
+        onCompositionEnd={(event) => {
+          typed.handlers.onCompositionEnd(event);
           setOpen(true);
           setActive(0);
         }}

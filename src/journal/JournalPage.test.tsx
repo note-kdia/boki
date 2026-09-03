@@ -50,6 +50,28 @@ include "accounts.beancount"
 `,
 };
 
+/** 勘定科目の根の名前を日本語にした台帳。IME で打つ場面を試すのに使う。 */
+const JAPANESE_LEDGER: FileMap = {
+  "main.beancount": `option "title" "家計簿"
+option "operating_currency" "JPY"
+option "name_assets" "資産"
+option "name_income" "収入"
+option "name_expenses" "費用"
+
+2025-01-01 open 資産:ゆうちょ   JPY
+2025-01-01 open 収入:給与       JPY
+2025-01-01 open 費用:食費       JPY
+
+2025-01-25 * "勤務先" "1月分給与"
+  資産:ゆうちょ   320000 JPY
+  収入:給与
+
+2025-01-28 * "スーパー" "食料品"
+  費用:食費         4200 JPY
+  資産:ゆうちょ
+`,
+};
+
 /** 台帳を開いた直後の仕訳帳を描く。`route` で絞り込み条件つきの入口も試せる。 */
 async function openJournal(files: FileMap = LEDGER, route = "/journal") {
   render(
@@ -176,6 +198,56 @@ describe("仕訳帳を絞り込む", () => {
     });
   });
 
+  it("口座は候補から選べる (記入の欄と同じ)", async () => {
+    await openJournal();
+
+    const account = screen.getByLabelText<HTMLInputElement>("Account");
+    fireEvent.change(account, { target: { value: "food" } });
+
+    // 途中の語でも引ける (記入の欄と同じ絞り方)
+    expect(
+      within(screen.getByRole("listbox"))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Expenses:Food"]);
+
+    fireEvent.keyDown(account, { key: "ArrowDown" });
+    fireEvent.keyDown(account, { key: "Enter" });
+
+    expect(account.value).toBe("Expenses:Food");
+    await waitFor(() => {
+      expect(listedTitles()).toEqual([
+        "コンビニ — 昼食",
+        "スーパー — 食料品",
+        "Expenses:Food (JPY)",
+      ]);
+    });
+  });
+
+  it("口座も、日本語は変換が確まってから絞り込む", async () => {
+    await openJournal(JAPANESE_LEDGER);
+
+    const account = screen.getByLabelText<HTMLInputElement>("Account");
+    fireEvent.compositionStart(account);
+    fireEvent.change(account, { target: { value: "しさん" } });
+    fireEvent.change(account, { target: { value: "資産" } });
+
+    // 変換中は入力欄に出るだけ。一覧はまだ動かない
+    expect(account.value).toBe("資産");
+    // open が三件と取引が二件。まだどれも落ちていない
+    expect(listedTitles()).toHaveLength(5);
+
+    fireEvent.compositionEnd(account, { target: { value: "資産:ゆうちょ" } });
+
+    await waitFor(() => {
+      expect(listedTitles()).toEqual([
+        "スーパー — 食料品",
+        "勤務先 — 1月分給与",
+        "資産:ゆうちょ (JPY)",
+      ]);
+    });
+  });
+
   it("検索語は相手先にも摘要にもタグにも当たる", async () => {
     await openJournal();
 
@@ -184,6 +256,27 @@ describe("仕訳帳を絞り込む", () => {
     await waitFor(() => {
       expect(listedTitles()).toEqual(["スーパー — 食料品"]);
     });
+  });
+
+  it("日本語は変換が確まってから絞り込む (変換中の字は入力欄にそのまま出る)", async () => {
+    await openJournal();
+
+    const search = screen.getByLabelText<HTMLInputElement>("Search");
+    // かな入力の途中。「しょ」「しょくり」…と変わっていくあいだは絞り込まない
+    fireEvent.compositionStart(search);
+    fireEvent.change(search, { target: { value: "しょく" } });
+    fireEvent.change(search, { target: { value: "食料" } });
+
+    expect(search.value).toBe("食料");
+    expect(listedTitles()).toHaveLength(9);
+
+    // Enter で確まったところで、はじめて絞り込む
+    fireEvent.compositionEnd(search, { target: { value: "食料品" } });
+
+    await waitFor(() => {
+      expect(listedTitles()).toEqual(["スーパー — 食料品"]);
+    });
+    expect(search.value).toBe("食料品");
   });
 
   it("絞り込みの条件は URL に残るので、その URL を開くと同じ見え方になる", async () => {

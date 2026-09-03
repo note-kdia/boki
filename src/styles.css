@@ -283,6 +283,11 @@ body {
   color: var(--muted);
 }
 
+/* 候補付きの欄は入れ物ごと幅を持つ (中の input は入れ物いっぱいに広がる) */
+.filters .suggest {
+  min-width: 12rem;
+}
+
 .filters input,
 .filters button {
   padding: 0.3rem 0.5rem;

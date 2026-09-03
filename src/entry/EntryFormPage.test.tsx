@@ -487,6 +487,23 @@ describe("口座を開く", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("変換を確める Enter では候補を選ばない", async () => {
+    await openForm();
+
+    const payee = screen.getByLabelText<HTMLInputElement>("支払先");
+    fireEvent.compositionStart(payee);
+    fireEvent.change(payee, { target: { value: "スー" } });
+
+    // 候補は出ているが、この Enter は変換を確めるためのもの
+    expect(suggested()).toContain("スーパー");
+    fireEvent.keyDown(payee, { key: "Enter" });
+    expect(payee.value).toBe("スー");
+
+    // 確まったところで、あらためて候補から選べる
+    fireEvent.compositionEnd(payee, { target: { value: "スーパー" } });
+    expect(payee.value).toBe("スーパー");
+  });
+
   it("支払先は、何も打っていないうちは候補を出さない (Tab で素通りできる)", async () => {
     await openForm();
 

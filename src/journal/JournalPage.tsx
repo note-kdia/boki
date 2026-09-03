@@ -1,9 +1,11 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { SuggestInput } from "../entry/SuggestInput";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
+import { useComposingText } from "../ui/composingText";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -188,19 +190,15 @@ function FilterBar({
     <form className="filters" onSubmit={(event) => event.preventDefault()}>
       <label>
         {m.journal.account}
-        <input
-          type="search"
-          list="journal-accounts"
-          placeholder={example}
+        <SuggestInput
+          options={accounts}
           value={criteria.account ?? ""}
-          onChange={(event) => onChange("account", event.target.value)}
+          onChange={(account) => onChange("account", account)}
+          label={m.journal.account}
+          field="account"
+          placeholder={example}
         />
       </label>
-      <datalist id="journal-accounts">
-        {accounts.map((account) => (
-          <option key={account} value={account} />
-        ))}
-      </datalist>
       <label>
         {m.journal.from}
         <input
@@ -219,17 +217,44 @@ function FilterBar({
       </label>
       <label>
         {m.journal.search}
-        <input
-          type="search"
+        <TextFilter
           placeholder={m.journal.searchExample}
           value={criteria.text ?? ""}
-          onChange={(event) => onChange("q", event.target.value)}
+          onChange={(text) => onChange("q", text)}
         />
       </label>
       <button type="button" onClick={onClear}>
         {m.journal.clear}
       </button>
     </form>
+  );
+}
+
+/**
+ * 打っている途中の字を自分で持つ入力欄。
+ *
+ * 条件は URL に置いてあり、`setParams` は transition なので、打った字が値として
+ * 戻ってくるまでに間がある。変換中 (IME) の書き戻しで字が二重にならないよう、
+ * 見えている字はここで持つ。
+ */
+function TextFilter({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  placeholder?: string;
+  onChange(value: string): void;
+}) {
+  const typed = useComposingText(value, onChange);
+
+  return (
+    <input
+      type="search"
+      placeholder={placeholder}
+      value={typed.text}
+      {...typed.handlers}
+    />
   );
 }
 
