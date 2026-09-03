@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
 import { useMessages } from "../ui/useMessages";
@@ -11,9 +13,11 @@ import { useMessages } from "../ui/useMessages";
  */
 
 export function OptionsPage() {
-  const { state } = useLedger();
+  const { state, ledgers } = useLedger();
   const { rows } = useRayOptions();
   const m = useMessages();
+
+  const [failure, setFailure] = useState<string | undefined>(undefined);
 
   const statusLabels = {
     ledger: m.options.fromLedger,
@@ -34,6 +38,17 @@ export function OptionsPage() {
   }
 
   const { options: ledgerOptions, entryPoint } = state.snapshot;
+
+  /** 台帳を消す。テキストも履歴も一緒に消えるので、必ず確かめる。 */
+  const remove = ({ id, name }: { id: string; name: string }) => {
+    if (!window.confirm(m.options.confirmRemove(name))) return;
+    setFailure(undefined);
+    ledgers
+      .remove(id)
+      .catch((error: unknown) =>
+        setFailure(error instanceof Error ? error.message : String(error)),
+      );
+  };
 
   return (
     <>
@@ -92,6 +107,26 @@ export function OptionsPage() {
             </tr>
           </tbody>
         </table>
+      </section>
+
+      <section>
+        <h2>{m.options.ledgersHeading}</h2>
+        <p className="hint">{m.options.ledgersHint}</p>
+        {failure !== undefined && <p className="notice error">{failure}</p>}
+        <ul className="file-changes">
+          {ledgers.entries.map((entry) => (
+            <li key={entry.id}>
+              <span>{entry.name}</span>
+              {entry.id === ledgers.current ? (
+                <span className="where">{m.options.open}</span>
+              ) : (
+                <button type="button" onClick={() => remove(entry)}>
+                  {m.options.remove}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

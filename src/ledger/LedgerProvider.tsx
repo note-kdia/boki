@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   adoptEntryPoint,
+  installSampleLedger,
   isLedgerFile,
-  seedSampleLedger,
   startLedger,
 } from "../storage/fileStore";
 import {
@@ -111,7 +111,12 @@ export function LedgerProvider({
       opened = resources;
       const { client, files, cache } = resources;
 
-      await seedSampleLedger(files);
+      // まだ何も入っていない台帳にはサンプルを入れる。初めて開いた端末が
+      // ここに来る。作った台帳も clone した台帳も、開く前に中身がある
+      if (Object.keys(await files.readAll()).length === 0) {
+        await installSampleLedger(files);
+      }
+
       const entryPoint = await files.getEntryPoint();
       if (entryPoint === undefined) {
         throw new Error(
@@ -304,6 +309,18 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setCurrent(entry.id);
             return outcome;
+          },
+          remove: async (id) => {
+            const ledgers = registry.current;
+            if (ledgers === undefined) {
+              throw new Error("The ledgers are not loaded yet, so none can be removed");
+            }
+            if (id === current) {
+              throw new Error("The open ledger cannot be removed. Switch to another one first.");
+            }
+
+            await ledgers.remove(id);
+            setEntries(await ledgers.list());
           },
         },
         save: async (path, content) => {

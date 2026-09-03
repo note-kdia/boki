@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { loadRustledger, type FileMap } from "../ledger/rustledger";
-import {
-  openFileStore,
-  seedSampleLedger,
-  type FileStore,
-} from "./fileStore";
+import { installSampleLedger, openFileStore } from "./fileStore";
 import {
   FILES_STORE,
   META_STORE,
@@ -80,22 +76,12 @@ describe("台帳ファイルの保存", () => {
   });
 });
 
-describe("初回起動とサンプルの入れ替え", () => {
-  /** 前のバージョンのサンプルが入ったままの保存領域を作る。 */
-  const OLD_SAMPLE = {
-    "main.beancount": 'option "title" "家計簿"\n\n2024-01-01 open Assets:Cash JPY\n',
-  };
-
-  async function seededWithOldSample(store: FileStore) {
-    await store.writeAll(OLD_SAMPLE);
-    await store.setEntryPoint("main.beancount");
-    await store.setSeededSample(OLD_SAMPLE);
-  }
-
-  it("何もない状態ではサンプル家計簿が入り、そのまま台帳として読める", async () => {
+describe("サンプル家計簿", () => {
+  it("入れると、そのまま台帳として読める", async () => {
     const store = await freshStore();
 
-    expect(await seedSampleLedger(store)).toBe(true);
+    await installSampleLedger(store);
+
     expect(await store.getEntryPoint()).toBe(SAMPLE_ENTRY_POINT);
 
     // 保存領域から取り出したものを、加工せず rustledger に渡せる
@@ -110,45 +96,15 @@ describe("初回起動とサンプルの入れ替え", () => {
     expect(ledger.getOptions().title).toBe("家計簿");
   });
 
-  it("入ったサンプルを触っていなければ、直したサンプルが次の起動で入る", async () => {
+  it("前に入っていた古いサンプルは残らない", async () => {
     const store = await freshStore();
-    await seededWithOldSample(store);
+    await store.writeAll({
+      "old.beancount": 'option "title" "家計簿"\n',
+    });
 
-    expect(await seedSampleLedger(store)).toBe(true);
+    await installSampleLedger(store);
 
-    // 古いサンプルのファイルは残らず、今のサンプルとそっくり入れ替わる
     expect(await store.readAll()).toEqual(SAMPLE_LEDGER);
-    expect(await store.getEntryPoint()).toBe(SAMPLE_ENTRY_POINT);
-  });
-
-  it("サンプルに一行でも書き足していれば、その編集が残る", async () => {
-    const store = await freshStore();
-    await seededWithOldSample(store);
-    const edited = `${OLD_SAMPLE["main.beancount"]}2024-01-02 open Expenses:Food JPY\n`;
-    await store.write("main.beancount", edited);
-
-    expect(await seedSampleLedger(store)).toBe(false);
-
-    expect(await store.readAll()).toEqual({ "main.beancount": edited });
-  });
-
-  it("サンプルが最新のままなら、何も書き込まない", async () => {
-    const store = await freshStore();
-    await seedSampleLedger(store);
-
-    expect(await seedSampleLedger(store)).toBe(false);
-  });
-
-  it("取り込んだ自分の台帳は、サンプルで上書きしない", async () => {
-    const store = await freshStore();
-    await store.write("main.beancount", "2025-01-01 open Assets:Cash JPY\n");
-    await store.setEntryPoint("main.beancount");
-
-    expect(await seedSampleLedger(store)).toBe(false);
-
-    const files = await store.list();
-    expect(files.map((f) => f.path)).toEqual(["main.beancount"]);
-    expect(files[0].content).not.toContain("Yucho");
   });
 });
 

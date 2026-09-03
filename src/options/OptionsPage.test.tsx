@@ -1,16 +1,18 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
+import { openLedgerRegistry } from "../storage/ledgers";
 import { openTestLedger } from "../test/ledgerHarness";
 
 /**
@@ -107,5 +109,29 @@ describe("表示の言語", () => {
 
     expect(screen.getByRole("link", { name: "仕訳帳" })).toBeTruthy();
     expect(within(row("language")).getByText("ファイル")).toBeTruthy();
+  });
+});
+
+describe("台帳の始末", () => {
+  it("使わなくなった台帳は消せる。開いている台帳は消せない", async () => {
+    const registry = await openLedgerRegistry();
+    const old = await registry.add("古い台帳");
+    registry.close();
+
+    await openOptions(BASE);
+
+    const ledgers = screen.getByText("Ledgers").closest("section")!;
+    // 開いている台帳には消すボタンが無い
+    const open = within(ledgers).getByText("家計簿").closest("li")!;
+    expect(within(open).queryByRole("button")).toBeNull();
+    expect(within(open).getByText("Open")).toBeTruthy();
+
+    vi.stubGlobal("confirm", () => true);
+    const target = within(ledgers).getByText(old.name).closest("li")!;
+    fireEvent.click(within(target).getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => {
+      expect(within(ledgers).queryByText(old.name)).toBeNull();
+    });
   });
 });

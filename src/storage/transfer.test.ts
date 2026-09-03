@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { loadRustledger } from "../ledger/rustledger";
-import { openFileStore, seedSampleLedger } from "./fileStore";
+import { installSampleLedger, openFileStore } from "./fileStore";
 import {
   exportLedgerArchive,
   importLedgerFiles,
@@ -99,7 +99,7 @@ describe("手元のファイルを取り込む", () => {
 describe("台帳を持ち出す", () => {
   it("書き出した台帳を別のブラウザで取り込むと、同じ台帳として読める", async () => {
     const source = await freshStore();
-    await seedSampleLedger(source);
+    await installSampleLedger(source);
 
     const archive = await exportLedgerArchive(source);
 

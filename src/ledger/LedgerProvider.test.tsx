@@ -56,6 +56,27 @@ describe("台帳を画面に配る", () => {
     expect(screen.getByText("誤り: 0")).toBeTruthy();
   });
 
+  it("中身のある台帳には、サンプルを入れない", async () => {
+    // 作った台帳や clone した台帳は、開く前から中身がある
+    render(
+      <LedgerProvider
+        open={() =>
+          openTestLedger({
+            files: { "main.beancount": 'option "title" "屋号の帳簿"\n' },
+            entryPoint: "main.beancount",
+          })
+        }
+      >
+        <LedgerReadout />
+      </LedgerProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("題名: 屋号の帳簿")).toBeTruthy();
+    });
+    expect(screen.getByText("仕訳: 0")).toBeTruthy();
+  });
+
   it("二度目の起動では、テキストが変わっていないのでパースを省いて開く", async () => {
     // 同じ保存領域を、閉じてから開き直す (アプリを開き直したのと同じ状態)。
     // サンプル家計簿は ray の設定 (custom directive) を含んでいて、rustledger

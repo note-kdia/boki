@@ -222,6 +222,13 @@ const en = {
     formatSample: "Write a sample of one thousand (1,000 / 1 000 / 1000).",
     unknownLanguage: "ray speaks en and ja.",
     unknownKey: "ray does not know this setting.",
+    ledgersHeading: "Ledgers",
+    ledgersHint:
+      "The ledgers on this device. Removing one deletes its text and its history. The open ledger cannot be removed.",
+    open: "Open",
+    remove: "Remove",
+    confirmRemove: (name: string) =>
+      `Remove the ledger "${name}"? Its text and history are deleted from this device and cannot be brought back.`,
   },
 };
 
@@ -417,6 +424,13 @@ const ja: Messages = {
     formatSample: "千の位を含む見本で書いてください (1,000 / 1 000 / 1000)。",
     unknownLanguage: "ray が話せるのは en と ja です。",
     unknownKey: "ray が知らない設定です。",
+    ledgersHeading: "台帳",
+    ledgersHint:
+      "この端末にある台帳。消すとテキストも履歴も一緒に消えます。開いている台帳は消せません。",
+    open: "開いています",
+    remove: "消す",
+    confirmRemove: (name) =>
+      `台帳「${name}」を消しますか。テキストも履歴もこの端末から消え、元に戻せません。`,
   },
 };
 

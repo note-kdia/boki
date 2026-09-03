@@ -75,6 +75,11 @@ export type LedgerContextValue = {
      * 作りかけの台帳は残さない。
      */
     clone(url: string): Promise<CloneOutcome>;
+    /**
+     * 台帳を消す。テキストも履歴も一緒に消えるので、取り返しがつかない。
+     * いま開いている台帳は消せない (先に別のものへ切り替える)。
+     */
+    remove(id: string): Promise<void>;
   };
   /**
    * 台帳の git。画面から叩ける操作を、git の単位のまま配る。
