@@ -101,7 +101,11 @@ export type LedgerContextValue = {
     commit(message: string): Promise<string | undefined>;
     /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
     discard(path: string): Promise<void>;
-    getRemote(): Promise<string | undefined>;
+    /**
+     * 登録済みのリモートリポジトリ。まだ無ければ undefined。上のバーが
+     * 押せるかどうかもこれで決まるので、`tracking` と同じく画面に配る。
+     */
+    remote: string | undefined;
     setRemote(url: string): Promise<void>;
     fetch(): Promise<FetchOutcome>;
     pull(): Promise<PullOutcome>;

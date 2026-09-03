@@ -11,14 +11,16 @@ import { EditorPage } from "./editor/EditorPage";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
 import { GitPage } from "./git/GitPage";
+import { SyncBar } from "./git/SyncBar";
 import { JournalPage } from "./journal/JournalPage";
 import { OptionsPage } from "./options/OptionsPage";
 
 /**
  * 画面の骨格。台帳の題名と誤りの件数を常に出し、画面を切り替える。
  *
+ * 上のバーに台帳の題名と同期 (pull / push) を置き、その下を柱と中身に分ける。
  * 行き先は左の柱に縦に並べる。数が増えても横に溢れず、どの画面にいても同じ
- * 場所にある。狭い画面では上に畳んで横並びに戻す。
+ * 場所にある。狭い画面では柱を上に畳んで横並びに戻す。
  */
 
 export function App() {
@@ -34,49 +36,50 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="app-side">
+      <header className="app-top">
         <LedgerSwitcher title={snapshot?.options.title ?? "ray"} />
-        {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
-        <nav>
-          <div className="nav-group">
-            <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
-            <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
-            <NavLink to="/journal">{m.nav.journal}</NavLink>
-          </div>
-          <div className="nav-group">
-            <NavLink to="/new">{m.nav.newEntry}</NavLink>
-            <NavLink to="/editor">{m.nav.editor}</NavLink>
-            <NavLink to="/errors">
-              {m.nav.errors}
-              {snapshot && snapshot.errors.length > 0 && (
-                <span className="count-badge">{snapshot.errors.length}</span>
-              )}
-            </NavLink>
-          </div>
-          <div className="nav-group">
-            <NavLink to="/git">
-              {m.nav.git}
-              {git.tracking !== undefined && (
-                <span
-                  className="tracking"
-                  title={m.git.trackingLabel(
-                    git.tracking.ahead,
-                    git.tracking.behind,
-                  )}
-                >
-                  <span data-some={git.tracking.ahead > 0}>
-                    ↑{git.tracking.ahead}
-                  </span>
-                  <span data-some={git.tracking.behind > 0}>
-                    ↓{git.tracking.behind}
-                  </span>
-                </span>
-              )}
-            </NavLink>
-            <NavLink to="/options">{m.nav.options}</NavLink>
-          </div>
-        </nav>
+        <SyncBar />
       </header>
+      {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
+      <nav className="app-side">
+        <div className="nav-group">
+          <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
+          <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
+          <NavLink to="/journal">{m.nav.journal}</NavLink>
+        </div>
+        <div className="nav-group">
+          <NavLink to="/new">{m.nav.newEntry}</NavLink>
+          <NavLink to="/editor">{m.nav.editor}</NavLink>
+          <NavLink to="/errors">
+            {m.nav.errors}
+            {snapshot && snapshot.errors.length > 0 && (
+              <span className="count-badge">{snapshot.errors.length}</span>
+            )}
+          </NavLink>
+        </div>
+        <div className="nav-group">
+          <NavLink to="/git">
+            {m.nav.git}
+            {git.tracking !== undefined && (
+              <span
+                className="tracking"
+                title={m.git.trackingLabel(
+                  git.tracking.ahead,
+                  git.tracking.behind,
+                )}
+              >
+                <span data-some={git.tracking.ahead > 0}>
+                  ↑{git.tracking.ahead}
+                </span>
+                <span data-some={git.tracking.behind > 0}>
+                  ↓{git.tracking.behind}
+                </span>
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/options">{m.nav.options}</NavLink>
+        </div>
+      </nav>
       <main>
         <Routes>
           <Route path="/journal" element={<JournalPage />} />

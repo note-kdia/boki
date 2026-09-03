@@ -59,41 +59,62 @@ body {
 }
 
 .app {
-  /* いちばん長い行き先 (オプション / New entry) が折り返さない幅 */
-  --side-width: 7rem;
+  /* 左端から柱の文字までの余白。題名も同じだけ寄せて頭を揃える */
+  --side-indent: 0.8rem;
+  /* いちばん長い行き先 (オプション / New entry) が折り返さない幅 + 上の余白 */
+  --side-width: 7.8rem;
   --side-gap: 1.5rem;
+  /* 上のバーの高さ。柱を貼り付ける位置と縦線の始まりがこれで決まる */
+  --top-height: 3rem;
   display: grid;
   /* 中身の桁は縮んでよい。柱の幅は固定して、画面を変えても行き先が動かない */
   grid-template-columns: var(--side-width) minmax(0, 1fr);
-  gap: var(--side-gap);
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1rem 3rem;
-  /* 柱と中身のあいだの縦線。背景に引くので、どちらが長くても端まで届く */
+  column-gap: var(--side-gap);
+  /* 画面いっぱいに使う。左右の余白は、行き先や題名を指したときの地が端で
+     欠けない分 (`.app-side a` の負の余白) だけ取る */
+  padding: 0 0.4rem 3rem;
+  /* 柱と中身のあいだの縦線。背景に引くので、どちらが長くても端まで届く。
+     上のバーは横いっぱいなので、線はバーの下から始める */
   background: linear-gradient(var(--line), var(--line)) no-repeat
-    calc(1rem + var(--side-width) + var(--side-gap) / 2) 0 / 1px 100%;
+    calc(0.4rem + var(--side-width) + var(--side-gap) / 2) var(--top-height) /
+    1px calc(100% - var(--top-height));
 }
 
-/* 行き先の柱。中身をたぐっても見えているように、上に貼り付ける */
-.app-side {
+/*
+ * 上のバー。左に台帳の題名、右に同期 (pull / push)。柱も中身もこの下に
+ * 敷くので、桁いっぱいに伸ばして横線で仕切る。
+ */
+.app-top {
+  grid-column: 1 / -1;
   position: sticky;
   top: 0;
-  align-self: start;
+  /* 柱より手前。たぐったとき行き先が透けて重ならない */
+  z-index: 2;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 0;
+  min-height: var(--top-height);
+  /* 題名の頭は、下に来る行き先と揃える */
+  padding-left: var(--side-indent);
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 
-.app-side h1 {
-  margin: 0;
-  font-size: 1.1rem;
+/* バーの下から中身が始まる。柱の余白と頭を揃える */
+.app main {
+  padding-top: 1rem;
 }
 
-.app-side nav {
+/* 行き先の柱。中身をたぐっても見えているように、バーの下に貼り付ける */
+.app-side {
+  position: sticky;
+  top: var(--top-height);
+  align-self: start;
   display: flex;
   flex-direction: column;
+  padding: 1rem 0 1rem var(--side-indent);
+  background: var(--bg);
 }
 
 .nav-group {
@@ -141,17 +162,18 @@ body {
     background: none;
   }
 
+  /* 題名と同期のボタンが一行に収まらなければ、折り返して二行にする */
+  .app-top {
+    flex-wrap: wrap;
+  }
+
   .app-side {
     position: static;
+    padding-left: 0;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
     border-bottom: 1px solid var(--line);
-  }
-
-  .app-side nav {
-    flex-direction: row;
-    flex-wrap: wrap;
   }
 
   /* 横に畳んだときは、区切りも縦線に向きを変える */
@@ -170,6 +192,44 @@ body {
     border-top: none;
     border-left: 1px solid var(--line);
   }
+}
+
+/*
+ * 上のバーの右側。pull と push はどの画面からでも要るので、git の画面まで
+ * 行かずに押せるようにする。
+ */
+.sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sync-bar button {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.sync-bar button:disabled {
+  color: var(--muted);
+}
+
+/* 操作の結果。ボタンの左に一行だけ添える */
+.sync-result {
+  margin: 0;
+  /* 長い知らせでバーが横に伸びない。溢れるところは畳んで、全文は吹き出しで */
+  max-width: 28rem;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-result.error {
+  color: var(--error);
 }
 
 /*
@@ -1073,11 +1133,11 @@ button.row:hover {
 
 .ledger-switcher h1 {
   margin: 0;
+  font-size: 1.1rem;
 }
 
 .ledger-switcher h1 button {
   display: block;
-  width: 100%;
   margin: -0.15rem -0.35rem;
   padding: 0.15rem 0.35rem;
   border: none;

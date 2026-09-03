@@ -3,19 +3,14 @@ import { Link } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useRayOptions } from "../ledger/useRayOptions";
-import type {
-  FetchOutcome,
-  GitStatus,
-  LedgerCommit,
-  PullOutcome,
-  PushOutcome,
-} from "../storage/repository";
-import type { Messages } from "../ui/messages";
+import type { GitStatus, LedgerCommit } from "../storage/repository";
 import { useMessages } from "../ui/useMessages";
+import { fetched } from "./outcomes";
 
 /**
  * git の画面。VS Code の Source Control と同じ並びで、リモート・merge の
- * 競合・変更・ログを上から順に置く。
+ * 競合・変更・ログを上から順に置く。pull と push は上のバー (`SyncBar`) に
+ * あるので、ここには fetch だけを置く。
  *
  * git の用語をそのまま出す。ログの行はコミットで、頭には短い oid が付き、
  * 先頭は HEAD。保存がそのままコミットになるので、通常は競合と変更の節が
@@ -30,9 +25,8 @@ export function GitPage() {
   const [commits, setCommits] = useState<LedgerCommit[] | undefined>(undefined);
   const [status, setStatus] = useState<GitStatus | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  // 登録済みのリモートと、入力欄の中身。登録するまで fetch も push もできない。
-  const [registered, setRegistered] = useState<string | undefined>(undefined);
-  const [draft, setDraft] = useState("");
+  // 入力欄に書きかけのもの。書き始めるまでは登録済みのリモートを出す。
+  const [draft, setDraft] = useState<string | undefined>(undefined);
   const [message, setMessage] = useState("");
   // 動かしている操作。二つ同時には走らせない。
   const [busy, setBusy] = useState<string | undefined>(undefined);
@@ -44,16 +38,13 @@ export function GitPage() {
     const fail = (error: unknown) => setFailure(describe(error));
     git.log().then(setCommits).catch(fail);
     git.status().then(setStatus).catch(fail);
-    git
-      .getRemote()
-      .then((url) => {
-        setRegistered(url);
-        setDraft((current) => (current === "" ? (url ?? "") : current));
-      })
-      .catch(fail);
   }, [git, ready]);
 
   useEffect(load, [load]);
+
+  // 登録済みのリモート。リモートを登録するまで fetch はできない。
+  const registered = git.remote;
+  const url = draft ?? registered ?? "";
 
   if (state.status === "loading") {
     return <p className="notice">{m.status.loading}</p>;
@@ -81,11 +72,10 @@ export function GitPage() {
 
   const register = (event: FormEvent) => {
     event.preventDefault();
-    const url = draft.trim();
     setResult(undefined);
     git
-      .setRemote(url)
-      .then(() => setRegistered(url))
+      .setRemote(url.trim())
+      .then(() => setDraft(undefined))
       .catch((error: unknown) => setFailure(describe(error)));
   };
 
@@ -141,7 +131,7 @@ export function GitPage() {
           {m.git.remote}
           <input
             type="url"
-            value={draft}
+            value={url}
             placeholder="https://…"
             // パスワードマネージャに拾わせない (`LedgerSwitcher` と同じ)
             autoComplete="off"
@@ -153,7 +143,7 @@ export function GitPage() {
         </label>
         <button
           type="submit"
-          disabled={draft.trim() === "" || draft.trim() === registered}
+          disabled={url.trim() === "" || url.trim() === registered}
         >
           {m.git.registerRemote}
         </button>
@@ -166,20 +156,6 @@ export function GitPage() {
           disabled={!linked || !idle}
         >
           {busy === "fetch" ? m.git.fetching : m.git.fetch}
-        </button>
-        <button
-          type="button"
-          onClick={() => run("pull", () => git.pull(), (o) => pulled(o, m))}
-          disabled={!linked || !idle}
-        >
-          {busy === "pull" ? m.git.pulling : m.git.pull}
-        </button>
-        <button
-          type="button"
-          onClick={() => run("push", () => git.push(), (o) => pushed(o, m))}
-          disabled={!linked || !idle}
-        >
-          {busy === "push" ? m.git.pushing : m.git.push}
         </button>
         {status?.tracking !== undefined && (
           <span
@@ -297,47 +273,6 @@ export function GitPage() {
       </section>
     </>
   );
-}
-
-/** 取ってきた結果を、そのまま見せられる一文にする。 */
-function fetched(outcome: FetchOutcome, m: Messages): string {
-  return outcome.status === "fetched"
-    ? m.git.fetched
-    : m.git.unreachable(outcome.reason);
-}
-
-/** 取り込んだ結果を、そのまま見せられる一文にする。 */
-function pulled(outcome: PullOutcome, m: Messages): string {
-  switch (outcome.status) {
-    case "up-to-date":
-      return m.git.upToDate;
-    case "fast-forwarded":
-      return m.git.pulled;
-    case "merged":
-      return m.git.merged;
-    case "conflicted":
-      return m.git.conflicted(outcome.paths);
-    case "unrelated":
-      return m.git.unrelated;
-    case "unsupported":
-      return m.git.unsupported;
-    case "unfinished-merge":
-      return m.git.unfinishedMerge;
-    case "unreachable":
-      return m.git.unreachable(outcome.reason);
-  }
-}
-
-/** 送った結果を、そのまま見せられる一文にする。 */
-function pushed(outcome: PushOutcome, m: Messages): string {
-  switch (outcome.status) {
-    case "pushed":
-      return m.git.pushed;
-    case "rejected":
-      return m.git.behind;
-    case "unreachable":
-      return m.git.unreachable(outcome.reason);
-  }
 }
 
 /** ログに出す短い oid。git log --oneline と同じ七桁。 */

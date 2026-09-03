@@ -54,9 +54,10 @@ type Ask = (queryString: string) => Promise<QueryResult>;
 /**
  * git の操作。読み込みが済んでから差し込まれる。
  *
- * 進み遅れ (`tracking`) はここではなく画面に配る値なので、操作の側は持たない。
+ * 進み遅れ (`tracking`) と登録済みのリモート (`remote`) はここではなく画面に
+ * 配る値なので、操作の側は持たない。
  */
-type GitOps = Omit<LedgerContextValue["git"], "tracking">;
+type GitOps = Omit<LedgerContextValue["git"], "tracking" | "remote">;
 
 export type LedgerProviderProps = {
   children: ReactNode;
@@ -73,6 +74,8 @@ export function LedgerProvider({
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [tracking, setTracking] = useState<GitStatus["tracking"]>(undefined);
+  // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
+  const [remote, rememberRemote] = useState<string | undefined>(undefined);
   const registry = useRef<LedgerRegistry | undefined>(undefined);
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
@@ -201,7 +204,6 @@ export function LedgerProvider({
           await files.history.discard(path);
           await refresh();
         },
-        getRemote: () => files.history.getRemote(),
         setRemote: (url) => files.history.setRemote(url),
         fetch: async () => {
           const outcome = await files.history.fetch();
@@ -223,6 +225,9 @@ export function LedgerProvider({
           await refresh();
         },
       };
+
+      const openRemote = await files.history.getRemote();
+      if (!cancelled) rememberRemote(openRemote);
 
       const snapshot = await build(await readAll(), entryPoint);
       if (!cancelled) setState({ status: "ready", snapshot, files: latest });
@@ -285,6 +290,7 @@ export function LedgerProvider({
             // 開き直しは current の変化が引き起こす
             setState({ status: "loading" });
             setTracking(undefined);
+            rememberRemote(undefined);
             setCurrent(id);
           },
           create: async (name) => {
@@ -305,6 +311,8 @@ export function LedgerProvider({
             await ledgers.select(entry.id);
             setEntries(await ledgers.list());
             setState({ status: "loading" });
+            setTracking(undefined);
+            rememberRemote(undefined);
             setCurrent(entry.id);
           },
           clone: async (url) => {
@@ -339,6 +347,8 @@ export function LedgerProvider({
             await ledgers.select(entry.id);
             setEntries(await ledgers.list());
             setState({ status: "loading" });
+            setTracking(undefined);
+            rememberRemote(undefined);
             setCurrent(entry.id);
             return outcome;
           },
@@ -383,8 +393,11 @@ export function LedgerProvider({
           restore: (oid) => loaded().restore(oid),
           commit: (message) => loaded().commit(message),
           discard: (path) => loaded().discard(path),
-          getRemote: () => loaded().getRemote(),
-          setRemote: (url) => loaded().setRemote(url),
+          remote,
+          setRemote: async (url) => {
+            await loaded().setRemote(url);
+            rememberRemote(url);
+          },
           fetch: () => loaded().fetch(),
           pull: () => loaded().pull(),
           push: () => loaded().push(),
