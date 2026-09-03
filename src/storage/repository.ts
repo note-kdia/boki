@@ -95,6 +95,14 @@ export type MergeOutcome =
   /** 相手の履歴が、この台帳とは繋がっていない (共通の祖先が無い)。 */
   | { status: "unrelated" }
   /**
+   * 履歴の分かれ方が入り組んでいて、合わせられない。
+   *
+   * 二台が互いの取り込みをしあうと、共通の祖先が二つ以上できる (criss-cross)。
+   * git の既定 (recursive) はその祖先どうしを先に合わせるが、isomorphic-git は
+   * 祖先がちょうど一つの場合しか扱えない。
+   */
+  | { status: "unsupported" }
+  /**
    * 前の取り込みがまだ終わっていない。git も同じところで断る
    * (`You have not concluded your merge`)。直して保存するか、やめるかの二つ。
    */
@@ -317,10 +325,12 @@ export function openRepository(
     // 相手にまだ枝が無い (誰も push していない)
     if (theirOid === undefined) return { status: "up-to-date" };
 
-    // 共通の祖先が無い履歴は、繋いでも台帳にならない。手前で止める
+    // 祖先がちょうど一つでなければ、この先へは進めない。無ければ系統違いで、
+    // 二つ以上なら入り組んだ分かれ方 (criss-cross)。どちらも手前で止める
     const ourOid = await resolveRef({ fs, dir, ref: branch });
     const base = await findMergeBase({ fs, dir, oids: [ourOid, theirOid] });
     if (base.length === 0) return { status: "unrelated" };
+    if (base.length > 1) return { status: "unsupported" };
 
     try {
       const result = await merge({

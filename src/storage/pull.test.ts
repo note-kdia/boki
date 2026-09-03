@@ -164,6 +164,35 @@ describe("リモートの変更を取り込む", () => {
     expect(files["main.beancount"]).toContain("珈琲");
   });
 
+  it("互いに取り込みあって分かれた履歴は、合わせられないと知らせる", async () => {
+    const remote: Remote = { tip: undefined };
+    const { store, fs } = await openStore(remote);
+    const base = await headOf(store);
+
+    // 二台が別々に書き、こちらは相手のものを取り込んだ
+    remote.tip = await theirCommit(
+      fs,
+      { ...(await contents(store)), "sub.beancount": "2025-02-01 open Assets:Bank JPY\n" },
+      [base],
+      "theirs",
+    );
+    await store.write("main.beancount", `${OURS}; ours\n`);
+    const ours = await headOf(store);
+    const theirs = remote.tip;
+    expect((await store.history.pull()).status).toBe("merged");
+
+    // 相手も同じころに、こちらのものを取り込んでいた。これで共通の祖先が
+    // 二つになる (criss-cross)
+    remote.tip = await theirCommit(
+      fs,
+      await contents(store),
+      [theirs, ours],
+      "theirs merge",
+    );
+
+    expect(await store.history.pull()).toEqual({ status: "unsupported" });
+  });
+
   it("系統の違う履歴は取り込まない", async () => {
     const remote: Remote = { tip: undefined };
     const { store, fs } = await openStore(remote);

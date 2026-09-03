@@ -174,6 +174,9 @@ const en = {
     conflicted: (paths: string[]) =>
       `Conflicts in ${paths.join(", ")}. Fix the markers in the editor and save.`,
     unrelated: "The remote has an unrelated history, so it cannot be pulled.",
+    /** 祖先が二つ以上ある分かれ方 (criss-cross)。ray の merge では合わせられない。 */
+    unsupported:
+      "The histories have diverged in a way ray cannot merge. Bring the two sides together on one device first.",
     /** 前の取り込みが終わっていない。git も同じところで断る。 */
     unfinishedMerge:
       "A merge is still in progress. Fix the conflicts and commit, or abort the merge.",
@@ -378,6 +381,8 @@ const ja: Messages = {
     conflicted: (paths) =>
       `${paths.join("、")} が競合しました。エディタでマーカーを直して保存してください。`,
     unrelated: "リモートの履歴は系統が違うため、取り込めません。",
+    unsupported:
+      "履歴の分かれ方が入り組んでいて、ray では合わせられません。どちらか一方の端末で先に一本にまとめてください。",
     unfinishedMerge:
       "merge の途中です。競合を直してコミットするか、merge をやめてください。",
     fetch: "Fetch",
