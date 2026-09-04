@@ -312,7 +312,7 @@ body {
   padding-bottom: 0.75rem;
 }
 
-/* 並べ方は絞り込みではないので、トグルとは離して帯の右端に置く */
+/* グループ化は行の並びの話なので、件数と同じ行の右端に置く */
 .group-by {
   margin-left: auto;
   padding: 0.15rem 0.4rem;
@@ -323,6 +323,19 @@ body {
   font: inherit;
   font-size: 0.8rem;
   cursor: pointer;
+}
+
+/*
+ * 何もしていないときに出ているのは、選んだ値ではなく「グループ化…」という
+ * 誘い文句。選んだ値と同じ濃さで置くと、何か選んであるように見える。
+ * 一覧の中の字は薄くしない (option には効かせない)。
+ */
+.group-by-off {
+  color: var(--muted);
+}
+
+.group-by-off option {
+  color: var(--fg);
 }
 
 /* 切ってあるものは灰色の地に置き、字も薄くする */
@@ -347,6 +360,14 @@ body {
 .count,
 .notice {
   color: var(--muted);
+}
+
+/* 件数は左、並べ方のプルダウンは右端 */
+.count {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-bottom: 0.5rem;
 }
 
 .notice.error {

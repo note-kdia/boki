@@ -212,13 +212,16 @@ export function JournalPage() {
             update("hide", writeHidden(criteria.hidden ?? [], toggle))
           }
         />
+      </div>
+      {/* 件数と並べ方。どちらもいま何をどう並べているかの話なので一行に置く */}
+      <div className="count">
+        <span>{m.journal.count(shown.length, entries.length)}</span>
         <GroupSelect
           m={m}
           grouping={grouping}
           onChange={(value) => update("group", value)}
         />
       </div>
-      <p className="count">{m.journal.count(shown.length, entries.length)}</p>
       {shown.length === 0 ? (
         <p className="notice">{m.journal.empty}</p>
       ) : (
@@ -413,11 +416,15 @@ function KindToggles({
 }
 
 /**
- * 並べ方のプルダウン。トグルと同じ帯の右端に置く。
+ * グループ化のプルダウン。件数と同じ行の右端に置く。
  *
- * 選んでいないときも「まとめる…」と出したままにする。選択肢の名前ではなく
- * このプルダウンが何をするものかを示す字なので、外に見出しは置かない
- * (読み上げのための名前だけ付ける)。
+ * 閉じているときは、何もしていなければ「グループ化…」、選んでいればその名前
+ * (「日付」) が出る。一覧に並ぶのは「-」と「日付」。
+ *
+ * そのために、値が同じ選択肢を二つ置いている。前の一つは `hidden` なので一覧に
+ * は出ないが、値が空のときに選ばれるのはこちらなので、閉じているときはこの字が
+ * 出る。プルダウンが何をするものかは、閉じているときにしか言う場所がない。
+ * 選択肢の名前ではないので、外に見出しは置かない (読み上げのための名前だけ付ける)。
  */
 function GroupSelect({
   m,
@@ -430,11 +437,15 @@ function GroupSelect({
 }) {
   return (
     <select
-      className="group-by"
+      // 何もしていないときは、選んだ値ではなく誘い文句が出ているので薄くする
+      className={grouping === undefined ? "group-by group-by-off" : "group-by"}
       aria-label={m.journal.groupBy}
       value={grouping ?? ""}
       onChange={(event) => onChange(event.target.value)}
     >
+      <option value="" hidden>
+        {m.journal.groupBy}
+      </option>
       <option value="">{m.journal.groupNone}</option>
       <option value="day">{m.journal.groupDay}</option>
     </select>

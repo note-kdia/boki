@@ -774,9 +774,33 @@ describe("日付でまとめる", () => {
 
   /** まとめ方を選ぶ。 */
   const groupBy = (label: string) =>
-    fireEvent.change(screen.getByLabelText("Group by"), {
+    fireEvent.change(screen.getByLabelText(MESSAGES.en.journal.groupBy), {
       target: { value: label },
     });
+
+  it("何もしていないときは、プルダウンに何をするものかが出る", async () => {
+    await openJournal();
+
+    const select = screen.getByLabelText<HTMLSelectElement>(
+      MESSAGES.en.journal.groupBy,
+    );
+    /** 閉じているあいだに出る字。選んでいる選択肢のもの。 */
+    const closed = () => select.options[select.selectedIndex].text;
+
+    expect(closed()).toBe(MESSAGES.en.journal.groupBy);
+    // 一覧に並ぶのは「-」と「日付」だけ
+    expect(
+      [...select.options]
+        .filter((option) => !option.hidden)
+        .map((option) => option.text),
+    ).toEqual([MESSAGES.en.journal.groupNone, MESSAGES.en.journal.groupDay]);
+
+    groupBy("day");
+
+    await waitFor(() => {
+      expect(closed()).toBe(MESSAGES.en.journal.groupDay);
+    });
+  });
 
   it("Day を選ぶと日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
     await openJournal();
