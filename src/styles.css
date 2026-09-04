@@ -1081,19 +1081,59 @@ button.row:hover {
   padding-left: 1.2rem;
 }
 
+/*
+ * 計算書の表。桁は三つ — 勘定科目、メイン通貨 (operating_currency)、その他の通貨。
+ * 締めの一行は表の外にあるので、桁の幅は両方で同じものを持たせる。
+ */
+.statement,
+.statement-net {
+  --col-number: 7.5rem;
+  --col-other: 9rem;
+  --col-gap: 0.5rem;
+}
+
+/*
+ * 区切りの行から根・子の行まで、余白と罫を一つに決めて一枚の表として並べる。
+ * 桁の始まる位置が行ごとに違うと、地色の帯だけが別の表として浮いて見える。
+ */
+.statement .row {
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/*
+ * 桁の名前。科目ごとに置いて、五つのまとまりの区切りも兼ねる。地色で切るので
+ * 見出しの字は小さく薄いままでよい。勘定科目の桁に名前は出さない。
+ */
+.row.statement-head {
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* 科目のあいだだけ間を空ける。表としては続いているので、線は足さない */
+.statement-section + .statement-section {
+  margin-top: 1rem;
+}
+
+/* メイン通貨以外は、通貨単位を添えてここに積む */
+.cell-other {
+  flex: 0 0 var(--col-other);
+  overflow: hidden;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cell-other .line {
+  display: block;
+}
+
 /* 勘定科目ツリー。仕訳帳と同じ列の組みで、金額を縦にそろえる。 */
 .tree {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.tree-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.15rem 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .tree-row .cell-main {
@@ -1119,10 +1159,9 @@ button.row:hover {
 
 /* 計算書の締めの一行。ツリーと同じ桁組みのまま、二重線で区切って立てる */
 .statement-net {
-  align-items: baseline;
-  gap: 0.5rem;
   margin-top: 0.5rem;
-  padding: 0.3rem 0;
+  /* 上の表と桁の位置をそろえる */
+  padding: 0.3rem 0.4rem;
   border-top: 3px double var(--line);
   font-weight: 600;
 }

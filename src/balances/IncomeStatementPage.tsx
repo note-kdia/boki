@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
-import { AccountTreeTable, NetRow } from "./AccountTreeTable";
+import { NetRow, StatementTable } from "./StatementTable";
 import { StatementNotices } from "./statementView";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
@@ -46,6 +46,8 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     from: from === "" ? undefined : from,
     to: to === "" ? undefined : to,
   });
+  // 金額の桁はメイン通貨とその他に分ける。書かれていない台帳では全部がその他に入る
+  const mainCurrency = ledger.snapshot.options.operating_currencies[0];
   const statement =
     rows === undefined
       ? undefined
@@ -87,8 +89,9 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
         <p className="notice">{m.statement.empty}</p>
       ) : (
         <>
-          <AccountTreeTable
-            nodes={statement.sections.flatMap((section) => section.nodes)}
+          <StatementTable
+            sections={statement.sections}
+            mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
             journalLink={(account) =>
               `/journal?account=${encodeURIComponent(account)}` +
@@ -99,6 +102,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
           <NetRow
             label={m.statement.netIncome}
             units={statement.net}
+            mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
           />
         </>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -67,16 +67,36 @@ async function openIncomeStatement(
   await screen.findByRole("link", { name: "仕訳帳" });
 }
 
-/** 並んでいる行を「口座名 金額」で読み取る。 */
+/** 並んでいる行を「口座名 メイン通貨の金額」で読み取る。 */
 async function listedRows(): Promise<string[]> {
-  const list = await screen.findByRole("list");
-  return within(list)
-    .getAllByRole("listitem")
+  const rows = await screen.findAllByRole("listitem");
+  return rows
+    .filter((row) => row.classList.contains("tree-row"))
     .map((row) => {
       const account = row.querySelector(".cell-main")?.textContent ?? "";
       const number = row.querySelector(".cell-number")?.textContent ?? "";
       return `${account} ${number}`;
     });
+}
+
+/** 科目の区切りに置かれた、桁の名前の行を上から順に。 */
+function columnHeads(): { main: string; other: string }[] {
+  return [...document.querySelectorAll(".statement-head")].map((head) => ({
+    main: head.querySelector(".cell-number")?.textContent ?? "",
+    other: head.querySelector(".cell-other")?.textContent ?? "",
+  }));
+}
+
+/** その口座の行を「メイン通貨の金額 / その他の通貨」で読み取る。 */
+function amountsOf(account: string): { main: string; other: string } {
+  const row = [...document.querySelectorAll(".tree-row")].find(
+    (each) => each.querySelector(".cell-main")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return {
+    main: row.querySelector(".cell-number")?.textContent ?? "",
+    other: row.querySelector(".cell-other")?.textContent ?? "",
+  };
 }
 
 describe("その月の損益計算書を見る", () => {
@@ -140,6 +160,27 @@ describe("その月の損益計算書を見る", () => {
     await openIncomeStatement("/income-statement?from=2020-01-01&to=2020-12-31");
 
     expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
+  });
+});
+
+describe("科目ごとに区切って読む", () => {
+  it("収入と費用が、桁の名前の行で区切られる", async () => {
+    await openIncomeStatement();
+    const rows = await listedRows();
+
+    expect(columnHeads()).toEqual([
+      { main: "JPY", other: "その他" },
+      { main: "JPY", other: "その他" },
+    ]);
+    // 科目の名前と合計は、区切りの下の根の行が持つ
+    expect(rows).toContain("Income 320000");
+  });
+
+  it("メイン通貨は数字だけ並び、通貨は桁の名前が持つ", async () => {
+    await openIncomeStatement();
+    await listedRows();
+
+    expect(amountsOf("Rent")).toEqual({ main: "85000", other: "" });
   });
 });
 

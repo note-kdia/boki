@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
-import { AccountTreeTable, NetRow } from "./AccountTreeTable";
+import { NetRow, StatementTable } from "./StatementTable";
 import { StatementNotices } from "./statementView";
 import { balanceSheet } from "./statement";
 import { useStatementRows } from "./useStatementRows";
@@ -46,6 +46,8 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
     to: to === "" ? undefined : to,
   });
+  // 金額の桁はメイン通貨とその他に分ける。書かれていない台帳では全部がその他に入る
+  const mainCurrency = ledger.snapshot.options.operating_currencies[0];
   const statement =
     rows === undefined
       ? undefined
@@ -77,8 +79,9 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
         <p className="notice">{m.statement.empty}</p>
       ) : (
         <>
-          <AccountTreeTable
-            nodes={statement.sections.flatMap((section) => section.nodes)}
+          <StatementTable
+            sections={statement.sections}
+            mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
             // 残高は累計なので、明細も期間で切らずにその日までを見せる
             journalLink={(account) =>
@@ -89,6 +92,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
           <NetRow
             label={m.statement.net}
             units={statement.net}
+            mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
           />
         </>

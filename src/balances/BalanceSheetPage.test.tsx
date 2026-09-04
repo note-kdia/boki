@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -64,16 +64,36 @@ async function openBalanceSheet(
   await screen.findByRole("link", { name: "仕訳帳" });
 }
 
-/** 並んでいる行を「口座名 金額」で読み取る。 */
+/** 並んでいる行を「口座名 メイン通貨の金額」で読み取る。 */
 async function listedRows(): Promise<string[]> {
-  const list = await screen.findByRole("list");
-  return within(list)
-    .getAllByRole("listitem")
+  const rows = await screen.findAllByRole("listitem");
+  return rows
+    .filter((row) => row.classList.contains("tree-row"))
     .map((row) => {
       const account = row.querySelector(".cell-main")?.textContent ?? "";
       const number = row.querySelector(".cell-number")?.textContent ?? "";
       return `${account} ${number}`;
     });
+}
+
+/** 科目の区切りに置かれた、桁の名前の行を上から順に。 */
+function columnHeads(): { main: string; other: string }[] {
+  return [...document.querySelectorAll(".statement-head")].map((head) => ({
+    main: head.querySelector(".cell-number")?.textContent ?? "",
+    other: head.querySelector(".cell-other")?.textContent ?? "",
+  }));
+}
+
+/** その口座の行を「メイン通貨の金額 / その他の通貨」で読み取る。 */
+function amountsOf(account: string): { main: string; other: string } {
+  const row = [...document.querySelectorAll(".tree-row")].find(
+    (each) => each.querySelector(".cell-main")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return {
+    main: row.querySelector(".cell-number")?.textContent ?? "",
+    other: row.querySelector(".cell-other")?.textContent ?? "",
+  };
 }
 
 describe("その日の貸借対照表を見る", () => {
@@ -136,6 +156,59 @@ describe("その日の貸借対照表を見る", () => {
     await openBalanceSheet("/balance-sheet?to=2020-12-31");
 
     expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
+  });
+});
+
+describe("科目ごとに区切って読む", () => {
+  it("資産・負債・純資産のそれぞれが、桁の名前の行で区切られる", async () => {
+    await openBalanceSheet();
+    const rows = await listedRows();
+
+    // 三つの科目それぞれの先頭に一つずつ
+    expect(columnHeads()).toEqual([
+      { main: "JPY", other: "その他" },
+      { main: "JPY", other: "その他" },
+      { main: "JPY", other: "その他" },
+    ]);
+    // 科目の名前と合計は、区切りの下の根の行が持つ
+    expect(rows).toContain("Liabilities 4200");
+  });
+
+  it("メイン通貨は数字だけ並び、通貨は桁の名前が持つ", async () => {
+    await openBalanceSheet();
+    await listedRows();
+
+    expect(amountsOf("Yucho")).toEqual({ main: "635000", other: "" });
+  });
+
+  it("メイン通貨以外は、通貨単位を添えて右端の桁に出る", async () => {
+    const withDollars: FileMap = {
+      "main.beancount": `option "title" "家計簿"
+option "operating_currency" "JPY"
+
+1999-01-01 custom "boki-option" "language" "ja"
+
+2024-12-01 open Assets:Bank:Yucho JPY
+2024-12-01 open Assets:Bank:Citi USD
+2024-12-01 open Equity:Opening JPY
+
+2024-12-01 * "開始残高"
+  Assets:Bank:Yucho  400000 JPY
+  Equity:Opening
+
+2025-01-20 * "両替" "ドル建ての口座へ"
+  Assets:Bank:Citi       120 USD @ 150 JPY
+  Assets:Bank:Yucho   -18000 JPY
+`,
+    };
+
+    await openBalanceSheet("/balance-sheet?to=2025-01-31", withDollars);
+    await listedRows();
+
+    // ドルしか無い口座は、メイン通貨の桁が空いたままになる
+    expect(amountsOf("Citi")).toEqual({ main: "", other: "120 USD" });
+    // 通貨をまたいで足さないので、まとめた行では二つの通貨が並ぶ
+    expect(amountsOf("Bank")).toEqual({ main: "382000", other: "120 USD" });
   });
 });
 

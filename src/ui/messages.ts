@@ -77,6 +77,8 @@ const en = {
     /** 収入 − 費用。 */
     netIncome: "Net income",
     empty: "Nothing recorded in this period.",
+    /** メイン通貨 (operating_currency) 以外を集める桁の名前。 */
+    otherCurrencies: "Other",
   },
   entry: {
     kind: "Kind",
@@ -291,6 +293,7 @@ const ja: Messages = {
     net: "Net",
     netIncome: "当期純利益",
     empty: "この期間の記録はありません。",
+    otherCurrencies: "その他",
   },
   entry: {
     kind: "種別",
