@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@note-kdia/rustledger-wasm@0.22.0-location.1'
+  - '@note-kdia/rustledger-wasm@0.22.0-location.2'

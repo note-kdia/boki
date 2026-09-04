@@ -33,8 +33,8 @@ importers:
         specifier: ^1.2.3
         version: 1.2.3
       '@note-kdia/rustledger-wasm':
-        specifier: 0.22.0-location.1
-        version: 0.22.0-location.1
+        specifier: 0.22.0-location.2
+        version: 0.22.0-location.2
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -294,8 +294,8 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
-  '@note-kdia/rustledger-wasm@0.22.0-location.1':
-    resolution: {integrity: sha512-rEg5TEjA5PAIixZajNm2sDkatKT1f5bXE33PMfFKYB8nH49nwg9Ip3zGxNyy9v+Jv90klG8VTb1ZRilbbCLkYg==}
+  '@note-kdia/rustledger-wasm@0.22.0-location.2':
+    resolution: {integrity: sha512-r1TNRoLV+a8b46sQw+nylg15W4ibIDVO/SlT3n+zmzqsdN1wCkWsvqGgkxQJ/2VwVMebJnWWCqZjgGTmMMtuXw==}
 
   '@oxc-project/types@0.147.0':
     resolution: {integrity: sha512-IJ3s6ltHLp45S0bh7phkX+gJO7A1Wuz2EaqpAhb8WjqDwbzMiWKHhyyT42tskaWjEYXtHtVCPpnBJVT9+dcRLg==}
@@ -1731,7 +1731,7 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@note-kdia/rustledger-wasm@0.22.0-location.1': {}
+  '@note-kdia/rustledger-wasm@0.22.0-location.2': {}
 
   '@oxc-project/types@0.147.0': {}
 

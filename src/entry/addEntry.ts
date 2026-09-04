@@ -89,8 +89,8 @@ export async function addEntry(
 }
 
 /**
- * パースの誤りだけを取り出す。マルチファイルでは一件にまとまって返り、
- * `file` も `line` も付かない。壊れた場所は文言の中にしかない。
+ * パースの誤りだけを取り出す。マルチファイルでも一件ずつ、書いてある
+ * ファイルと行つきで返る。
  */
 function parseErrors(errors: readonly BeancountError[]): BeancountError[] {
   return errors.filter((error) => error.phase === "parse");

@@ -19,11 +19,14 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
 ## rustledger を使ううえでの注意
 
 - 依存しているのは本家 (`@rustledger/wasm`) ではなく fork の
-  `@note-kdia/rustledger-wasm` (note-kdia/rustledger)。違いは directive が
-  `location` (書いてあるファイルと開始・終了行) を持つことだけ。本家は
-  マルチファイルの経路で位置を返さず、仕訳帳から台帳の該当箇所を開けない。
-  wasm を直したら、fork で `scripts/build-fork-npm.sh <版>` を回して npm に
-  publish し、こちらの版を上げる。
+  `@note-kdia/rustledger-wasm` (note-kdia/rustledger)。違いは二つ。
+  directive が `location` (書いてあるファイルと開始・終了行) を持つこと
+  (本家はマルチファイルの経路で位置を返さず、仕訳帳から台帳の該当箇所を
+  開けない) と、パースエラーが一件ずつ、書いてあるファイル・行・P00xx つきで
+  返ること (本家は「parse errors in <file>」の一件に潰れ、誤り一覧が直す場所を
+  指せない)。
+  wasm を直したら、fork で `scripts/build-fork-npm.sh <版>` を回して
+  `npm publish --access public --tag latest` し、こちらの版を上げる。
 - モジュールレベルの関数 (`parse`, `query` など) は戻り値が `any`。型の付いた `Ledger` /
   `ParsedLedger` クラスと `*MultiFile` 関数だけを使う。
 - 勘定科目の根の名前は `option "name_assets" "資産"` で変えられるが、

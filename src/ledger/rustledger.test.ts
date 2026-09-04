@@ -162,4 +162,33 @@ describe("誤りのある家計簿を読む", () => {
       },
     ]);
   });
+
+  it("include 先の構文エラーを、書いてある場所つきで指摘する", async () => {
+    const { Ledger } = await loadRustledger();
+    const ledger = Ledger.fromFiles(
+      {
+        ...household,
+        // タグに非 ASCII を打ってしまった。編集中には当たり前に起きる
+        "accounts.beancount": `${ACCOUNTS}
+2025-02-14 * "コンビニ" "昼食" #日用品
+  Expenses:Food    780 JPY
+  Assets:Bank:Yucho
+`,
+      },
+      "main.beancount",
+    );
+
+    // ファイル全体が読めないと言われるのではなく、直す行が分かる
+    const parse = ledger
+      .getErrors()
+      .filter((error) => error.phase === "parse");
+    expect(parse.length).toBeGreaterThan(0);
+    expect(parse).toMatchObject(
+      parse.map(() => ({
+        code: "P0012",
+        file: "accounts.beancount",
+        line: 6,
+      })),
+    );
+  });
 });
