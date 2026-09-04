@@ -790,18 +790,21 @@ button.row-rest {
     flex-wrap: nowrap;
   }
 
-  /*
-   * 種別は中身の幅。open や balance の綴りが切られずに出る。
-   * 原価はたいてい空なので、空なら幅を取らない。
-   */
+  /* 種別は中身の幅。open や balance の綴りが切られずに出る */
   .cell-flag {
     flex: 0 0 auto;
     text-align: left;
   }
 
+  /*
+   * 原価の桁は、明細の行も含めて畳む。仕訳の行では常に空なので、その桁のぶん
+   * 摘要と金額を削ることになるうえ、明細の行にだけ桁を残すと、桁の間隔が
+   * 一つ増えて金額が仕訳の行と揃わなくなる。
+   *
+   * 原価は台帳のテキスト (エディタ) か、広い画面で読む。
+   */
   .cell-cost {
-    flex: 0 1 auto;
-    max-width: var(--col-cost);
+    display: none;
   }
 
   /* 余りは金額が受け取る。右揃えのままなので、右端が縦に揃う */
@@ -819,10 +822,131 @@ button.row-rest {
     flex-basis: calc(100% + var(--col-date) + var(--col-gap));
   }
 
-  /* まとめたときの日付の桁には縦棒が立っている。そこまでは戻さない */
+  /*
+   * 摘要 (明細の行では勘定科目) は折り返さず、入りきらなければ右端で ... に
+   * する。一件が二行を超えて伸びないようにするため。
+   *
+   * 平らに並べるのをやめて block にする。... を出せるのは block だけで、
+   * flex のままでは中の要素が溢れるだけになる。桁と桁のあいだ (flex の gap)
+   * は、自分で置き直す。
+   */
+  .row > .cell-main,
+  .row-rest > .cell-main {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .row > .cell-main > * + *,
+  .row-rest > .cell-main > * + * {
+    margin-left: 0.4rem;
+  }
+
+  /*
+   * 日付でまとめたときは、日付が見出しに出ている。桁をそのまま空けておくと
+   * 一件が深く字下げされて読む幅が残らないので、二文字ぶんの字下げに置き換え、
+   * 一件を一行に収める。摘要は余った幅を取り、はみ出た分は隠す (折り返すと
+   * 一件が二行になり、まとめた中で件の切れ目が分からなくなる)。
+   */
+  .day-entries .row > .cell-date {
+    flex: 0 0 2ch;
+  }
+
+  .day .row-rest {
+    flex-wrap: nowrap;
+  }
+
   .day .row-rest > .cell-main {
+    order: 0;
+    /*
+     * 幅の起点は 0 にする (`auto` だと摘要の長さがそのまま桁の幅とみなされ、
+     * 折り返しの判定が先に走って、金額と点が次の行に落ちる)。0 から余りを
+     * 受け取るので、長い摘要は右端で ... になる。
+     */
+    flex: 1 1 0;
     margin-left: 0;
-    flex-basis: 100%;
+  }
+
+  /* 余りは摘要が取る。金額は中身の幅のまま、右端に寄って縦に揃う */
+  .day .cell-number {
+    flex: 0 0 auto;
+  }
+
+  /*
+   * 見出しと明細の行では、摘要 (明細では勘定科目) が .row の直接の子になる。
+   * .row は折り返さないので、桁いっぱいの幅 (100%) を持たせると他の桁を行の
+   * 外へ押し出してしまう。ここでは余りを受け取る桁として置く。
+   *
+   * これで見出しの合計も、下に並ぶ一件ごとの金額と同じ右端に揃う (通貨と点の
+   * 桁は行をまたいで同じ幅なので、その左端が金額の右端になる)。
+   */
+  .row > .cell-main {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /*
+   * 開いた明細の地色は、塊ごとに塗ると行の左端まで乗ってしまい、日付の
+   * 字下げや縦棒の左にまで色が出る。中身の始まりから右端までの帯に戻す。
+   */
+  .postings {
+    background-color: transparent;
+    /* 右端は行の端まで。仕訳の行の地色 (指したとき) と切れ目を揃える */
+    background-image: linear-gradient(
+      to right,
+      transparent 0 0.2rem,
+      var(--postings-tint) 0.2rem 100%
+    );
+  }
+
+  /* まとめたときの始まりは、開いた一件の摘要の左端。一段字下げして見える */
+  .day .postings {
+    background-image: linear-gradient(
+      to right,
+      transparent 0 var(--col-main-start),
+      var(--postings-tint) var(--col-main-start) 100%
+    );
+  }
+
+  /*
+   * 取引と明細の種別の桁は一文字ぶんに決める。摘要と勘定科目の左端が揃い、
+   * 地色の始まりもそこに合わせられる。open や balance の綴りは中身の幅の
+   * ままにしておく (切ると何の行か読めなくなる)。
+   */
+  .day-entries .row-transaction > .cell-flag,
+  .day-entries .posting > .cell-flag {
+    flex: 0 0 1ch;
+  }
+
+  .journal {
+    /* 縦棒は字下げの位置、つまり一件の左端に立てる */
+    --col-day-bar: calc(0.2rem + 2ch);
+    /* 摘要 (明細では勘定科目) が始まる位置。字下げ・種別の桁・その間隔の合計 */
+    --col-main-start: calc(
+      0.2rem + 2ch + var(--col-gap) + 1ch + var(--col-gap)
+    );
+    /*
+     * 明細の点の桁は、点三つぶん (点 4px と隙間 2px) まで詰める。空いた幅は
+     * 金額に回り、金額と通貨が右端に寄る。点が四つ以上ある仕訳では、左から
+     * 隠れて三つに見える (数そのものではなく、大きさの手掛かりなので足りる)。
+     */
+    --col-postings: 1rem;
+  }
+
+  /* 点は桁の右端に寄せる。行の右端との隙間は、桁のあいだと同じだけ */
+  .cell-postings {
+    justify-content: flex-end;
+  }
+
+  /*
+   * 縦棒は薄める。太さは横線と同じ 1px だが、上から下まで途切れずに続くぶん
+   * 濃く見えて、日付の上下の線より前に出てしまう。
+   */
+  .day-entries::before {
+    background: color-mix(in srgb, var(--line) 60%, var(--bg));
   }
 }
 
