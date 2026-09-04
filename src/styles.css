@@ -396,6 +396,49 @@ button.row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
+/*
+ * 仕訳の行は、日付とそれ以外で押し先が違う (台帳の該当箇所と、明細の開閉)。
+ * 行そのものはボタンにできないので、残りの桁をまとめたボタンを中に置く。
+ * 桁と桁のあいだは外に一つ・内に五つで、平らに並べたときと同じ数になる。
+ */
+.row-rest {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--col-gap);
+  align-items: baseline;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.row-rest {
+  cursor: pointer;
+}
+
+/* 日付は台帳のテキストへの入口。押せることは指したときにだけ見せる */
+.open-entry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open-entry:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.entry:has(button.row-rest:hover) .row,
+.entry:has(.open-entry:hover) .row {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
 /* 桁の中身がはみ出すと隣の列に被るので、固定幅の桁は必ず内側で切る */
 .cell-date,
 .cell-flag,
@@ -499,7 +542,8 @@ button.row:hover {
  * 幅を足したもの。桁を広げたらここも見直す。
  */
 @container (max-width: 46rem) {
-  .row {
+  .row,
+  .row-rest {
     flex-wrap: wrap;
   }
 
@@ -1283,6 +1327,48 @@ button.row:hover {
 
 .modal::backdrop {
   background: rgb(0 0 0 / 35%);
+}
+
+/* 台帳の該当箇所を出す窓。テキストは台帳のまま、等幅で見せる */
+.entry-source {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: min(40rem, 80vw);
+}
+
+.entry-source header {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.entry-source h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.entry-source pre {
+  margin: 0;
+  padding: 0.6rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+  tab-size: 2;
+}
+
+.entry-source header button {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
 }
 
 .new-ledger {

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { SuggestInput } from "../entry/SuggestInput";
+import { EntryDialog } from "./EntryDialog";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
@@ -46,6 +47,8 @@ export function JournalPage() {
   const { options } = useBokiOptions();
   const m = useMessages();
   const [params, setParams] = useSearchParams();
+  /** 台帳の該当箇所を開いている記入。閉じているあいだは undefined。 */
+  const [opened, setOpened] = useState<JournalEntry | undefined>(undefined);
 
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
 
@@ -159,10 +162,19 @@ export function JournalPage() {
                 entry={entry}
                 separator={options.thousandsSeparator}
                 m={m}
+                onOpen={setOpened}
               />
             ))}
           </ol>
         </div>
+      )}
+      {opened?.location !== undefined && (
+        <EntryDialog
+          location={opened.location}
+          // 開くのは保存済みのテキスト。仕訳帳が見ている台帳と同じもの
+          text={state.files[opened.location.file] ?? ""}
+          onClose={() => setOpened(undefined)}
+        />
       )}
     </>
   );
@@ -318,19 +330,19 @@ function EntryRow({
   entry,
   separator,
   m,
+  onOpen,
 }: {
   entry: JournalEntry;
   separator: string;
   m: Messages;
+  /** 日付を押したとき。台帳のどこに書いてあるか分かる行だけ渡ってくる。 */
+  onOpen(entry: JournalEntry): void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
 
-  const cells = (
+  const rest = (
     <>
-      <time className="cell-date" dateTime={entry.date}>
-        {entry.date}
-      </time>
       <span className="cell-flag">
         {entry.kind ? <span className="kind">{entry.kind}</span> : entry.flag}
       </span>
@@ -358,18 +370,40 @@ function EntryRow({
 
   return (
     <li className="entry">
-      {expandable ? (
-        <button
-          type="button"
-          className={rowClass}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {cells}
-        </button>
-      ) : (
-        <div className={rowClass}>{cells}</div>
-      )}
+      {/*
+        行の中に押せるところが二つある (日付は台帳の該当箇所、残りは明細の
+        開閉) ので、行そのものはボタンにしない。桁は外の一つと内の五つで
+        合計が変わらないので、金額の縦の揃いは行をまたいで保たれる。
+      */}
+      <div className={rowClass}>
+        {entry.location === undefined ? (
+          // 台帳のテキストに無い directive (プラグインが足した open)
+          <time className="cell-date" dateTime={entry.date}>
+            {entry.date}
+          </time>
+        ) : (
+          <button
+            type="button"
+            className="cell-date open-entry"
+            aria-label={m.journal.openEntry(entry.date)}
+            onClick={() => onOpen(entry)}
+          >
+            {entry.date}
+          </button>
+        )}
+        {expandable ? (
+          <button
+            type="button"
+            className="row-rest"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {rest}
+          </button>
+        ) : (
+          <span className="row-rest">{rest}</span>
+        )}
+      </div>
       {expandable && expanded && (
         <ul className="postings">
           {entry.postings.map((posting, index) => (

@@ -66,6 +66,12 @@ const en = {
     empty: "No entries match these filters.",
     postings: (count: number) =>
       count === 1 ? "1 posting" : `${count} postings`,
+    /** 日付の桁のボタン。押すと台帳の該当箇所が出る。 */
+    openEntry: (date: string) => `Open the ${date} entry in the ledger`,
+    /** 開いた箇所の名前。ファイルと行なので、訳さず綴りのまま出す。 */
+    entryAt: (file: string, from: number, to: number) =>
+      from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
+    close: "Close",
   },
   statement: {
     /** 貸借対照表は時点、損益計算書は期間。 */
@@ -283,6 +289,10 @@ const ja: Messages = {
     count: (shown, total) => `${shown} 件 / 全 ${total} 件`,
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,
+    openEntry: (date) => `${date} の記入を台帳で開く`,
+    entryAt: (file, from, to) =>
+      from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
+    close: "閉じる",
   },
   statement: {
     asOf: "時点",

@@ -6,6 +6,7 @@ import type {
   DirectiveJson,
   PostingCostJson,
   PostingJson,
+  SourceLocationJson,
   TypedValueJson,
 } from "../ledger/rustledger";
 
@@ -50,6 +51,11 @@ export type JournalEntry = {
   accounts: readonly string[];
   /** 全文検索の対象となる文字列。小文字化済み。 */
   haystack: string;
+  /**
+   * 台帳のどこに書いてあるか。ファイルと、開始・終了の行 (1 から数え、両端を
+   * 含む)。テキストに無い directive (プラグインが合成した open) には付かない。
+   */
+  location?: SourceLocationJson;
 };
 
 /**
@@ -155,6 +161,7 @@ function toEntry(
     ]
       .join(" ")
       .toLowerCase(),
+    location: directive.location,
   };
 }
 

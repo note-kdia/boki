@@ -132,8 +132,9 @@ describe("仕訳帳を見る", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /1月分給与/ }));
 
-    const entry = screen.getByRole("button", { name: /1月分給与/ })
-      .parentElement!;
+    const entry = screen
+      .getByRole("button", { name: /1月分給与/ })
+      .closest("li")!;
     expect(
       within(entry)
         .getAllByRole("listitem")
@@ -180,6 +181,62 @@ describe("仕訳帳を見る", () => {
   it("台帳の題名が見出しになる", async () => {
     await openJournal();
     expect(screen.getByRole("heading", { name: "家計簿" })).toBeTruthy();
+  });
+});
+
+describe("記入が台帳のどこに書いてあるかを見る", () => {
+  it("日付を押すと、その記入のテキストが出る", async () => {
+    await openJournal();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: MESSAGES.en.journal.openEntry("2025-01-27"),
+      }),
+    );
+
+    // 出るのはその取引の行だけ。前後の仕訳は入らない
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("pre")?.textContent).toBe(
+      `2025-01-27 * "大家" "2月分家賃"
+  Expenses:Rent        85000 JPY
+  Assets:Bank:Yucho`,
+    );
+    // どのファイルの何行目かも添える
+    expect(within(dialog).getByText("main.beancount:10-12")).toBeTruthy();
+  });
+
+  it("include したファイルに書いた記入は、そのファイルから出る", async () => {
+    await openJournal();
+
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: MESSAGES.en.journal.openEntry("2025-01-01"),
+      })[0],
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("pre")?.textContent).toContain(
+      "open Expenses:Rent",
+    );
+    expect(within(dialog).getByText("accounts.beancount:4")).toBeTruthy();
+  });
+
+  it("閉じると窓は消え、仕訳帳に戻る", async () => {
+    await openJournal();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: MESSAGES.en.journal.openEntry("2025-01-27"),
+      }),
+    );
+    // 種別のトグルにも Close があるので、窓の中のものを押す
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.journal.close,
+      }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
