@@ -71,12 +71,16 @@ const en = {
     /** 開いた箇所の名前。ファイルと行なので、訳さず綴りのまま出す。 */
     entryAt: (file: string, from: number, to: number) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
+    /** その名前に添える見出し。beancount の綴りのままにして訳さない。 */
+    entryFile: "file:",
     close: "Close",
     /** 窓を閉じるとき、まだ保存していない書きかけがある。 */
     discard: "Discard the unsaved changes to this entry?",
     /** 窓を開いているあいだに、そのファイルが別のところで変わった。 */
     stale: "The ledger changed while this entry was open. Close it and open it again.",
     remove: "Delete",
+    /** 同じ内容を記入フォームに持っていく。書き足すのはフォームの仕事。 */
+    duplicate: "Duplicate",
     /** 消す前の確かめ。git に残るので、取り返しはつく。 */
     confirmRemove: (at: string) =>
       `Delete the entry at ${at}? The text is removed from the ledger; the history keeps it.`,
@@ -300,10 +304,12 @@ const ja: Messages = {
     openEntry: (date) => `${date} の記入を台帳で開く`,
     entryAt: (file, from, to) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
+    entryFile: "file:",
     close: "閉じる",
     discard: "この記入の未保存の変更を捨てますか？",
     stale: "開いているあいだに台帳が変わりました。閉じて開き直してください。",
     remove: "削除",
+    duplicate: "複製",
     confirmRemove: (at) =>
       `${at} の記入を消しますか？台帳のテキストからは消えますが、履歴には残ります。`,
   },

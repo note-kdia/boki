@@ -171,6 +171,7 @@ export function JournalPage() {
       {opened?.location !== undefined && (
         <EntryDialog
           location={opened.location}
+          directive={opened.directive}
           // 開くのは保存済みのテキスト。仕訳帳が見ている台帳と同じもの
           text={state.files[opened.location.file] ?? ""}
           isEntryPoint={opened.location.file === state.snapshot.entryPoint}

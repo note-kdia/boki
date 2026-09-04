@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
+import type { DirectiveJson, PostingJson } from "../ledger/rustledger";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
@@ -150,6 +152,95 @@ function initialForm(currency: string): FormState {
   };
 }
 
+/**
+ * 台帳にある directive を、フォームの状態に写す。
+ *
+ * 仕訳帳から「複製」で来たときに使う。日付もそのまま持ってくる。写しは写しで、
+ * いつの記入にするかは人が決めることなので、こちらで今日に付け替えない。
+ *
+ * フォームで書けない種別 (price や note など) は写せないので undefined を返す。
+ * 明細の原価や価格も落ちる (フォームに欄が無い)。複製は書き始める場所を用意する
+ * ものなので、足りない分は人が書き足す。
+ */
+function formFrom(
+  directive: DirectiveJson,
+  currency: string,
+): FormState | undefined {
+  const empty = initialForm(currency);
+
+  switch (directive.type) {
+    case "transaction":
+      return {
+        ...empty,
+        kind: "transaction",
+        date: directive.date,
+        flag: directive.flag === "!" ? "!" : "*",
+        payee: directive.payee ?? "",
+        narration: directive.narration ?? "",
+        tags: directive.tags.join(" "),
+        links: directive.links.join(" "),
+        // 打ち足せるように、写した明細の下に空行を一つ置く
+        postings: [
+          ...directive.postings.map((posting: PostingJson) => ({
+            account: posting.account,
+            amount: posting.units?.number ?? "",
+            currency: posting.units?.currency ?? "",
+          })),
+          emptyPosting(),
+        ],
+      };
+    case "open":
+      return {
+        ...empty,
+        kind: "open",
+        date: directive.date,
+        account: directive.account,
+        currencies: directive.currencies.join(" "),
+      };
+    case "close":
+      return {
+        ...empty,
+        kind: "close",
+        date: directive.date,
+        account: directive.account,
+      };
+    case "pad":
+      return {
+        ...empty,
+        kind: "pad",
+        date: directive.date,
+        account: directive.account,
+        source: directive.source_account,
+      };
+    case "balance":
+      return {
+        ...empty,
+        kind: "balance",
+        date: directive.date,
+        account: directive.account,
+        amount: directive.amount.number,
+        currency: directive.amount.currency,
+      };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * 仕訳帳の窓から渡ってきた、複製したい directive。
+ *
+ * 渡すのはこちらの画面同士なので形は分かっているが、履歴に残る値なので
+ * (リロードでも戻ってくる) 素性を確かめてから使う。
+ */
+function duplicated(state: unknown): DirectiveJson | undefined {
+  if (typeof state !== "object" || state === null) return undefined;
+  const carried = (state as { duplicate?: unknown }).duplicate;
+  if (typeof carried !== "object" || carried === null) return undefined;
+  const { type, date } = carried as { type?: unknown; date?: unknown };
+  if (typeof type !== "string" || typeof date !== "string") return undefined;
+  return carried as DirectiveJson;
+}
+
 /** 空白かカンマで区切って並びにする。打ちやすさのため両方を受ける。 */
 function split(text: string): string[] {
   return text.split(/[\s,]+/).filter((part) => part !== "");
@@ -240,9 +331,15 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     [files, snapshot],
   );
 
-  const [form, setForm] = useState(() =>
-    initialForm(suggestions.currencies[0] ?? ""),
-  );
+  // 仕訳帳から「複製」で来たときは、その記入を写した状態から始める
+  const carried = duplicated(useLocation().state);
+  const [form, setForm] = useState(() => {
+    const currency = suggestions.currencies[0] ?? "";
+    return (
+      (carried === undefined ? undefined : formFrom(carried, currency)) ??
+      initialForm(currency)
+    );
+  });
   const [chosen, setChosen] = useState(() => readLocal(TARGET_KEY));
   // 打っている最中に赤くしない。触り終えた欄と、保存を押したあとだけ見せる。
   const [touched, setTouched] = useState<string[]>([]);

@@ -232,8 +232,8 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
   Expenses:Rent        85000 JPY
   Assets:Bank:Yucho`,
     );
-    // どのファイルの何行目かも添える
-    const dialog = screen.getByRole("dialog");
+    // どのファイルの何行目を開いているかも添える
+    const dialog = screen.getByRole("dialog", { name: "main.beancount:10-12" });
     expect(within(dialog).getByText("main.beancount:10-12")).toBeTruthy();
   });
 
@@ -243,8 +243,9 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     openEntry("2025-01-01");
 
     expect(entryEditor().state.doc.toString()).toContain("open Expenses:Rent");
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("accounts.beancount:4")).toBeTruthy();
+    expect(
+      screen.getByRole("dialog", { name: "accounts.beancount:4" }),
+    ).toBeTruthy();
   });
 
   it("直して保存すると、仕訳帳の金額が変わる", async () => {
@@ -323,6 +324,38 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     // 窓は開いたまま、台帳も変わらない
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByText("2月分家賃")).toBeTruthy();
+  });
+
+  it("複製を押すと、同じ内容の入った記入フォームに移る", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.journal.duplicate,
+      }),
+    );
+
+    // 窓は閉じ、フォームに同じ中身が入っている。日付も写したまま
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Date").value).toBe(
+      "2025-01-27",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Payee").value).toBe("大家");
+    expect(screen.getByLabelText<HTMLInputElement>("Narration").value).toBe(
+      "2月分家賃",
+    );
+    // 明細は写したものが並び、その下に打ち足せる空行が一つ
+    expect(screen.getByLabelText<HTMLInputElement>("Account 1").value).toBe(
+      "Expenses:Rent",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Amount 1").value).toBe(
+      "85000",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Account 2").value).toBe(
+      "Assets:Bank:Yucho",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Amount 3").value).toBe("");
   });
 
   it("閉じると窓は消え、仕訳帳に戻る", async () => {

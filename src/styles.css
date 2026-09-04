@@ -1337,17 +1337,53 @@ button.row-rest {
   min-width: min(40rem, 80vw);
 }
 
+/* 上は開いている箇所と、閉じるだけ */
 .entry-source header {
   display: flex;
   gap: 1rem;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 
-.entry-source h2 {
+.entry-source-at {
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 400;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-source-close {
+  display: flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.entry-source-close:hover {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+/*
+ * 下の並び。複製は「別の記入を書き始める」ことなので、この記入に手を入れる
+ * 削除・保存とは左右に分ける。
+ */
+.entry-source footer {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
 }
 
 /*
@@ -1382,22 +1418,28 @@ button.row-rest {
   gap: 0.5rem;
 }
 
-.entry-source header button {
+.entry-source footer button {
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--bg);
   color: var(--fg);
   font: inherit;
+  cursor: pointer;
+}
+
+.entry-source footer button:hover:not(:disabled) {
+  border-color: var(--fg);
 }
 
 /* 取り消しの利く操作ではあるが、隣の保存と間違えないよう字の色で分ける */
-.entry-source header button.danger {
+.entry-source footer button.danger {
   color: var(--error);
 }
 
-.entry-source header button:disabled {
+.entry-source footer button:disabled {
   color: var(--muted);
+  cursor: default;
 }
 
 .new-ledger {

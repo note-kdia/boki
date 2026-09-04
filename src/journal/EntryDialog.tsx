@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { setDiagnostics } from "@codemirror/lint";
 import { EditorState } from "@codemirror/state";
@@ -6,7 +7,7 @@ import { EditorView } from "@codemirror/view";
 
 import { beancountEditor, toDiagnostics } from "../editor/beancountEditor";
 import { useLedger } from "../ledger/ledgerContext";
-import type { SourceLocationJson } from "../ledger/rustledger";
+import type { DirectiveJson, SourceLocationJson } from "../ledger/rustledger";
 import { useMessages } from "../ui/useMessages";
 import { readBlock, removeBlock, replaceBlock } from "./entryText";
 
@@ -30,11 +31,14 @@ const DIAGNOSTICS_DELAY_MS = 200;
 
 export function EntryDialog({
   location,
+  directive,
   text,
   isEntryPoint,
   onClose,
 }: {
   location: SourceLocationJson;
+  /** 複製するときに、記入フォームへ持っていく中身。 */
+  directive: DirectiveJson;
   /** そのファイルの本文。切り出しと差し戻しはこの窓の中でやる。 */
   text: string;
   /** 入口ファイルか。ファイル名の付かない誤りはここに出す。 */
@@ -42,6 +46,7 @@ export function EntryDialog({
   onClose(): void;
 }) {
   const { save, check, complete } = useLedger();
+  const navigate = useNavigate();
   const m = useMessages();
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -117,6 +122,16 @@ export function EntryDialog({
     if (!window.confirm(m.journal.confirmRemove(at))) return;
     await write(removeBlock(openedText.current, location));
   }, [location, m, write]);
+
+  /**
+   * 同じ内容をもう一件書く。ここでは複製せず、記入フォームに中身を渡して移る。
+   *
+   * 書き足す場所を決めるのも、日付順に置くのもフォームの仕事で、この窓はテキスト
+   * を直す場所。二つの経路で directive を組み立てないよう、フォームに任せる。
+   */
+  const duplicate = () => {
+    navigate("/new", { state: { duplicate: directive } });
+  };
 
   const latestCommit = useRef(commit);
   useEffect(() => {
@@ -229,9 +244,29 @@ export function EntryDialog({
     >
       <div className="entry-source">
         <header>
-          <h2>
-            <code>{at}</code>
-          </h2>
+          {/* どのファイルの何行目を直しているか。台帳を読むときの言い方のまま */}
+          <p className="entry-source-at">
+            {m.journal.entryFile} <code>{at}</code>
+          </p>
+          <button
+            type="button"
+            className="entry-source-close"
+            aria-label={m.journal.close}
+            onClick={leave}
+          >
+            ×
+          </button>
+        </header>
+        <div className="entry-source-editor" ref={host} />
+        {problem !== undefined && (
+          <p className="notice error" role="alert">
+            {problem}
+          </p>
+        )}
+        <footer>
+          <button type="button" disabled={saving} onClick={duplicate}>
+            {m.journal.duplicate}
+          </button>
           <div className="entry-source-actions">
             <button
               type="button"
@@ -248,17 +283,8 @@ export function EntryDialog({
             >
               {saving ? m.editor.saving : m.editor.save}
             </button>
-            <button type="button" onClick={leave}>
-              {m.journal.close}
-            </button>
           </div>
-        </header>
-        {problem !== undefined && (
-          <p className="notice error" role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="entry-source-editor" ref={host} />
+        </footer>
       </div>
     </dialog>
   );
