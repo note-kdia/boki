@@ -17,10 +17,12 @@ import {
   collectAccounts,
   costText,
   filterEntries,
+  groupByDay,
   matchesAccount,
   toJournalEntries,
   type EntryToggle,
   type JournalCriteria,
+  type JournalDay,
   type JournalEntry,
 } from "./journalEntries";
 
@@ -48,6 +50,13 @@ const CRITERIA_KEY = "boki.journal.criteria";
  * 残す。種別は見え方の設定で、絞り込みとは別に扱う。
  */
 const FILTER_KEYS = ["account", "from", "to", "q"] as const;
+
+/**
+ * 並べ方。いまは日付でまとめるかどうかだけ。絞り込みではなく見え方の設定なので、
+ * 種別のトグルと同じく「条件を消す」では消さない。
+ */
+const GROUPINGS = ["day"] as const;
+type Grouping = (typeof GROUPINGS)[number];
 
 export function JournalPage() {
   const { state } = useLedger();
@@ -94,6 +103,10 @@ export function JournalPage() {
     }),
     [effective],
   );
+  const grouping = useMemo<Grouping | undefined>(
+    () => GROUPINGS.find((each) => each === effective.get("group")),
+    [effective],
+  );
   const entries = useMemo(
     () =>
       toJournalEntries(
@@ -130,6 +143,19 @@ export function JournalPage() {
     remember(next);
   };
 
+  const row = (entry: JournalEntry) => (
+    <EntryRow
+      key={entry.id}
+      entry={entry}
+      separator={options.thousandsSeparator}
+      m={m}
+      account={criteria.account}
+      // まとめたときは日付の桁が空くので、台帳への入口は種別の桁に移る
+      grouped={grouping === "day"}
+      onOpen={setOpened}
+    />
+  );
+
   return (
     <>
       <FilterBar
@@ -145,12 +171,19 @@ export function JournalPage() {
           remember(next);
         }}
       />
-      <KindToggles
-        hidden={criteria.hidden ?? []}
-        onToggle={(toggle) =>
-          update("hide", writeHidden(criteria.hidden ?? [], toggle))
-        }
-      />
+      <div className="toggles">
+        <KindToggles
+          hidden={criteria.hidden ?? []}
+          onToggle={(toggle) =>
+            update("hide", writeHidden(criteria.hidden ?? [], toggle))
+          }
+        />
+        <GroupSelect
+          m={m}
+          grouping={grouping}
+          onChange={(value) => update("group", value)}
+        />
+      </div>
       <p className="count">{m.journal.count(shown.length, entries.length)}</p>
       {shown.length === 0 ? (
         <p className="notice">{m.journal.empty}</p>
@@ -167,16 +200,17 @@ export function JournalPage() {
             <span className="cell-postings">{m.journal.columns.postings}</span>
           </div>
           <ol className="journal">
-            {shown.map((entry) => (
-              <EntryRow
-                key={entry.id}
-                entry={entry}
-                separator={options.thousandsSeparator}
-                m={m}
-                account={criteria.account}
-                onOpen={setOpened}
-              />
-            ))}
+            {grouping === "day"
+              ? groupByDay(shown).map((day) => (
+                  <li className="day" key={day.date}>
+                    <DayHead
+                      day={day}
+                      separator={options.thousandsSeparator}
+                    />
+                    <ol className="day-entries">{day.entries.map(row)}</ol>
+                  </li>
+                ))
+              : shown.map(row)}
           </ol>
         </div>
       )}
@@ -324,7 +358,7 @@ function KindToggles({
   onToggle(toggle: EntryToggle): void;
 }) {
   return (
-    <div className="toggles">
+    <>
       {ENTRY_TOGGLES.map((toggle) => (
         <button
           key={toggle}
@@ -336,6 +370,54 @@ function KindToggles({
           {TOGGLE_LABELS[toggle]}
         </button>
       ))}
+    </>
+  );
+}
+
+/**
+ * 並べ方のプルダウン。トグルと同じ帯の右端に置く。
+ *
+ * 選んでいないときも「まとめる…」と出したままにする。選択肢の名前ではなく
+ * このプルダウンが何をするものかを示す字なので、外に見出しは置かない
+ * (読み上げのための名前だけ付ける)。
+ */
+function GroupSelect({
+  m,
+  grouping,
+  onChange,
+}: {
+  m: Messages;
+  grouping?: Grouping;
+  onChange(value: string): void;
+}) {
+  return (
+    <select
+      className="group-by"
+      aria-label={m.journal.groupBy}
+      value={grouping ?? ""}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">{m.journal.groupNone}</option>
+      <option value="day">{m.journal.groupDay}</option>
+    </select>
+  );
+}
+
+/**
+ * 日付でまとめたときの見出し。日付と、その日の取引の合計だけを置く。
+ * 桁は仕訳の行と同じ組みに乗せるので、合計は下に並ぶ金額と縦に揃う。
+ */
+function DayHead({ day, separator }: { day: JournalDay; separator: string }) {
+  return (
+    <div className="row day-head">
+      <time className="cell-date" dateTime={day.date}>
+        {day.date}
+      </time>
+      <span className="cell-flag" />
+      <span className="cell-main" />
+      <Units units={day.total} separator={separator} />
+      <span className="cell-cost" />
+      <span className="cell-postings" />
     </div>
   );
 }
@@ -345,6 +427,7 @@ function EntryRow({
   separator,
   m,
   account,
+  grouped,
   onOpen,
 }: {
   entry: JournalEntry;
@@ -352,17 +435,24 @@ function EntryRow({
   m: Messages;
   /** いま絞り込んでいる口座。展開した明細のうち、当たったものに印を付ける。 */
   account?: string;
-  /** 日付を押したとき。台帳のどこに書いてあるか分かる行だけ渡ってくる。 */
+  /** 日付でまとめた中の行か。日付は見出しに出ているので、桁を空ける。 */
+  grouped: boolean;
+  /** 台帳への入口を押したとき。どこに書いてあるか分かる行だけ渡ってくる。 */
   onOpen(entry: JournalEntry): void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
 
+  const flag = entry.kind ? (
+    <span className="kind">{entry.kind}</span>
+  ) : (
+    entry.flag
+  );
+
   const rest = (
     <>
-      <span className="cell-flag">
-        {entry.kind ? <span className="kind">{entry.kind}</span> : entry.flag}
-      </span>
+      {/* まとめたときの種別は、台帳への入口として行の左に出る */}
+      {!grouped && <span className="cell-flag">{flag}</span>}
       <span className="cell-main">
         <Title entry={entry} />
         {entry.tags.map((tag) => (
@@ -385,6 +475,22 @@ function EntryRow({
   // 種別ごとに地色を変えられるよう、行に種別を持たせる
   const rowClass = `row row-${entry.directive.type}`;
 
+  /**
+   * 台帳の該当箇所への入口。まとめたときは日付の桁が空くので、種別の桁に移す。
+   * テキストに無い directive (プラグインが足した open) には入口が無い。
+   */
+  const opener =
+    entry.location === undefined ? undefined : (
+      <button
+        type="button"
+        className={grouped ? "cell-flag open-entry" : "cell-date open-entry"}
+        aria-label={m.journal.openEntry(entry.date)}
+        onClick={() => onOpen(entry)}
+      >
+        {grouped ? flag : entry.date}
+      </button>
+    );
+
   return (
     <li className="entry">
       {/*
@@ -393,20 +499,18 @@ function EntryRow({
         合計が変わらないので、金額の縦の揃いは行をまたいで保たれる。
       */}
       <div className={rowClass}>
-        {entry.location === undefined ? (
-          // 台帳のテキストに無い directive (プラグインが足した open)
-          <time className="cell-date" dateTime={entry.date}>
-            {entry.date}
-          </time>
+        {grouped ? (
+          <>
+            {/* 日付は見出しに出ている。桁は詰めず、空けたまま置く */}
+            <span className="cell-date" />
+            {opener ?? <span className="cell-flag">{flag}</span>}
+          </>
         ) : (
-          <button
-            type="button"
-            className="cell-date open-entry"
-            aria-label={m.journal.openEntry(entry.date)}
-            onClick={() => onOpen(entry)}
-          >
-            {entry.date}
-          </button>
+          (opener ?? (
+            <time className="cell-date" dateTime={entry.date}>
+              {entry.date}
+            </time>
+          ))
         )}
         {expandable ? (
           <button

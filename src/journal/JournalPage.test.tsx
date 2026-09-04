@@ -678,6 +678,71 @@ describe("種別のトグルで絞り込む", () => {
   });
 });
 
+describe("日付でまとめる", () => {
+  /** 日付の見出しを、出ている順に「日付」と「その日の合計」で読み取る。 */
+  const days = () =>
+    Array.from(document.querySelectorAll(".day-head")).map((head) => [
+      head.querySelector(".cell-date")?.textContent ?? "",
+      head.querySelector(".cell-number")?.textContent ?? "",
+      head.querySelector(".cell-currency")?.textContent ?? "",
+    ]);
+
+  /** まとめ方を選ぶ。 */
+  const groupBy = (label: string) =>
+    fireEvent.change(screen.getByLabelText("Group by"), {
+      target: { value: label },
+    });
+
+  it("Day を選ぶと日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
+    await openJournal();
+    expect(days()).toEqual([]);
+
+    groupBy("day");
+
+    await waitFor(() => {
+      expect(days()).toEqual([
+        // 残高の表明だけの日。取引が無いので合計は出ない
+        ["2025-02-10", "", ""],
+        ["2025-02-03", "780", "JPY"],
+        ["2025-01-28", "4200", "JPY"],
+        ["2025-01-27", "85000", "JPY"],
+        ["2025-01-25", "-320000", "JPY"],
+        ["2025-01-01", "", ""],
+      ]);
+    });
+    // 並ぶ仕訳そのものは、まとめる前と変わらない
+    expect(listedTitles()).toHaveLength(9);
+  });
+
+  it("まとめても、記入は種別の桁から台帳で開ける", async () => {
+    await openJournal();
+    groupBy("day");
+    await waitFor(() => {
+      expect(days()).not.toEqual([]);
+    });
+
+    openEntry("2025-01-27");
+
+    expect(entryEditor().state.doc.toString()).toBe(
+      `2025-01-27 * "大家" "2月分家賃"
+  Expenses:Rent        85000 JPY
+  Assets:Bank:Yucho`,
+    );
+  });
+
+  it("まとめ方は絞り込みではないので、条件を消しても残る", async () => {
+    await openJournal(LEDGER, "/journal?group=day&q=昼食");
+    expect(days()).toEqual([["2025-02-03", "780", "JPY"]]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => {
+      expect(listedTitles()).toHaveLength(9);
+    });
+    expect(days()).toHaveLength(6);
+  });
+});
+
 describe("台帳の誤りを見る", () => {
   const BROKEN: FileMap = {
     "main.beancount": `2025-01-01 open Assets:Bank:Yucho JPY

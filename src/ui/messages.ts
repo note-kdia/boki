@@ -62,6 +62,11 @@ const en = {
     search: "Search",
     searchExample: "payee, narration or tag",
     clear: "Clear filters",
+    /** まとめ方のプルダウン。読み上げのための名前と、選べるまとめ方。 */
+    groupBy: "Group by",
+    /** まとめないときの選択肢。プルダウンには、この字が出たままになる。 */
+    groupNone: "Group by…",
+    groupDay: "Day",
     count: (shown: number, total: number) => `${shown} of ${total} entries`,
     empty: "No entries match these filters.",
     postings: (count: number) =>
@@ -298,6 +303,9 @@ const ja: Messages = {
     search: "検索",
     searchExample: "相手先・摘要・タグ",
     clear: "条件を消す",
+    groupBy: "まとめ方",
+    groupNone: "まとめる…",
+    groupDay: "日付",
     count: (shown, total) => `${shown} 件 / 全 ${total} 件`,
     empty: "条件に合う記録がありません。",
     postings: (count) => `明細 ${count} 件`,

@@ -165,6 +165,42 @@ function toEntry(
   };
 }
 
+/** 日付でまとめた一日分。 */
+export type JournalDay = {
+  date: string;
+  entries: readonly JournalEntry[];
+  /** その日の取引の合計。通貨ごとに一つずつ。取引が無い日は空。 */
+  total: readonly AmountValue[];
+};
+
+/**
+ * 並んでいる行を日付でまとめる。並べ替えはしないので、隣り合う同じ日付だけが
+ * 一つになる (並びを決めるのは `toJournalEntries` と同じく台帳の側)。
+ *
+ * 合計に足すのは取引の金額 (損益) だけ。balance の残高や price の値段は
+ * 「その日の出入り」ではないので、足すと意味の違う数どうしが混ざる。
+ */
+export function groupByDay(entries: readonly JournalEntry[]): JournalDay[] {
+  const days = entries.reduce<{ date: string; entries: JournalEntry[] }[]>(
+    (grouped, entry) => {
+      const last = grouped.at(-1);
+      if (last?.date === entry.date) last.entries.push(entry);
+      else grouped.push({ date: entry.date, entries: [entry] });
+      return grouped;
+    },
+    [],
+  );
+
+  return days.map((day) => ({
+    ...day,
+    total: sumByCurrency(
+      day.entries
+        .filter((entry) => entry.directive.type === "transaction")
+        .flatMap((entry) => entry.units),
+    ),
+  }));
+}
+
 /** 行の見出し・口座・金額・posting を directive 種別ごとに取り出す。 */
 function describe(
   directive: DirectiveJson,

@@ -5,6 +5,7 @@ import { createLedgerWorkerCore } from "../ledger/worker/ledgerWorkerCore";
 import {
   collectAccounts,
   filterEntries,
+  groupByDay,
   toJournalEntries,
   type EntryToggle,
   type JournalEntry,
@@ -248,6 +249,58 @@ describe("取引の損益", () => {
       { number: "5.25", currency: "USD" },
       { number: "980", currency: "JPY" },
     ]);
+  });
+});
+
+describe("日付でまとめる", () => {
+  const days = () =>
+    groupByDay(entries).map((day) => [
+      day.date,
+      day.entries.length,
+      day.total.map((amount) => `${amount.number} ${amount.currency}`),
+    ]);
+
+  it("同じ日付の行が一日に一つずつまとまり、その日の取引の損益が合計される", () => {
+    expect(days()).toEqual([
+      // 残高の表明だけの日。取引が無いので合計は出ない
+      ["2025-02-10", 1, []],
+      ["2025-02-03", 1, ["780 JPY"]],
+      ["2025-01-28", 1, ["4200 JPY"]],
+      ["2025-01-27", 1, ["85000 JPY"]],
+      // 給与は流入なので負のまま。展開した明細と符号が揃う
+      ["2025-01-25", 1, ["-320000 JPY"]],
+      // 口座を開いた四つの記録は、一日にまとまる
+      ["2025-01-01", 4, []],
+    ]);
+  });
+
+  it("同じ日に何度も買えば、その日の合計として一つの数になる", () => {
+    const twice = build({
+      "main.beancount": `option "operating_currency" "JPY"
+
+2026-08-01 open Assets:Cash     JPY
+2026-08-01 open Expenses:Food   JPY
+
+2026-08-02 * "supermarket" ""
+  Expenses:Food          500 JPY
+  Assets:Cash
+
+2026-08-02 * "convenience store" ""
+  Expenses:Food          200 JPY
+  Assets:Cash
+
+2026-08-02 balance Assets:Cash    -700 JPY
+`,
+    });
+
+    const [day] = groupByDay(twice);
+    // 残高の表明も同じ日に並ぶが、その額は合計に混ぜない
+    expect(day.entries.map((entry) => entry.kind ?? entry.flag)).toEqual([
+      "*",
+      "*",
+      "balance",
+    ]);
+    expect(day.total).toEqual([{ number: "700", currency: "JPY" }]);
   });
 });
 
