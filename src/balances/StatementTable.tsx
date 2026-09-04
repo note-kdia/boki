@@ -49,7 +49,11 @@ export function StatementTable({
             {flatten(section.nodes).map((node) => (
               <li
                 key={node.account}
-                className={`row tree-row depth-${node.depth}`}
+                // 子を持つ行の金額は、そこに記された数字ではなく足し上げた合計
+                className={
+                  `row tree-row depth-${node.depth}` +
+                  (node.children.length > 0 ? " tree-row-total" : "")
+                }
               >
                 <span
                   className="cell-main"
@@ -73,7 +77,7 @@ export function StatementTable({
 }
 
 /**
- * 計算書の締めの一行。貸借対照表は Net (資産 − 負債)、損益計算書は当期純利益。
+ * 計算書の締めの一行。貸借対照表は 資産 − 負債、損益計算書は 収入 − 費用。
  * ツリーと同じ桁組みに乗せて、上の合計と数字が縦に並ぶようにする。
  */
 export function NetRow({

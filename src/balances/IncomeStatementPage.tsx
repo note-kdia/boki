@@ -15,8 +15,7 @@ import { useStatementRows } from "./useStatementRows";
  * 台帳の全部を見せる。こちらが今月などを決め打ちにすると、それ以外の期間を
  * 見にきた人が、まず条件を消すところから始めることになる。
  *
- * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用 の
- * 当期純利益。
+ * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用。
  */
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
@@ -100,7 +99,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             }
           />
           <NetRow
-            label={m.statement.netIncome}
+            label={m.statement.net}
             units={statement.net}
             mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}

@@ -1152,9 +1152,13 @@ button.row:hover {
   text-decoration: underline;
 }
 
-/* 根はその種別の見出しでもあるので、少し強く出す。 */
-.tree-row.depth-0 {
-  font-weight: 600;
+/*
+ * 子を足し上げた金額は、台帳のどこかに書かれている数字ではなく、こちらが
+ * 計算したもの。葉の数字より一段落として、記録と計算を読み分けられるようにする。
+ */
+.tree-row-total .cell-number,
+.tree-row-total .cell-other {
+  color: color-mix(in srgb, var(--fg) 65%, var(--bg));
 }
 
 /* 計算書の締めの一行。ツリーと同じ桁組みのまま、二重線で区切って立てる */
@@ -1163,7 +1167,6 @@ button.row:hover {
   /* 上の表と桁の位置をそろえる */
   padding: 0.3rem 0.4rem;
   border-top: 3px double var(--line);
-  font-weight: 600;
 }
 
 /*

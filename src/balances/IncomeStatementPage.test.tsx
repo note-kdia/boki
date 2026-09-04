@@ -128,7 +128,7 @@ describe("その月の損益計算書を見る", () => {
     await listedRows();
 
     const net = document.querySelector(".statement-net");
-    expect(net?.querySelector(".cell-main")?.textContent).toBe("当期純利益");
+    expect(net?.querySelector(".cell-main")?.textContent).toBe("計");
     // 320000 - 89980
     expect(net?.querySelector(".cell-number")?.textContent).toBe("230020");
   });

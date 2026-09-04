@@ -121,12 +121,12 @@ describe("その日の貸借対照表を見る", () => {
     expect(rows.some((row) => row.startsWith("Expenses"))).toBe(false);
   });
 
-  it("締めの一行は、資産から負債を引いた Net", async () => {
+  it("締めの一行は、資産から負債を引いた計", async () => {
     await openBalanceSheet();
     await listedRows();
 
     const net = document.querySelector(".statement-net");
-    expect(net?.querySelector(".cell-main")?.textContent).toBe("Net");
+    expect(net?.querySelector(".cell-main")?.textContent).toBe("計");
     // 635000 - 4200
     expect(net?.querySelector(".cell-number")?.textContent).toBe("630800");
   });

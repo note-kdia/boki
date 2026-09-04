@@ -72,10 +72,8 @@ const en = {
     asOf: "As of",
     from: "From",
     to: "To",
-    /** 資産 − 負債。手元にいくら残っているか。 */
+    /** 締めの一行。貸借対照表は 資産 − 負債、損益計算書は 収入 − 費用。 */
     net: "Net",
-    /** 収入 − 費用。 */
-    netIncome: "Net income",
     empty: "Nothing recorded in this period.",
     /** メイン通貨 (operating_currency) 以外を集める桁の名前。 */
     otherCurrencies: "Other",
@@ -290,8 +288,7 @@ const ja: Messages = {
     asOf: "時点",
     from: "開始",
     to: "終了",
-    net: "Net",
-    netIncome: "当期純利益",
+    net: "計",
     empty: "この期間の記録はありません。",
     otherCurrencies: "その他",
   },
