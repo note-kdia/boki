@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { SuggestInput } from "../entry/SuggestInput";
@@ -202,13 +202,13 @@ export function JournalPage() {
           <ol className="journal">
             {grouping === "day"
               ? groupByDay(shown).map((day) => (
-                  <li className="day" key={day.date}>
-                    <DayHead
-                      day={day}
-                      separator={options.thousandsSeparator}
-                    />
-                    <ol className="day-entries">{day.entries.map(row)}</ol>
-                  </li>
+                  <DayGroup
+                    key={day.date}
+                    day={day}
+                    separator={options.thousandsSeparator}
+                  >
+                    {day.entries.map(row)}
+                  </DayGroup>
                 ))
               : shown.map(row)}
           </ol>
@@ -404,21 +404,45 @@ function GroupSelect({
 }
 
 /**
- * 日付でまとめたときの見出し。日付と、その日の取引の合計だけを置く。
+ * 日付でまとめた一日分。見出しには日付と、その日の取引の合計だけを置く。
  * 桁は仕訳の行と同じ組みに乗せるので、合計は下に並ぶ金額と縦に揃う。
+ *
+ * 見出しを押すとその日を畳める。畳んだかどうかは URL には載せない。明細の
+ * 開閉と同じく、いま見ているあいだの都合であって、人に渡す条件ではない。
  */
-function DayHead({ day, separator }: { day: JournalDay; separator: string }) {
+function DayGroup({
+  day,
+  separator,
+  children,
+}: {
+  day: JournalDay;
+  separator: string;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
   return (
-    <div className="row day-head">
-      <time className="cell-date" dateTime={day.date}>
-        {day.date}
-      </time>
-      <span className="cell-flag" />
-      <span className="cell-main" />
-      <Units units={day.total} separator={separator} />
-      <span className="cell-cost" />
-      <span className="cell-postings" />
-    </div>
+    <li className="day">
+      <button
+        type="button"
+        className="row day-head"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <time className="cell-date" dateTime={day.date}>
+          {day.date}
+        </time>
+        <span className="cell-flag" />
+        <span className="cell-main">
+          {/* 畳んでいるあいだの印。中身が続いていることだけを示す */}
+          {!expanded && <span className="day-more">…</span>}
+        </span>
+        <Units units={day.total} separator={separator} />
+        <span className="cell-cost" />
+        <span className="cell-postings" />
+      </button>
+      {expanded && <ol className="day-entries">{children}</ol>}
+    </li>
   );
 }
 

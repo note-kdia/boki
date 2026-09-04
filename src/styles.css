@@ -457,6 +457,37 @@ body {
   color: var(--fg);
 }
 
+/*
+ * その日の合計は、台帳のどこかに書かれている数字ではなく、こちらが計算した
+ * もの。計算書の小計 (.tree-row-total) と同じだけ落として、記録と計算を
+ * 読み分けられるようにする。
+ */
+.day-head .cell-number,
+.day-head .cell-currency {
+  color: color-mix(in srgb, var(--fg) 65%, var(--bg));
+}
+
+/*
+ * 見出しはその日を畳む押しどころでもある。指したときの色は地色だけで塗る
+ * (`button.row:hover` の background 一括指定では、下の線ごと消えてしまう)。
+ */
+.row.day-head:hover {
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/*
+ * 畳んでいるあいだは、見出しの下の線を引かない。すぐ下に日ごとの区切りが
+ * 来るので、二本が重なって見える。
+ */
+.row.day-head[aria-expanded="false"] {
+  background-image: none;
+}
+
+/* 畳んだ日の印。字ではなく、中身が続いていることを示すだけの記号 */
+.day-more {
+  color: var(--muted);
+}
+
 .row {
   display: flex;
   gap: var(--col-gap);

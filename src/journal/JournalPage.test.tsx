@@ -730,6 +730,32 @@ describe("日付でまとめる", () => {
     );
   });
 
+  it("日付の見出しを押すと、その日を畳める", async () => {
+    await openJournal();
+    groupBy("day");
+    await waitFor(() => {
+      expect(days()).not.toEqual([]);
+    });
+
+    // 口座を開いた四つの記録がまとまっている日を畳む
+    fireEvent.click(screen.getByRole("button", { name: "2025-01-01" }));
+
+    await waitFor(() => {
+      expect(listedTitles()).toHaveLength(5);
+    });
+    // 見出しは残り、畳んでいることが摘要の桁の印で分かる
+    expect(days()).toHaveLength(6);
+    expect(
+      screen.getByRole("button", { name: "2025-01-01 …" }).textContent,
+    ).toContain("…");
+
+    fireEvent.click(screen.getByRole("button", { name: "2025-01-01 …" }));
+
+    await waitFor(() => {
+      expect(listedTitles()).toHaveLength(9);
+    });
+  });
+
   it("まとめ方は絞り込みではないので、条件を消しても残る", async () => {
     await openJournal(LEDGER, "/journal?group=day&q=昼食");
     expect(days()).toEqual([["2025-02-03", "780", "JPY"]]);
