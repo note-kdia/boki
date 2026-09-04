@@ -1350,16 +1350,36 @@ button.row-rest {
   font-weight: 400;
 }
 
-.entry-source pre {
-  margin: 0;
-  padding: 0.6rem;
-  overflow-x: auto;
+/*
+ * 台帳のテキストを直に書く場所。数行しか出さないので行番号は置かない。
+ * 字はエディタの画面と同じ等幅で、窓に収まらない記入は中で送る。
+ */
+.entry-source-editor .cm-editor {
+  max-height: 60vh;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
-  font-family: var(--mono, ui-monospace, monospace);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.85rem;
-  tab-size: 2;
+}
+
+.entry-source-editor .cm-editor.cm-focused {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.entry-source-editor .cm-content {
+  caret-color: var(--fg);
+}
+
+.entry-source-editor .cm-activeLine {
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+
+.entry-source-actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .entry-source header button {

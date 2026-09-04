@@ -7,26 +7,16 @@ import {
 } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { autocompletion } from "@codemirror/autocomplete";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { indentUnit } from "@codemirror/language";
-import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { EditorState, type Line, type Text } from "@codemirror/state";
-import {
-  EditorView,
-  highlightActiveLine,
-  highlightActiveLineGutter,
-  keymap,
-  lineNumbers,
-} from "@codemirror/view";
+import { setDiagnostics } from "@codemirror/lint";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
-import type { BeancountError, FileMap } from "../ledger/rustledger";
+import type { FileMap } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
-import { beancount } from "./beancountLanguage";
-import { beancountCompletions } from "./completion";
+import { beancountEditor, toDiagnostics } from "./beancountEditor";
 
 /**
  * 台帳のテキストを直に書く画面。
@@ -202,7 +192,7 @@ function FileEditor({
             editor.dispatch(
               setDiagnostics(
                 editor.state,
-                toDiagnostics(editor.state.doc, errors, path, isEntryPoint),
+                toDiagnostics(editor.state.doc, errors, { path, isEntryPoint }),
               ),
             );
           }
@@ -250,42 +240,17 @@ function FileEditor({
       parent,
       state: EditorState.create({
         doc: initial.current,
-        extensions: [
-          lineNumbers(),
-          lintGutter(),
-          highlightActiveLineGutter(),
-          highlightActiveLine(),
-          history(),
-          indentUnit.of("  "),
-          beancount(),
-          autocompletion({
-            override: [
-              beancountCompletions((source, line, character) =>
-                latestComplete.current(source, line, character),
-              ),
-            ],
-          }),
-          keymap.of([
-            {
-              key: "Mod-s",
-              preventDefault: true,
-              run: () => {
-                void latestCommit.current();
-                return true;
-              },
-            },
-            ...historyKeymap,
-            ...defaultKeymap,
-          ]),
-          EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return;
-            const written = update.state.doc.toString();
+        extensions: beancountEditor({
+          complete: (source, line, character) =>
+            latestComplete.current(source, line, character),
+          save: () => void latestCommit.current(),
+          onChange: (written) => {
             const dirty = written !== saved.current;
             setUnsaved(dirty);
             notify.current(dirty);
             scheduleInspect(written);
-          }),
-        ],
+          },
+        }),
       }),
     });
     view.current = editor;
@@ -327,71 +292,4 @@ function FileEditor({
       />
     </section>
   );
-}
-
-/**
- * 台帳の誤りを、開いているファイルの下線に直す。
- *
- * 行と桁は 1 から数える。範囲を持って返ってきた誤り (パースエラーはたいてい
- * 桁まで分かる) はそのまま尊重し、範囲の無い誤りは directive 全体に引く。
- *
- * 検証エラーは directive 単位でしか位置を持たない。たとえば open していない
- * 勘定科目を posting に書いても、返ってくるのは取引の見出しの行だけで、どの
- * posting が悪いかは分からない。見出しの行にだけ下線を引くと「その行が悪い」
- * と読めてしまうので、rustledger が知っている粒度どおりに塊で引く。
- */
-function toDiagnostics(
-  doc: Text,
-  errors: readonly BeancountError[],
-  path: string,
-  isEntryPoint: boolean,
-): Diagnostic[] {
-  return errors
-    .filter(
-      (error) =>
-        error.file === path || (error.file === null && isEntryPoint),
-    )
-    .map((error) => {
-      const line = doc.line(clamp(error.line ?? 1, 1, doc.lines));
-      const from = clamp(line.from + (error.column ?? 1) - 1, line.from, line.to);
-      const end =
-        error.end_line !== null && error.end_column !== null
-          ? clamp(
-              doc.line(clamp(error.end_line, 1, doc.lines)).from +
-                error.end_column -
-                1,
-              from,
-              doc.length,
-            )
-          : directiveEnd(doc, line);
-
-      return {
-        from,
-        to: end > from ? end : line.to,
-        severity: error.severity,
-        source: [error.phase, error.code].filter((part) => part).join(" "),
-        message:
-          error.hint === null
-            ? error.message
-            : `${error.message}\n${error.hint}`,
-      };
-    });
-}
-
-/**
- * directive の終わり。続くインデント行 (空白で始まる、空でない行) までを
- * ひと塊とみなす。空行か、インデントの無い行に当たったら閉じる。
- */
-function directiveEnd(doc: Text, start: Line): number {
-  let end = start.to;
-  for (let number = start.number + 1; number <= doc.lines; number++) {
-    const line = doc.line(number);
-    if (!/^\s+\S/.test(line.text)) break;
-    end = line.to;
-  }
-  return end;
-}
-
-function clamp(value: number, low: number, high: number): number {
-  return Math.min(Math.max(value, low), high);
 }

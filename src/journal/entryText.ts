@@ -16,6 +16,29 @@ export function readBlock(text: string, location: SourceLocationJson): string {
   return lines.slice(from - 1, to).join("\n");
 }
 
+/**
+ * 記入の占める行を、書き換えたテキストに差し替えた本文を返す。
+ *
+ * 返るのはファイル全文。保存も、書きかけの誤りを見るのも、台帳はファイル単位で
+ * 見るので、窓で書いているあいだも全文の形に戻してから渡す。
+ */
+export function replaceBlock(
+  text: string,
+  location: SourceLocationJson,
+  block: string,
+): string {
+  const lines = text.split("\n");
+  const count = lines.at(-1) === "" ? lines.length - 1 : lines.length;
+  const from = clamp(location.line, 1, count);
+  const to = clamp(location.end_line, from, count);
+
+  return [
+    ...lines.slice(0, from - 1),
+    ...block.split("\n"),
+    ...lines.slice(to),
+  ].join("\n");
+}
+
 function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }

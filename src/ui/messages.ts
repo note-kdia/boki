@@ -72,6 +72,10 @@ const en = {
     entryAt: (file: string, from: number, to: number) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
     close: "Close",
+    /** 窓を閉じるとき、まだ保存していない書きかけがある。 */
+    discard: "Discard the unsaved changes to this entry?",
+    /** 窓を開いているあいだに、そのファイルが別のところで変わった。 */
+    stale: "The ledger changed while this entry was open. Close it and open it again.",
   },
   statement: {
     /** 貸借対照表は時点、損益計算書は期間。 */
@@ -293,6 +297,8 @@ const ja: Messages = {
     entryAt: (file, from, to) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
     close: "閉じる",
+    discard: "この記入の未保存の変更を捨てますか？",
+    stale: "開いているあいだに台帳が変わりました。閉じて開き直してください。",
   },
   statement: {
     asOf: "時点",

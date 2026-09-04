@@ -1,67 +1,237 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { setDiagnostics } from "@codemirror/lint";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+
+import { beancountEditor, toDiagnostics } from "../editor/beancountEditor";
+import { useLedger } from "../ledger/ledgerContext";
 import type { SourceLocationJson } from "../ledger/rustledger";
 import { useMessages } from "../ui/useMessages";
-import { readBlock } from "./entryText";
+import { readBlock, replaceBlock } from "./entryText";
 
 /**
  * 仕訳帳の行から開く、台帳の該当箇所の窓。
  *
  * 出すのはその記入が占める行だけで、ファイル全体ではない。仕訳帳で見ている
- * 一件を、そのまま台帳のテキストとして確かめられるようにする。
+ * 一件を、そのまま台帳のテキストとして直せるようにする。
+ *
+ * 書いているあいだも、誤りと補完はファイル全文の形に戻してから見る。台帳の
+ * 誤りは他のファイルまで見ないと分からない (open していない勘定科目、合わない
+ * 残高) ので、切り出した数行だけでは判断できない。返ってきた誤りの行は、窓に
+ * 見えている範囲の行に直して下線を引く。
  *
  * 見出しは `main.beancount:9-11` の形。どのファイルの何行目かは台帳を読むうえで
  * そのまま使う言葉なので、言い換えない。
  */
 
+/** 診断を出し直すまでの待ち時間。打鍵のたびに台帳を組み直さないため。 */
+const DIAGNOSTICS_DELAY_MS = 200;
+
 export function EntryDialog({
   location,
   text,
+  isEntryPoint,
   onClose,
 }: {
   location: SourceLocationJson;
-  /** そのファイルの本文。切り出しはこの窓の中でやる。 */
+  /** そのファイルの本文。切り出しと差し戻しはこの窓の中でやる。 */
   text: string;
+  /** 入口ファイルか。ファイル名の付かない誤りはここに出す。 */
+  isEntryPoint: boolean;
   onClose(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { save, check, complete } = useLedger();
   const m = useMessages();
 
-  useEffect(() => dialog.current?.showModal(), []);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const host = useRef<HTMLDivElement | null>(null);
+  const view = useRef<EditorView | null>(null);
+
+  /** 開いたときのファイル本文。保存の直前に、変わっていないかを見る。 */
+  const opened = useRef(text);
+  /** 最後に保存したブロック。ここと違えば書きかけ。 */
+  const saved = useRef(readBlock(text, location));
+  const [unsaved, setUnsaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>(undefined);
+
+  /** 窓で書いているブロックを、ファイル全文の形に戻す。 */
+  const draftOf = useCallback(
+    (block: string) => replaceBlock(opened.current, location, block),
+    [location],
+  );
+
+  /**
+   * エディタは作り直さないので、外から来るものは ref 越しに最新を見る。
+   * `latestText` は、保存の直前に台帳が変わっていないかを見るのにも使う。
+   */
+  const latestText = useRef(text);
+  const latestCheck = useRef(check);
+  const latestComplete = useRef(complete);
+  useEffect(() => {
+    latestText.current = text;
+    latestCheck.current = check;
+    latestComplete.current = complete;
+  }, [check, complete, text]);
+
+  const commit = useCallback(async () => {
+    const editor = view.current;
+    if (editor === null) return;
+    const block = editor.state.doc.toString();
+
+    // 開いているあいだに台帳が変わっていたら、書き戻す先が違う。黙って
+    // 上書きせず、開き直してもらう (git の restore や別の画面の保存)
+    if (latestText.current !== opened.current) {
+      setProblem(m.journal.stale);
+      return;
+    }
+
+    setSaving(true);
+    setProblem(undefined);
+    try {
+      await save(location.file, draftOf(block));
+      saved.current = block;
+      onClose();
+    } catch (error: unknown) {
+      setProblem(error instanceof Error ? error.message : String(error));
+      setSaving(false);
+    }
+  }, [draftOf, location.file, m, onClose, save]);
+
+  const latestCommit = useRef(commit);
+  useEffect(() => {
+    latestCommit.current = commit;
+  }, [commit]);
+
+  /** 書きかけの誤りを見て、下線を引き直す。 */
+  const inspect = useCallback(
+    async (block: string) => {
+      let errors;
+      try {
+        errors = await latestCheck.current(location.file, draftOf(block));
+      } catch (error: unknown) {
+        // 誤りを見に行けなかったこと自体を伝える。窓を閉じたあとなら黙る
+        if (view.current === null) return;
+        setProblem(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      const editor = view.current;
+      // 返ってくるまでに書き換わっていたら、次の回に任せる
+      if (editor === null || editor.state.doc.toString() !== block) return;
+      editor.dispatch(
+        setDiagnostics(
+          editor.state,
+          toDiagnostics(editor.state.doc, errors, {
+            path: location.file,
+            isEntryPoint,
+            // 窓が占めるのは、いま書いている行数の分。書き足せば下にずれる
+            fromLine: location.line,
+            toLine: location.line + editor.state.doc.lines - 1,
+          }),
+        ),
+      );
+    },
+    [draftOf, isEntryPoint, location.file, location.line],
+  );
+  const latestInspect = useRef(inspect);
+  useEffect(() => {
+    latestInspect.current = inspect;
+  }, [inspect]);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+
+    const parent = host.current;
+    if (parent === null) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const editor = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: saved.current,
+        extensions: beancountEditor({
+          // 補完は台帳の全文で引く。窓の行は、その中の何行目かに直して渡す
+          complete: (source, line, character) =>
+            latestComplete.current(
+              draftOf(source),
+              line + location.line - 1,
+              character,
+            ),
+          save: () => void latestCommit.current(),
+          onChange: (block) => {
+            setUnsaved(block !== saved.current);
+            if (timer !== undefined) clearTimeout(timer);
+            timer = setTimeout(
+              () => void latestInspect.current(block),
+              DIAGNOSTICS_DELAY_MS,
+            );
+          },
+          // 数行しか出さないので行番号は置かない
+          lineNumbers: false,
+        }),
+      }),
+    });
+    view.current = editor;
+    editor.focus();
+    // 開いた時点の誤りも、書き足すのを待たずに出す
+    void latestInspect.current(saved.current);
+
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      editor.destroy();
+      view.current = null;
+    };
+    // 窓は開いたまま作り直さない (書きかけが消える)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** 書きかけを黙って捨てない。 */
+  const leave = () => {
+    if (saving) return;
+    if (unsaved && !window.confirm(m.journal.discard)) return;
+    onClose();
+  };
+
+  const at = m.journal.entryAt(location.file, location.line, location.end_line);
 
   return (
     <dialog
       ref={dialog}
       className="modal"
-      aria-label={m.journal.entryAt(
-        location.file,
-        location.line,
-        location.end_line,
-      )}
+      aria-label={at}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        leave();
       }}
       onClick={(event) => {
-        if (event.target === dialog.current) onClose();
+        if (event.target === dialog.current) leave();
       }}
     >
       <div className="entry-source">
         <header>
           <h2>
-            <code>
-              {m.journal.entryAt(
-                location.file,
-                location.line,
-                location.end_line,
-              )}
-            </code>
+            <code>{at}</code>
           </h2>
-          <button type="button" onClick={onClose}>
-            {m.journal.close}
-          </button>
+          <div className="entry-source-actions">
+            <button
+              type="button"
+              disabled={!unsaved || saving}
+              onClick={() => void commit()}
+            >
+              {saving ? m.editor.saving : m.editor.save}
+            </button>
+            <button type="button" onClick={leave}>
+              {m.journal.close}
+            </button>
+          </div>
         </header>
-        <pre>{readBlock(text, location)}</pre>
+        {problem !== undefined && (
+          <p className="notice error" role="alert">
+            {problem}
+          </p>
+        )}
+        <div className="entry-source-editor" ref={host} />
       </div>
     </dialog>
   );

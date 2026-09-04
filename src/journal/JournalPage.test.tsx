@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,6 +8,9 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+
+import { forEachDiagnostic } from "@codemirror/lint";
+import { EditorView } from "@codemirror/view";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -184,51 +188,111 @@ describe("仕訳帳を見る", () => {
   });
 });
 
+/** 開いている窓のエディタ。テキストの読み書きはここを通す。 */
+function entryEditor(): EditorView {
+  const host = document.querySelector<HTMLElement>(
+    ".entry-source-editor .cm-editor",
+  );
+  if (host === null) throw new Error("記入の窓が開いていません");
+  const view = EditorView.findFromDOM(host);
+  if (view === null) throw new Error("窓の中身を取り出せません");
+  return view;
+}
+
+/** 人が打ち込むのと同じように、窓のテキストを書き換える。 */
+function type(text: string): void {
+  const view = entryEditor();
+  act(() => {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+    });
+  });
+}
+
+/** 日付を押して、その記入を開く。 */
+function openEntry(date: string, nth = 0): void {
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: MESSAGES.en.journal.openEntry(date),
+    })[nth],
+  );
+}
+
 describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("日付を押すと、その記入のテキストが出る", async () => {
     await openJournal();
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: MESSAGES.en.journal.openEntry("2025-01-27"),
-      }),
-    );
+    openEntry("2025-01-27");
 
     // 出るのはその取引の行だけ。前後の仕訳は入らない
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.querySelector("pre")?.textContent).toBe(
+    expect(entryEditor().state.doc.toString()).toBe(
       `2025-01-27 * "大家" "2月分家賃"
   Expenses:Rent        85000 JPY
   Assets:Bank:Yucho`,
     );
     // どのファイルの何行目かも添える
+    const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("main.beancount:10-12")).toBeTruthy();
   });
 
   it("include したファイルに書いた記入は、そのファイルから出る", async () => {
     await openJournal();
 
+    openEntry("2025-01-01");
+
+    expect(entryEditor().state.doc.toString()).toContain("open Expenses:Rent");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("accounts.beancount:4")).toBeTruthy();
+  });
+
+  it("直して保存すると、仕訳帳の金額が変わる", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    type(`2025-01-27 * "大家" "2月分家賃"
+  Expenses:Rent        90000 JPY
+  Assets:Bank:Yucho`);
     fireEvent.click(
-      screen.getAllByRole("button", {
-        name: MESSAGES.en.journal.openEntry("2025-01-01"),
-      })[0],
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.editor.save,
+      }),
     );
 
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.querySelector("pre")?.textContent).toContain(
-      "open Expenses:Rent",
-    );
-    expect(within(dialog).getByText("accounts.beancount:4")).toBeTruthy();
+    // 保存できたら窓は閉じ、組み直した台帳が仕訳帳に出る
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("90000")).toBeTruthy();
+    // 直したのはその記入だけ。前後の仕訳はそのまま (給与は流入なので負)
+    expect(screen.getByText("-320000")).toBeTruthy();
+  });
+
+  it("書きかけの誤りは、窓の中の行に下線が出る", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    // 貸借が合わない金額に直す。保存しなくても誤りは見える
+    type(`2025-01-27 * "大家" "2月分家賃"
+  Expenses:Rent        85000 JPY
+  Assets:Bank:Yucho   -80000 JPY`);
+
+    await waitFor(() => {
+      const found: { line: number; message: string }[] = [];
+      forEachDiagnostic(entryEditor().state, (diagnostic, from) => {
+        found.push({
+          line: entryEditor().state.doc.lineAt(from).number,
+          message: diagnostic.message,
+        });
+      });
+      // ファイルの 10 行目ではなく、窓の 1 行目に引く
+      expect(found).toMatchObject([
+        { line: 1, message: expect.stringContaining("5000 JPY") },
+      ]);
+    });
   });
 
   it("閉じると窓は消え、仕訳帳に戻る", async () => {
     await openJournal();
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: MESSAGES.en.journal.openEntry("2025-01-27"),
-      }),
-    );
+    openEntry("2025-01-27");
     // 種別のトグルにも Close があるので、窓の中のものを押す
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {

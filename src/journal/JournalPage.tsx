@@ -173,6 +173,7 @@ export function JournalPage() {
           location={opened.location}
           // 開くのは保存済みのテキスト。仕訳帳が見ている台帳と同じもの
           text={state.files[opened.location.file] ?? ""}
+          isEntryPoint={opened.location.file === state.snapshot.entryPoint}
           onClose={() => setOpened(undefined)}
         />
       )}
