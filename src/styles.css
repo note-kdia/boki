@@ -1605,6 +1605,30 @@ button.row-rest {
   display: block;
 }
 
+/*
+ * 手のひらの幅では「その他」の桁を出さない。勘定科目と金額だけで幅を使い切る
+ * ので、ほとんどの台帳で空のままの桁に 9rem は割けない。メイン通貨以外の
+ * 残高は、広い画面か BQL で読む。
+ *
+ * 表がコンテナではない (締めの一行が表の外にある) ので、ここは画面の幅で切る。
+ * 34rem は、仕訳帳が一件一行に切り替わる幅 (器で 32rem) と同じあたり。
+ */
+@media (max-width: 34rem) {
+  .cell-other {
+    display: none;
+  }
+
+  /*
+   * 金額の桁も中身の幅にする。7.5rem を固定で取ると、桁数の少ない台帳では
+   * 左が空いたままなのに勘定科目のほうが切られる。数字は行の右端で揃うので、
+   * 桁を空けておかなくても縦には並ぶ。
+   */
+  .statement .cell-number,
+  .statement-net .cell-number {
+    flex: 0 1 auto;
+  }
+}
+
 /* 勘定科目ツリー。仕訳帳と同じ列の組みで、金額を縦にそろえる。 */
 .tree {
   margin: 0;
@@ -1613,7 +1637,10 @@ button.row-rest {
 }
 
 .tree-row .cell-main {
+  /* ... を出せるのは block だけ。平らに並べたままでは中身が切れるだけになる */
+  display: block;
   flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
