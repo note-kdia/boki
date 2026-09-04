@@ -1,9 +1,16 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { SuggestInput } from "../entry/SuggestInput";
 import { EntryDialog } from "./EntryDialog";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
+import { dateColumns, showDate } from "../ledger/dateFormat";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useComposingText } from "../ui/composingText";
@@ -143,10 +150,18 @@ export function JournalPage() {
     remember(next);
   };
 
+  /**
+   * 日付は台帳のテキストのまま持ち、出すときだけ設定の書き方に直す。今年かは
+   * 描くときに決める (日付をまたいで開きっぱなしにしても、次に描けば直る)。
+   */
+  const thisYear = new Date().getFullYear();
+  const dateText = (date: string) => showDate(date, options.dates, thisYear);
+
   const row = (entry: JournalEntry) => (
     <EntryRow
       key={entry.id}
       entry={entry}
+      date={dateText(entry.date)}
       separator={options.thousandsSeparator}
       m={m}
       account={criteria.account}
@@ -188,7 +203,11 @@ export function JournalPage() {
       {shown.length === 0 ? (
         <p className="notice">{m.journal.empty}</p>
       ) : (
-        <div className="journal-table">
+        <div
+          className="journal-table"
+          // 日付の桁の幅は書き方で決まる。台帳の中身では動かさない
+          style={{ "--date-columns": dateColumns(options.dates) } as CSSProperties}
+        >
           {/* 桁の名前。行と同じ桁組みに乗せて、幅がずれないようにする */}
           <div className="row journal-columns">
             <span className="cell-date">{m.journal.columns.date}</span>
@@ -205,6 +224,7 @@ export function JournalPage() {
                   <DayGroup
                     key={day.date}
                     day={day}
+                    date={dateText(day.date)}
                     separator={options.thousandsSeparator}
                   >
                     {day.entries.map(row)}
@@ -412,10 +432,13 @@ function GroupSelect({
  */
 function DayGroup({
   day,
+  date,
   separator,
   children,
 }: {
   day: JournalDay;
+  /** 見出しに出す日付。台帳の日付を設定の書き方に直したもの。 */
+  date: string;
   separator: string;
   children: ReactNode;
 }) {
@@ -430,7 +453,7 @@ function DayGroup({
         onClick={() => setExpanded((open) => !open)}
       >
         <time className="cell-date" dateTime={day.date}>
-          {day.date}
+          {date}
         </time>
         <span className="cell-flag" />
         <span className="cell-main">
@@ -448,6 +471,7 @@ function DayGroup({
 
 function EntryRow({
   entry,
+  date,
   separator,
   m,
   account,
@@ -455,6 +479,8 @@ function EntryRow({
   onOpen,
 }: {
   entry: JournalEntry;
+  /** 行に出す日付。台帳の日付を設定の書き方に直したもの。 */
+  date: string;
   separator: string;
   m: Messages;
   /** いま絞り込んでいる口座。展開した明細のうち、当たったものに印を付ける。 */
@@ -508,10 +534,10 @@ function EntryRow({
       <button
         type="button"
         className={grouped ? "cell-flag open-entry" : "cell-date open-entry"}
-        aria-label={m.journal.openEntry(entry.date)}
+        aria-label={m.journal.openEntry(date)}
         onClick={() => onOpen(entry)}
       >
-        {grouped ? flag : entry.date}
+        {grouped ? flag : date}
       </button>
     );
 
@@ -532,7 +558,7 @@ function EntryRow({
         ) : (
           (opener ?? (
             <time className="cell-date" dateTime={entry.date}>
-              {entry.date}
+              {date}
             </time>
           ))
         )}

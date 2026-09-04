@@ -26,6 +26,8 @@ export function OptionsPage() {
   };
   const reasons = {
     format_sample: m.options.formatSample,
+    date_sample: m.options.dateSample,
+    date_sample_with_year: m.options.dateSampleWithYear,
     unknown_language: m.options.unknownLanguage,
     not_a_column: m.options.notAColumn,
     unknown_key: m.options.unknownKey,

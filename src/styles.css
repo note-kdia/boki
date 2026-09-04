@@ -363,8 +363,12 @@ body {
 .journal-table {
   /* 折り返すかどうかは、画面ではなくこの表に与えられた幅で決める */
   container-type: inline-size;
-  /* YYYY-MM-DD がちょうど収まる幅。余らせるとフラグの左だけ空いて見える */
-  --col-date: 4.6rem;
+  /*
+   * 日付の桁。日付の書き方 (`date_format`) で長さが変わるので、字の数を
+   * `--date-columns` で受け取る。既定の 10 は `YYYY-MM-DD` の字数で、
+   * 一字あたりの 0.46rem は、その 10 字がちょうど収まる幅から出している。
+   */
+  --col-date: calc(var(--date-columns, 10) * 0.46rem);
   /* open や balance の綴りが収まる幅。ここが溢れると右の桁が全部ずれる */
   --col-flag: 1.5rem;
   --col-number: 7.5rem;

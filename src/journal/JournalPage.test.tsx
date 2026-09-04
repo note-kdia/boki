@@ -218,7 +218,10 @@ function openEntry(date: string, nth = 0): void {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("日付を押すと、その記入のテキストが出る", async () => {
@@ -597,6 +600,56 @@ ${LEDGER["main.beancount"]}`,
 
     const salary = screen.getByRole("button", { name: /1月分給与/ });
     expect(salary.querySelector(".cell-number")?.textContent).toBe("-320000");
+  });
+
+  const WITH_DATE_FORMAT: FileMap = {
+    ...LEDGER,
+    "main.beancount": `2026-09-01 custom "boki-option" "date_format" "1987/6/24"
+2026-09-01 custom "boki-option" "date_format_this_year" "6/24"
+${LEDGER["main.beancount"]}`,
+  };
+
+  /** 日付の桁に出ている字を、並んでいる順に読み取る。 */
+  const shownDates = () =>
+    Array.from(document.querySelectorAll(".entry .cell-date")).map(
+      (cell) => cell.textContent ?? "",
+    );
+
+  /**
+   * 今日を決めて仕訳帳を開く。年を省くかどうかは今年かどうかで決まる。
+   * 止めるのは時計 (Date) だけ。タイマーまで止めると台帳の組み立てが進まない。
+   */
+  const openJournalOn = async (today: string, files: FileMap) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T00:00:00`));
+    await openJournal(files);
+  };
+
+  it("日付の書き方を書くと、その書き方で日付が出る", async () => {
+    await openJournalOn("2026-09-04", WITH_DATE_FORMAT);
+
+    // 台帳のテキストは 2025-01-27 のまま。出るときだけ見本の書き方になる
+    expect(shownDates()).toContain("2025/1/27");
+  });
+
+  it("曜日を書いた見本なら、日付に曜日が添う", async () => {
+    const withWeekday: FileMap = {
+      ...LEDGER,
+      "main.beancount": `2026-09-01 custom "boki-option" "date_format" "1987-06-24 (水)"
+${LEDGER["main.beancount"]}`,
+    };
+
+    await openJournalOn("2026-09-04", withWeekday);
+
+    // 2025-01-27 は月曜
+    expect(shownDates()).toContain("2025-01-27 (月)");
+  });
+
+  it("今年の日付は、年を省いた書き方で出る", async () => {
+    await openJournalOn("2025-06-15", WITH_DATE_FORMAT);
+
+    expect(shownDates()).toContain("1/27");
+    expect(shownDates().join(" ")).not.toContain("2025");
   });
 
   it("設定を書いた行そのものは、仕訳帳には並ばない", async () => {

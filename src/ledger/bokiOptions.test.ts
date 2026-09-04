@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadRustledger, type DirectiveJson, type FileMap } from "./rustledger";
 import { createLedgerWorkerCore } from "./worker/ledgerWorkerCore";
 import { DEFAULT_BOKI_OPTIONS, readBokiOptions } from "./bokiOptions";
+import { showDate } from "./dateFormat";
 
 /**
  * boki の設定を台帳のテキストから読む仕様。
@@ -43,6 +44,8 @@ describe("台帳に書いた設定を読む", () => {
     expect(options).toEqual(DEFAULT_BOKI_OPTIONS);
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
+      { key: "date_format", value: "1987-06-24", status: "default" },
+      { key: "date_format_this_year", value: "", status: "default" },
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
       { key: "currency_column", value: "38", status: "default" },
@@ -82,6 +85,8 @@ describe("読めない設定の扱い", () => {
     expect(options).toEqual(DEFAULT_BOKI_OPTIONS);
     expect(rows).toMatchObject([
       { key: "commodity_format", value: "カンマ区切り", status: "ignored" },
+      { key: "date_format", status: "default" },
+      { key: "date_format_this_year", status: "default" },
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
@@ -97,12 +102,14 @@ describe("読めない設定の扱い", () => {
 
     expect(rows).toMatchObject([
       { key: "commodity_format", status: "default" },
+      { key: "date_format", status: "default" },
+      { key: "date_format_this_year", status: "default" },
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
       { key: "sidebar_width", value: "20rem", status: "ignored" },
     ]);
-    expect(rows[4].reason).toBe("unknown_key");
+    expect(rows.at(-1)?.reason).toBe("unknown_key");
   });
 
   it("表示の言語も台帳から決まり、既定は英語", () => {
@@ -124,6 +131,8 @@ describe("読めない設定の扱い", () => {
     expect(options.language).toBe("en");
     expect(rows).toMatchObject([
       { key: "commodity_format", status: "default" },
+      { key: "date_format", status: "default" },
+      { key: "date_format_this_year", status: "default" },
       { key: "language", value: "fr", status: "ignored", reason: "unknown_language" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
@@ -137,6 +146,8 @@ describe("読めない設定の扱い", () => {
 
     expect(rows).toEqual([
       { key: "commodity_format", value: "1000", status: "default" },
+      { key: "date_format", value: "1987-06-24", status: "default" },
+      { key: "date_format_this_year", value: "", status: "default" },
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
       { key: "currency_column", value: "38", status: "default" },
@@ -164,13 +175,70 @@ describe("posting 行を揃える桁", () => {
       );
 
       expect(options.currencyColumn).toBe(38);
-      expect(rows[3]).toEqual({
+      expect(rows.find((row) => row.key === "currency_column")).toEqual({
         key: "currency_column",
         value: written,
         status: "ignored",
         reason: "not_a_column",
       });
     }
+  });
+});
+
+describe("日付の書き方", () => {
+  const dates = (main: string) => readBokiOptions(build(main)).options;
+
+  it("date_format に書いた見本のとおりに、日付が出る", () => {
+    const { dates: formats } = dates(
+      '2026-09-01 custom "boki-option" "date_format" "1987/6/24"\n',
+    );
+
+    expect(showDate("2026-01-05", formats, 2026)).toBe("2026/1/5");
+  });
+
+  it("date_format_this_year を書くと、今年の日付だけ年が省ける", () => {
+    const { dates: formats } = dates(
+      `2026-09-01 custom "boki-option" "date_format" "1987/06/24"
+2026-09-01 custom "boki-option" "date_format_this_year" "06/24"
+`,
+    );
+
+    expect(showDate("2026-01-05", formats, 2026)).toBe("01/05");
+    expect(showDate("2025-12-31", formats, 2026)).toBe("2025/12/31");
+  });
+
+  it("何も書かなければ、台帳のテキストと同じ ISO のまま", () => {
+    expect(showDate("2026-01-05", dates("").dates, 2026)).toBe("2026-01-05");
+  });
+
+  it("読めない見本は無視され、既定のまま動く", () => {
+    const { options, rows } = readBokiOptions(
+      build('2026-09-01 custom "boki-option" "date_format" "YYYY/MM/DD"\n'),
+    );
+
+    expect(showDate("2026-01-05", options.dates, 2026)).toBe("2026-01-05");
+    expect(rows.find((row) => row.key === "date_format")).toEqual({
+      key: "date_format",
+      value: "YYYY/MM/DD",
+      status: "ignored",
+      reason: "date_sample",
+    });
+  });
+
+  it("年の入った見本を今年の形に書かれたら、無視して年を省かない", () => {
+    const { options, rows } = readBokiOptions(
+      build(
+        '2026-09-01 custom "boki-option" "date_format_this_year" "1987/06/24"\n',
+      ),
+    );
+
+    expect(showDate("2026-01-05", options.dates, 2026)).toBe("2026-01-05");
+    expect(rows.find((row) => row.key === "date_format_this_year")).toEqual({
+      key: "date_format_this_year",
+      value: "1987/06/24",
+      status: "ignored",
+      reason: "date_sample_with_year",
+    });
   });
 });
 

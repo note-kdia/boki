@@ -245,6 +245,11 @@ const en = {
     entryPoint: "Entry point",
     none: "(none)",
     formatSample: "Write a sample of one thousand (1,000 / 1 000 / 1000).",
+    /** 日付の見本は基準日 (1987-06-24) を書いたもの。日付なので訳さない。 */
+    dateSample:
+      "Write 1987-06-24 the way you want dates written (1987/6/24 / 06.24.1987 / 87-06-24).",
+    dateSampleWithYear:
+      "Write 1987-06-24 without its year (6/24 / 06.24. / 06-24).",
     unknownLanguage: "boki speaks en and ja.",
     notAColumn: "Write a column between 1 and 200.",
     unknownKey: "boki does not know this setting.",
@@ -463,6 +468,10 @@ const ja: Messages = {
     entryPoint: "入口ファイル",
     none: "(なし)",
     formatSample: "千の位を含む見本で書いてください (1,000 / 1 000 / 1000)。",
+    dateSample:
+      "1987-06-24 を、出したい書き方で書いてください (1987/6/24 / 06.24.1987 / 1987年6月24日)。",
+    dateSampleWithYear:
+      "1987-06-24 から年を省いた形を書いてください (6/24 / 06.24. / 6月24日)。",
     unknownLanguage: "boki が話せるのは en と ja です。",
     notAColumn: "1 から 200 のあいだの桁を書いてください。",
     unknownKey: "boki が知らない設定です。",

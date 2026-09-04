@@ -1,4 +1,11 @@
 import { DEFAULT_LOCALE, isLocale, type Locale } from "../ui/messages";
+import {
+  parseDateFormat,
+  parseDateFormatWithoutYear,
+  SAMPLE_DATE,
+  type DateFormat,
+  type DateFormats,
+} from "./dateFormat";
 import type { DirectiveJson, TypedValueJson } from "./rustledger";
 
 /**
@@ -30,6 +37,12 @@ export type BokiOptions = {
    * 同じ (Fava の既定は 61 桁目)。
    */
   currencyColumn: number;
+  /** 日付の見本。台帳に書かれた文字列そのもの。 */
+  dateFormat: string;
+  /** 今年の日付の見本。空なら、今年でも年を省かない。 */
+  dateFormatThisYear: string;
+  /** 見本から組み立てた日付の形。 */
+  dates: DateFormats;
   /**
    * 新しい記入の書き込み先。空なら入口ファイルに書く。ここに書かれた値が
    * 台帳のファイルを指しているかは、台帳のテキストを見ないと分からないので
@@ -38,10 +51,22 @@ export type BokiOptions = {
   defaultFile: string;
 };
 
+/**
+ * 既定の日付は台帳のテキストと同じ ISO。見本 (`1987-06-24`) を読んだ結果と
+ * 同じものを書き下してある (`dateFormat.test.ts` が一致を押さえている)。
+ */
+const ISO_DATE: DateFormat = {
+  parts: [{ field: "year4" }, "-", { field: "month" }, "-", { field: "day" }],
+  padded: true,
+};
+
 export const DEFAULT_BOKI_OPTIONS: BokiOptions = {
   commodityFormat: "1000",
   thousandsSeparator: "",
   language: DEFAULT_LOCALE,
+  dateFormat: SAMPLE_DATE,
+  dateFormatThisYear: "",
+  dates: { full: ISO_DATE },
   defaultFile: "",
   currencyColumn: 38,
 };
@@ -62,6 +87,8 @@ export type BokiOptionRow = {
 /** 値を効かせられなかった理由。文言は画面側で訳す。 */
 export type BokiOptionProblem =
   | "format_sample"
+  | "date_sample"
+  | "date_sample_with_year"
   | "unknown_language"
   | "not_a_column"
   | "unknown_key";
@@ -74,6 +101,8 @@ export type BokiOptionsView = {
 /** boki が解釈するキーと、その既定値の出どころ。 */
 const KNOWN_KEYS = [
   "commodity_format",
+  "date_format",
+  "date_format_this_year",
   "language",
   "default_file",
   "currency_column",
@@ -133,6 +162,20 @@ function apply(
       options.thousandsSeparator = separator;
       return undefined;
     }
+    case "date_format": {
+      const format = parseDateFormat(value);
+      if (format === undefined) return "date_sample";
+      options.dateFormat = value;
+      options.dates = { ...options.dates, full: format };
+      return undefined;
+    }
+    case "date_format_this_year": {
+      const format = parseDateFormatWithoutYear(value);
+      if (format === undefined) return "date_sample_with_year";
+      options.dateFormatThisYear = value;
+      options.dates = { ...options.dates, thisYear: format };
+      return undefined;
+    }
     case "language": {
       if (!isLocale(value)) return "unknown_language";
       options.language = value;
@@ -185,6 +228,10 @@ function shownValue(key: (typeof KNOWN_KEYS)[number], options: BokiOptions) {
   switch (key) {
     case "commodity_format":
       return options.commodityFormat;
+    case "date_format":
+      return options.dateFormat;
+    case "date_format_this_year":
+      return options.dateFormatThisYear;
     case "language":
       return options.language;
     case "default_file":
