@@ -275,6 +275,71 @@ describe("一件書いて台帳に入れる", () => {
       expect(screen.getAllByText("昼食")).toHaveLength(2);
     });
   });
+
+  it("保存したあとキャンセルすると、書いた記入は台帳から消える", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      payee: "コンビニ",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "キャンセル" })).toBeNull();
+    });
+
+    // 書き足した記入は消え、元からある記入はそのまま
+    const text = await readInEditor("main.beancount");
+    expect(text).not.toContain("昼食");
+    expect(text).toContain('2025-01-28 * "スーパー" "食料品" #groceries');
+  });
+
+  it("キャンセルすると打っていた内容が欄に戻り、直して保存し直せる", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      payee: "コンビニ",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    // 金額を打ち間違えたのに気付いて、書いたものを取り消す
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+
+    // 打っていた内容が欄に戻り、そのまま直せる
+    await waitFor(() => {
+      expect(screen.getByLabelText("摘要")).toHaveProperty("value", "昼食");
+    });
+    expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
+    expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
+
+    // 金額だけ直して保存し直す
+    fireEvent.change(screen.getByLabelText("金額 1"), {
+      target: { value: "880" },
+    });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    // 直したほうの一件だけが台帳に入っている
+    const text = await readInEditor("main.beancount");
+    expect(text).toContain('2025-02-05 * "コンビニ" "昼食"');
+    expect(text).toContain("880 JPY");
+    expect(text).not.toContain("780 JPY");
+  });
 });
 
 describe("記号を切り替える", () => {

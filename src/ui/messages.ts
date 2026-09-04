@@ -133,6 +133,8 @@ const en = {
      */
     keep: "Keep the fields",
     savedTo: (file: string) => `Saved to ${file}.`,
+    /** 書いた記入を取り消して、打っていた内容に戻す。 */
+    cancelSaved: "Cancel",
     ledgerBroken:
       "The ledger text cannot be parsed, so nothing was written. Fix it in the editor first.",
     generatedBroken: "Parse error.",
@@ -367,6 +369,7 @@ const ja: Messages = {
     saving: "保存中…",
     keep: "連続入力",
     savedTo: (file) => `${file} に保存しました。`,
+    cancelSaved: "キャンセル",
     ledgerBroken:
       "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",
     generatedBroken: "パースエラーです。",

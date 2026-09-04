@@ -108,7 +108,7 @@ describe("記入を書き足す", () => {
 
     const result = await addEntry(rent, ledger.deps);
 
-    expect(result).toEqual({ status: "saved" });
+    expect(result.status).toBe("saved");
     expect(ledger.read("main.beancount")).toContain(
       [
         '2025-01-27 * "大家" "2月分家賃"',
@@ -144,7 +144,7 @@ describe("台帳の誤りとの付き合い方", () => {
 
     const result = await addEntry(rent, ledger.deps);
 
-    expect(result).toEqual({ status: "saved" });
+    expect(result.status).toBe("saved");
     expect(ledger.read("main.beancount")).toContain("2月分家賃");
     expect(ledger.errors().map((error) => error.message)).toContain(
       "Account Expenses:Rent was never opened",

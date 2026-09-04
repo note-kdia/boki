@@ -37,8 +37,14 @@ export type AddEntryDeps = {
 };
 
 export type AddEntryResult =
-  /** 書けた。増えた誤りは返さない (誤り一覧とヘッダの件数に出る)。 */
-  | { status: "saved" }
+  /**
+   * 書けた。増えた誤りは返さない (誤り一覧とヘッダの件数に出る)。
+   *
+   * 書き込みの前後のテキストを添える。書いた直後に取り消せるようにするため。
+   * 差分ではなく本文をそのまま返すのは、取り消す側が「まだ `after` のままか」
+   * を見てから `before` に戻せるようにするため。
+   */
+  | { status: "saved"; before: string; after: string }
   /**
    * 台帳のテキストが壊れているので書かなかった。パースエラーはその先の
    * directive を丸ごと落とすので、勘定科目の候補も仕訳帳も欠けた状態にある。
@@ -79,7 +85,7 @@ export async function addEntry(
   if (found.length > 0) return { status: "generated_broken", errors: found };
 
   await deps.save(deps.target, next);
-  return { status: "saved" };
+  return { status: "saved", before: content, after: next };
 }
 
 /**

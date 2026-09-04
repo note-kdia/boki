@@ -356,6 +356,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const [result, setResult] = useState<
     (AddEntryResult & { file?: string }) | undefined
   >(undefined);
+  // 保存を取り消したときに戻す、保存する直前の欄の内容
+  const [saved, setSaved] = useState<FormState | undefined>(undefined);
 
   const target = chooseTarget(candidates, {
     chosen,
@@ -446,6 +448,43 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
       ?.focus();
   };
 
+  /**
+   * 書いた記入を取り消して、打っていた内容に戻す。
+   *
+   * 台帳のテキストを保存の直前のものに戻すだけ。差分を当てるのではなく本文ごと
+   * 戻すので、書き足したものが確実に消える。取り消せるのは、その後だれもその
+   * ファイルを触っていないとき (中身が書いたままのとき) だけ。
+   */
+  const cancelSaved = async (undo: {
+    file: string;
+    before: string;
+    form: FormState;
+  }) => {
+    setSaving(true);
+    try {
+      await save(undo.file, undo.before);
+      setForm(undo.form);
+      setResult(undefined);
+      setSaved(undefined);
+      setTouched([]);
+      setAttempted(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /**
+   * 取り消しに要るもの。書いたものがそのまま残っているときだけ揃う (誰かが
+   * そのファイルを触ったあとに戻すと、その編集まで消してしまう)。
+   */
+  const undo =
+    result?.status === "saved" &&
+    saved !== undefined &&
+    result.file !== undefined &&
+    files[result.file] === result.after
+      ? { file: result.file, before: result.before, form: saved }
+      : undefined;
+
   const submit = async () => {
     setAttempted(true);
     if (problems.length > 0) {
@@ -467,6 +506,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
       setResult({ ...outcome, file: target });
       setBubble(undefined);
       if (outcome.status === "saved") {
+        setSaved(form);
         if (keep) {
           // 打ったものはそのまま残す。直すのは日付か、金額のような一部だけ
           focusDate();
@@ -816,7 +856,14 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         </p>
       )}
 
-      {result && <Outcome result={result} m={m} />}
+      {result && (
+        <Outcome
+          result={result}
+          m={m}
+          onCancel={undo && (() => void cancelSaved(undo))}
+          disabled={saving}
+        />
+      )}
     </form>
   );
 }
@@ -837,15 +884,30 @@ function problemText(
 function Outcome({
   result,
   m,
+  onCancel,
+  disabled,
 }: {
   result: AddEntryResult & { file?: string };
   m: Messages;
+  /** 書いた記入を取り消せるときだけ渡ってくる。 */
+  onCancel?: () => void;
+  disabled: boolean;
 }) {
   if (result.status === "saved") {
     return (
-      <p className="notice" role="status">
-        {m.entry.savedTo(result.file ?? "")}
-      </p>
+      <div className="notice entry-saved" role="status">
+        <p>{m.entry.savedTo(result.file ?? "")}</p>
+        {onCancel && (
+          <button
+            type="button"
+            className="link-button"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            {m.entry.cancelSaved}
+          </button>
+        )}
+      </div>
     );
   }
 

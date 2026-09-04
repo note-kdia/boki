@@ -370,6 +370,13 @@ body {
   padding-bottom: 0.5rem;
 }
 
+/* 保存の知らせと、その取り消しを一行に並べる */
+.entry-saved {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
 .notice.error {
   color: var(--error);
 }
