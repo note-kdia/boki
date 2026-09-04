@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
+import { duplicatesOf, signatureOfPostings } from "../ledger/duplicates";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
 import type { DirectiveJson, PostingJson } from "../ledger/rustledger";
@@ -354,7 +355,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const [bubble, setBubble] = useState<Bubble | undefined>(undefined);
   const formElement = useRef<HTMLFormElement>(null);
   const [result, setResult] = useState<
-    (AddEntryResult & { file?: string }) | undefined
+    (AddEntryResult & { file?: string; duplicates?: number }) | undefined
   >(undefined);
   // 保存を取り消したときに戻す、保存する直前の欄の内容
   const [saved, setSaved] = useState<FormState | undefined>(undefined);
@@ -503,7 +504,13 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         check,
         save,
       });
-      setResult({ ...outcome, file: target });
+      setResult({
+        ...outcome,
+        file: target,
+        // 書き足す前の台帳と突き合わせる。同じものを二度書いていないか、
+        // 保存した直後に気付けるようにするため
+        duplicates: countDuplicates(form, snapshot.directives),
+      });
       setBubble(undefined);
       if (outcome.status === "saved") {
         setSaved(form);
@@ -868,6 +875,34 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   );
 }
 
+/**
+ * これから書く一件が、台帳にある何件と重なるか。
+ *
+ * 取引だけを見る。残高の確認や口座を開く記入は、同じものが二度あっても
+ * 重複ではない (`src/ledger/duplicates.ts`)。
+ */
+function countDuplicates(
+  form: FormState,
+  directives: readonly DirectiveJson[],
+): number {
+  if (form.kind !== "transaction") return 0;
+
+  const signature = signatureOfPostings(
+    form.date,
+    form.postings.map((posting) => ({
+      account: posting.account.trim(),
+      units:
+        posting.amount.trim() === "" || posting.currency.trim() === ""
+          ? undefined
+          : {
+              number: posting.amount.trim(),
+              currency: posting.currency.trim(),
+            },
+    })),
+  );
+  return duplicatesOf(signature, directives).length;
+}
+
 /** 誤りを指す吹き出し。フォームの中の、その欄のすぐ下に置く。 */
 type Bubble = { text: string; top: number; left: number };
 
@@ -887,7 +922,7 @@ function Outcome({
   onCancel,
   disabled,
 }: {
-  result: AddEntryResult & { file?: string };
+  result: AddEntryResult & { file?: string; duplicates?: number };
   m: Messages;
   /** 書いた記入を取り消せるときだけ渡ってくる。 */
   onCancel?: () => void;
@@ -896,7 +931,14 @@ function Outcome({
   if (result.status === "saved") {
     return (
       <div className="notice entry-saved" role="status">
-        <p>{m.entry.savedTo(result.file ?? "")}</p>
+        <p>
+          {m.entry.savedTo(result.file ?? "")}
+          {result.duplicates !== undefined && result.duplicates > 0 && (
+            <span className="duplicate-note">
+              {m.entry.duplicateFound(result.duplicates)}
+            </span>
+          )}
+        </p>
         {onCancel && (
           <button
             type="button"

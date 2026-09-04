@@ -276,6 +276,43 @@ describe("一件書いて台帳に入れる", () => {
     });
   });
 
+  it("同じ日に同じ額の記入が既にあれば、保存の知らせに続けて教える", async () => {
+    await openForm();
+
+    // 台帳には 1/28 の食料品 4200 円が既にある。それをもう一度打ってしまう
+    fill({
+      date: "2025-01-28",
+      payee: "スーパー",
+      narration: "食料品",
+      postings: [
+        { account: "Expenses:Food", amount: "4200", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+    expect(screen.getByText(MESSAGES.ja.entry.duplicateFound(1))).toBeTruthy();
+  });
+
+  it("重なる記入が無ければ、保存の知らせだけを出す", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-01-28",
+      payee: "大家",
+      narration: "2月分家賃",
+      postings: [
+        { account: "Expenses:Rent", amount: "85000", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+    expect(screen.queryByText(/重複の候補/)).toBeNull();
+  });
+
   it("保存したあとキャンセルすると、書いた記入は台帳から消える", async () => {
     await openForm();
 

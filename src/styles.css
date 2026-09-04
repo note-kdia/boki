@@ -370,6 +370,12 @@ body {
   padding-bottom: 0.5rem;
 }
 
+/* 重複の候補の知らせ。保存できてはいるので、誤りの赤ではなく注意の色にする */
+.duplicate-note {
+  margin-left: 0.5rem;
+  color: var(--warn);
+}
+
 /* 保存の知らせと、その取り消しを一行に並べる */
 .entry-saved {
   display: flex;
@@ -917,6 +923,16 @@ button.row-rest {
 
 .hint {
   color: var(--muted);
+}
+
+/* 重複の候補。誤りの一覧とは別の節に置き、二件を並べて見比べられるようにする */
+.duplicates h2 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.duplicates .where {
+  margin-left: 0.5rem;
 }
 
 /*

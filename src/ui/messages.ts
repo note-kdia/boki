@@ -133,6 +133,11 @@ const en = {
      */
     keep: "Keep the fields",
     savedTo: (file: string) => `Saved to ${file}.`,
+    /** 保存したものと重なる記入が台帳にあった。誤りではないので知らせるだけ。 */
+    duplicateFound: (count: number) =>
+      count === 1
+        ? "An entry like this was already in the ledger."
+        : `${count} entries like this were already in the ledger.`,
     /** 書いた記入を取り消して、打っていた内容に戻す。 */
     cancelSaved: "Cancel",
     ledgerBroken:
@@ -174,6 +179,10 @@ const en = {
   },
   errors: {
     none: "No errors.",
+    /** 台帳の誤りではなく、二度書いたかもしれない記入。 */
+    duplicates: "Possible duplicates",
+    duplicatesHint:
+      "Two entries on the same day move the same amount through the same accounts. Check whether one of them was written twice.",
   },
   git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
@@ -369,6 +378,7 @@ const ja: Messages = {
     saving: "保存中…",
     keep: "連続入力",
     savedTo: (file) => `${file} に保存しました。`,
+    duplicateFound: (count) => `重複の候補が ${count} 件あります。`,
     cancelSaved: "キャンセル",
     ledgerBroken:
       "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",
@@ -407,6 +417,9 @@ const ja: Messages = {
   },
   errors: {
     none: "誤りはありません。",
+    duplicates: "重複の候補",
+    duplicatesHint:
+      "同じ日に、同じ勘定科目へ同じ額の記入が二件あります。二度書いていないか確かめてください。",
   },
   git: {
     current: "HEAD",

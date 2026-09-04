@@ -907,4 +907,33 @@ describe("台帳の誤りを見る", () => {
 
     expect(screen.getByText(MESSAGES.en.errors.none)).toBeTruthy();
   });
+
+  it("同じ買い物を二度書いていたら、重複の候補として二件の場所が出る", async () => {
+    await openJournal({
+      ...LEDGER,
+      "main.beancount": LEDGER["main.beancount"]
+        .replace(
+          "2025-02-10 balance",
+          `2025-01-28 * "スーパー" "食料品を買った"
+  Expenses:Food         4200 JPY
+  Assets:Bank:Yucho
+
+2025-02-10 balance`,
+        )
+        // 増えた 4200 の分だけ、残高の確認も合わせる (誤りは出さない)
+        .replace("230020 JPY", "225820 JPY"),
+    });
+
+    fireEvent.click(screen.getByRole("link", { name: "Errors" }));
+
+    // 台帳としては正しいので、誤りは無いまま
+    expect(screen.getByText(MESSAGES.en.errors.none)).toBeTruthy();
+
+    // 見比べられるよう、先に書いたほうと後から書いたほうの両方を出す
+    const candidate = screen.getByRole("listitem");
+    expect(within(candidate).getByText(/食料品$/)).toBeTruthy();
+    expect(within(candidate).getByText(/食料品を買った/)).toBeTruthy();
+    expect(within(candidate).getByText("main.beancount:14")).toBeTruthy();
+    expect(within(candidate).getByText("main.beancount:22")).toBeTruthy();
+  });
 });
