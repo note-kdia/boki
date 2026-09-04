@@ -7,7 +7,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
 
 - 正は beancount のテキスト。IndexedDB の `files` store に入っているものだけが原本で、
   パース結果・残高・集計はすべて派生。派生データは捨ててもテキストから作り直せる状態を保つ。
-- `@rustledger/wasm` を UI から直接 import しない。必ず `src/ledger/rustledger.ts` を経由する。
+- wasm を UI から直接 import しない。必ず `src/ledger/rustledger.ts` を経由する。
   型も再定義せず、このモジュールから再エクスポートしたものを使う。
 - wasm (4.5MB) と台帳の構築は worker の中だけ。メインバンドルに wasm の参照が入っていないことは
   `vite build` の出力で確認できる。ロジックは `ledgerWorkerCore.ts` に置き、worker の API に触れない。
@@ -18,6 +18,12 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。
 
 ## rustledger を使ううえでの注意
 
+- 依存しているのは本家 (`@rustledger/wasm`) ではなく fork の
+  `@note-kdia/rustledger-wasm` (note-kdia/rustledger)。違いは directive が
+  `location` (書いてあるファイルと開始・終了行) を持つことだけ。本家は
+  マルチファイルの経路で位置を返さず、仕訳帳から台帳の該当箇所を開けない。
+  wasm を直したら、fork で `scripts/build-fork-npm.sh <版>` を回して npm に
+  publish し、こちらの版を上げる。
 - モジュールレベルの関数 (`parse`, `query` など) は戻り値が `any`。型の付いた `Ledger` /
   `ParsedLedger` クラスと `*MultiFile` 関数だけを使う。
 - 勘定科目の根の名前は `option "name_assets" "資産"` で変えられるが、

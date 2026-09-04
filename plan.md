@@ -3,7 +3,9 @@
 rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fava のような
 インターフェースを、家計管理に要る範囲から少しずつ育てる。
 
-フロントエンドは React + Vite。beancount の解釈は `@rustledger/wasm` に任せる。
+フロントエンドは React + Vite。beancount の解釈は rustledger の wasm に任せる
+(fork の `@note-kdia/rustledger-wasm`。directive が `location` を持つ点だけが
+本家と違う)。
 
 ## いま出来ていること
 

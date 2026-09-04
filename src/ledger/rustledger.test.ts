@@ -92,6 +92,49 @@ describe("複数ファイルに分けた家計簿を読む", () => {
   });
 });
 
+describe("仕訳がテキストのどこに書いてあるかを知る", () => {
+  it("directive は、書いてあるファイルと行を持つ", async () => {
+    const { Ledger } = await loadRustledger();
+    const ledger = Ledger.fromFiles(household, "main.beancount");
+
+    const rent = ledger
+      .getDirectives()
+      .find((d) => d.type === "transaction" && d.narration === "2月分家賃");
+
+    // 取引は見出しの行から最後の明細の行まで。ここを開けば記入を直せる
+    expect(rent?.location).toEqual({
+      file: "main.beancount",
+      line: 9,
+      end_line: 11,
+    });
+  });
+
+  it("include したファイルの directive は、そのファイルを指す", async () => {
+    const { Ledger } = await loadRustledger();
+    const ledger = Ledger.fromFiles(household, "main.beancount");
+
+    const food = ledger
+      .getDirectives()
+      .find((d) => d.type === "open" && d.account === "Expenses:Food");
+
+    expect(food?.location).toEqual({
+      file: "accounts.beancount",
+      line: 3,
+      end_line: 3,
+    });
+  });
+
+  it("キャッシュから戻した台帳も、同じ場所を返す", async () => {
+    const { Ledger } = await loadRustledger();
+    const ledger = Ledger.fromFiles(household, "main.beancount");
+    const restored = Ledger.fromCache(ledger.serialize());
+
+    expect(restored.getDirectives().map((d) => d.location)).toEqual(
+      ledger.getDirectives().map((d) => d.location),
+    );
+  });
+});
+
 describe("誤りのある家計簿を読む", () => {
   it("貸借が合わない仕訳を、位置と差額つきで指摘する", async () => {
     const { Ledger } = await loadRustledger();

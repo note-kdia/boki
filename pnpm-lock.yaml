@@ -32,9 +32,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
-      '@rustledger/wasm':
-        specifier: ^0.22.0
-        version: 0.22.0
+      '@note-kdia/rustledger-wasm':
+        specifier: 0.22.0-location.1
+        version: 0.22.0-location.1
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -294,6 +294,9 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
+  '@note-kdia/rustledger-wasm@0.22.0-location.1':
+    resolution: {integrity: sha512-rEg5TEjA5PAIixZajNm2sDkatKT1f5bXE33PMfFKYB8nH49nwg9Ip3zGxNyy9v+Jv90klG8VTb1ZRilbbCLkYg==}
+
   '@oxc-project/types@0.147.0':
     resolution: {integrity: sha512-IJ3s6ltHLp45S0bh7phkX+gJO7A1Wuz2EaqpAhb8WjqDwbzMiWKHhyyT42tskaWjEYXtHtVCPpnBJVT9+dcRLg==}
 
@@ -395,9 +398,6 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
-
-  '@rustledger/wasm@0.22.0':
-    resolution: {integrity: sha512-XCHJdgcZkrEB4RUDdESg6rVyz3ZL1qcXBrj9Vqx7WjGZT/9o4yQzQkVtuMkk8C1kRBTrokUowjQX0fD6a9xPIw==}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -1731,6 +1731,8 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
+  '@note-kdia/rustledger-wasm@0.22.0-location.1': {}
+
   '@oxc-project/types@0.147.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.6':
@@ -1779,8 +1781,6 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
-
-  '@rustledger/wasm@0.22.0': {}
 
   '@standard-schema/spec@1.1.0': {}
 

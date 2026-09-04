@@ -1,11 +1,15 @@
-import initWasm, * as rustledger from "@rustledger/wasm";
-import type { InitInput } from "@rustledger/wasm";
+import initWasm, * as rustledger from "@note-kdia/rustledger-wasm";
+import type { InitInput } from "@note-kdia/rustledger-wasm";
 
 /**
  * rustledger (wasm) の初期化を一箇所に集める薄いラッパ。
  *
- * UI から `@rustledger/wasm` を直接 import せず、必ずこのモジュール経由で
- * 触る。将来 wasm の提供元を差し替えるときの変更点をここに閉じ込めるため。
+ * UI から wasm を直接 import せず、必ずこのモジュール経由で触る。提供元を
+ * 差し替えるときの変更点をここに閉じ込めるため。
+ *
+ * いま使っているのは本家 (`@rustledger/wasm`) ではなく note-kdia の fork
+ * (`@note-kdia/rustledger-wasm`)。directive がテキスト上の場所 (`location`)
+ * を持つ点だけが違う。仕訳帳から台帳の該当箇所を開くのに要る。
  */
 
 export type Rustledger = typeof rustledger;
@@ -23,8 +27,9 @@ export type {
   PostingCostJson,
   PostingJson,
   QueryResult,
+  SourceLocationJson,
   TypedValueJson,
-} from "@rustledger/wasm";
+} from "@note-kdia/rustledger-wasm";
 
 let pending: Promise<Rustledger> | undefined;
 
