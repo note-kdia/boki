@@ -724,6 +724,7 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
                           <button
                             type="button"
                             className="remove-posting"
+                            tabIndex={-1}
                             aria-label={m.entry.removePosting}
                             title={m.entry.removePosting}
                             onClick={() =>
