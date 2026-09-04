@@ -43,6 +43,12 @@ import {
 /** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
 const CRITERIA_KEY = "boki.journal.criteria";
 
+/**
+ * 「条件を消す」で消す条件。絞り込み欄に出ているものだけで、種別 (`hide`) は
+ * 残す。種別は見え方の設定で、絞り込みとは別に扱う。
+ */
+const FILTER_KEYS = ["account", "from", "to", "q"] as const;
+
 export function JournalPage() {
   const { state } = useLedger();
   const { options } = useBokiOptions();
@@ -133,7 +139,11 @@ export function JournalPage() {
         example={state.snapshot.accountRoots.expenses}
         onChange={update}
         // 消したことも覚える。消したのに次で戻ってくるのがいちばん困る
-        onClear={() => remember(new URLSearchParams())}
+        onClear={() => {
+          const next = new URLSearchParams(effective);
+          for (const key of FILTER_KEYS) next.delete(key);
+          remember(next);
+        }}
       />
       <KindToggles
         hidden={criteria.hidden ?? []}

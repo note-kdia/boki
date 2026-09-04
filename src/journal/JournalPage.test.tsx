@@ -661,15 +661,20 @@ describe("種別のトグルで絞り込む", () => {
     ).toBe("true");
   });
 
-  it("条件を消すと、切ってあった種別も戻る", async () => {
-    await openJournal(LEDGER, "/journal?hide=txn");
+  it("条件を消しても、切ってある種別はそのまま", async () => {
+    await openJournal(LEDGER, "/journal?hide=txn&from=2025-02-01");
     expect(shownKinds()).not.toContain("*");
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 
+    // 日付の絞り込みは消えて 2 月より前も出るが、切ってある取引は出ないまま
     await waitFor(() => {
-      expect(shownKinds()).toContain("*");
+      expect(shownKinds()).toContain("open");
     });
+    expect(shownKinds()).not.toContain("*");
+    expect(
+      screen.getByRole("button", { name: "Txn" }).getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 });
 

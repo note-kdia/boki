@@ -300,6 +300,10 @@ body {
   font: inherit;
 }
 
+.filters button {
+  cursor: pointer;
+}
+
 /* 種別のトグル。押されているものが仕訳帳に出る */
 .toggles {
   display: flex;
