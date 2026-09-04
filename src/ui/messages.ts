@@ -50,7 +50,7 @@ const en = {
     /** 一覧の頭に出す桁の名前。 */
     columns: {
       date: "Date",
-      kind: "Kind",
+      kind: "T",
       description: "Description",
       amount: "Amount",
       cost: "Cost",
@@ -286,7 +286,7 @@ const ja: Messages = {
   journal: {
     columns: {
       date: "日付",
-      kind: "種別",
+      kind: "T",
       description: "摘要",
       amount: "金額",
       cost: "原価",
