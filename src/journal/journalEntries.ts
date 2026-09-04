@@ -364,7 +364,9 @@ export function filterEntries(
     if (
       criteria.account !== undefined &&
       criteria.account !== "" &&
-      !entry.accounts.some((account) => matchesAccount(account, criteria.account!))
+      !entry.accounts.some((account) =>
+        matchesAccount(account, criteria.account!),
+      )
     ) {
       return false;
     }
@@ -398,7 +400,14 @@ function isShownKind(
  * 口座名の前方一致。`Expenses` は `Expenses:Food` に一致するが、
  * `Expensesfoo` のような別口座には一致させない。
  */
-function matchesAccount(account: string, prefix: string): boolean {
+/**
+ * 口座の絞り込みに当たるか。`Expenses` は `Expenses:Food` に当たり、
+ * `Expensesfoo` には当たらない。
+ *
+ * 絞り込みだけでなく、当たった明細に印を付けるのにも使う。同じ判定を画面の側で
+ * 書き直すと、絞り込みに残った行のうちどれが当たったのかが食い違う。
+ */
+export function matchesAccount(account: string, prefix: string): boolean {
   return account === prefix || account.startsWith(`${prefix}:`);
 }
 

@@ -17,6 +17,7 @@ import {
   collectAccounts,
   costText,
   filterEntries,
+  matchesAccount,
   toJournalEntries,
   type EntryToggle,
   type JournalCriteria,
@@ -162,6 +163,7 @@ export function JournalPage() {
                 entry={entry}
                 separator={options.thousandsSeparator}
                 m={m}
+                account={criteria.account}
                 onOpen={setOpened}
               />
             ))}
@@ -332,11 +334,14 @@ function EntryRow({
   entry,
   separator,
   m,
+  account,
   onOpen,
 }: {
   entry: JournalEntry;
   separator: string;
   m: Messages;
+  /** いま絞り込んでいる口座。展開した明細のうち、当たったものに印を付ける。 */
+  account?: string;
   /** 日付を押したとき。台帳のどこに書いてあるか分かる行だけ渡ってくる。 */
   onOpen(entry: JournalEntry): void;
 }) {
@@ -413,6 +418,11 @@ function EntryRow({
               key={`${posting.account}-${index}`}
               posting={posting}
               separator={separator}
+              matched={
+                account !== undefined &&
+                account !== "" &&
+                matchesAccount(posting.account, account)
+              }
             />
           ))}
         </ul>
@@ -440,12 +450,15 @@ function Title({ entry }: { entry: JournalEntry }) {
 function PostingRow({
   posting,
   separator,
+  matched,
 }: {
   posting: PostingJson;
   separator: string;
+  /** 絞り込んでいる口座に当たった明細か。 */
+  matched: boolean;
 }) {
   return (
-    <li className="row posting">
+    <li className={matched ? "row posting posting-match" : "row posting"}>
       {/* 日付は空のまま置く。列を詰めると下の行と桁がずれる */}
       <span className="cell-date" />
       <span className="cell-flag">{posting.flag}</span>

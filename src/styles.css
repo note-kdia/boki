@@ -12,6 +12,8 @@
   --toggle-on: color-mix(in srgb, #005b93 80%, var(--bg));
   /* 残高の表明の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
   --tint-balance: color-mix(in srgb, #3fa45b 14%, var(--bg));
+  /* 絞り込んだ口座に当たった明細の地色。同じ理由で背景に混ぜる */
+  --tint-match: color-mix(in srgb, blue 12%, var(--bg));
   /* エディタの配色。種別の名前は beancountLanguage.ts の語彙に合わせる */
   --syntax-comment: var(--muted);
   --syntax-date: #5b53a8;
@@ -354,6 +356,14 @@ body {
   --col-postings: 3rem;
   /* 桁と桁のあいだ。残高の表明の地色も、この幅を跨いで引く */
   --col-gap: 0.5rem;
+  /*
+   * 摘要 (展開した明細では勘定科目) の桁が始まる位置。行の左の余白と、
+   * その左にある日付・種別の桁とその間隔の合計。字のあるところから地色を
+   * 敷くのに使うので、桁を広げれば地色の始まりも一緒に動く。
+   */
+  --col-main-start: calc(
+    0.2rem + var(--col-date) + var(--col-gap) + var(--col-flag) + var(--col-gap)
+  );
 }
 
 /* 桁の名前。読むのは中身なので、名前は小さく薄く置き、地色で一覧と分ける。
@@ -434,9 +444,16 @@ button.row-rest {
   text-decoration: underline;
 }
 
-.entry:has(button.row-rest:hover) .row,
-.entry:has(.open-entry:hover) .row {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+/*
+ * 指したときに色が付くのは仕訳の行だけ。子の明細まで及ぶと、絞り込みで
+ * 当たった明細に敷いた地色が上書きされて消える。
+ *
+ * 塗るのは background-color だけにする (background の一括指定は
+ * background-image も消すので、残高の表明や当たった明細の帯が消える)。
+ */
+.entry:has(button.row-rest:hover) > .row,
+.entry:has(.open-entry:hover) > .row {
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 /* 桁の中身がはみ出すと隣の列に被るので、固定幅の桁は必ず内側で切る */
@@ -561,6 +578,18 @@ button.row-rest {
     background-image: none;
     background-color: var(--tint-balance);
   }
+
+  /* 当たった明細の帯も同じ。勘定科目が自分の行に折れるので、行ごと塗る */
+  .posting-match {
+    background-image: none;
+    background-color: var(--tint-match);
+  }
+
+  /* 明細の地色も、字下げをやめて塊ごと塗る */
+  .postings {
+    background-image: none;
+    background-color: var(--postings-tint);
+  }
 }
 
 /* 畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ */
@@ -601,11 +630,23 @@ button.row-rest {
   margin-left: 0.6rem;
 }
 
-/* 展開した明細は、仕訳の行と地の色で分ける (明るさだけで、色味は足さない) */
+/*
+ * 展開した明細は、仕訳の行と地の色で分ける (明るさだけで、色味は足さない)。
+ *
+ * 地色は勘定科目の桁から右だけに敷く。字のあるところが字下げされて見え、
+ * どこから明細が始まっているかが桁で分かる。
+ */
 .postings {
+  /* 一段落とした地色。ここだけで使うので、根の色には置かない */
+  --postings-tint: color-mix(in srgb, var(--fg) 5%, var(--bg));
   margin: 0;
   padding: 0.15rem 0;
-  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  background-image: linear-gradient(
+    to right,
+    transparent 0 var(--col-main-start),
+    var(--postings-tint) var(--col-main-start) calc(100% - 0.2rem),
+    transparent calc(100% - 0.2rem)
+  );
   list-style: none;
 }
 
@@ -616,6 +657,24 @@ button.row-rest {
 
 .posting .cell-main {
   padding-left: 1rem;
+}
+
+/*
+ * 口座で絞り込んでいるとき、その口座に当たった明細に地色を敷く。仕訳のどこが
+ * 引っかかったのかが、明細を目で追わずに分かる。
+ *
+ * 敷くのは勘定科目の桁から右だけ。左の日付と種別の桁は明細では空いていて、
+ * そこまで塗ると行そのものが浮いて見える。地色は桁ごとに塗らず一枚の帯で
+ * 引く (桁のあいだの隙間で帯が切れないように)。帯の左端は桁の幅から組み立てる
+ * ので、桁を広げても一緒に動く。
+ */
+.posting-match {
+  background-image: linear-gradient(
+    to right,
+    transparent 0 var(--col-main-start),
+    var(--tint-match) var(--col-main-start) calc(100% - 0.2rem),
+    transparent calc(100% - 0.2rem)
+  );
 }
 
 /* 展開した明細の金額は、仕訳そのものの行より一段落として読ませる */

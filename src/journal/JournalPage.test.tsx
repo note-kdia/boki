@@ -388,6 +388,40 @@ describe("仕訳帳を絞り込む", () => {
     });
   });
 
+  it("口座で絞ると、展開した明細のうち当たった行に印が付く", async () => {
+    await openJournal();
+
+    fireEvent.change(screen.getByLabelText("Account"), {
+      target: { value: "Expenses" },
+    });
+    await waitFor(() => expect(listedTitles()).toContain("スーパー — 食料品"));
+
+    fireEvent.click(screen.getByRole("button", { name: /食料品/ }));
+    const postings = [
+      ...screen
+        .getByRole("button", { name: /食料品/ })
+        .closest("li")!
+        .querySelectorAll(".posting"),
+    ].map((row) => [
+      row.querySelector(".cell-main")?.textContent,
+      row.classList.contains("posting-match"),
+    ]);
+
+    // 当たったのは Expenses:Food の側だけ。引き落とし先は印なし
+    expect(postings).toEqual([
+      ["Expenses:Food", true],
+      ["Assets:Bank:Yucho", false],
+    ]);
+  });
+
+  it("口座で絞っていなければ、明細に印は付かない", async () => {
+    await openJournal();
+
+    fireEvent.click(screen.getByRole("button", { name: /食料品/ }));
+
+    expect(document.querySelectorAll(".posting-match")).toHaveLength(0);
+  });
+
   it("口座は候補から選べる (記入の欄と同じ)", async () => {
     await openJournal();
 
