@@ -10,7 +10,7 @@ import { useSearchParams } from "react-router-dom";
 import { SuggestInput } from "../entry/SuggestInput";
 import { EntryDialog } from "./EntryDialog";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
-import { dateColumns, showDate } from "../ledger/dateFormat";
+import { showDate, textColumns } from "../ledger/dateFormat";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useComposingText } from "../ui/composingText";
@@ -127,6 +127,30 @@ export function JournalPage() {
     [entries, criteria],
   );
 
+  /**
+   * 日付は台帳のテキストのまま持ち、出すときだけ設定の書き方に直す。今年かは
+   * 描くときに決める (日付をまたいで開きっぱなしにしても、次に描けば直る)。
+   */
+  const thisYear = new Date().getFullYear();
+
+  /**
+   * 日付の桁の幅。いま並んでいる日付のうち、いちばん長いものに合わせる。年を
+   * 省いた形ばかりが並ぶあいだは桁が詰まり、古い記録が並びに入れば広がる。
+   * 桁の名前より狭くはしない (見出しが切れるため)。
+   */
+  const dateColumns = useMemo(
+    () =>
+      shown.reduce(
+        (width, entry) =>
+          Math.max(
+            width,
+            textColumns(showDate(entry.date, options.dates, thisYear)),
+          ),
+        textColumns(m.journal.columns.date),
+      ),
+    [shown, options.dates, thisYear, m],
+  );
+
   if (state.status === "loading") {
     return <p className="notice">{m.status.loading}</p>;
   }
@@ -150,11 +174,6 @@ export function JournalPage() {
     remember(next);
   };
 
-  /**
-   * 日付は台帳のテキストのまま持ち、出すときだけ設定の書き方に直す。今年かは
-   * 描くときに決める (日付をまたいで開きっぱなしにしても、次に描けば直る)。
-   */
-  const thisYear = new Date().getFullYear();
   const dateText = (date: string) => showDate(date, options.dates, thisYear);
 
   const row = (entry: JournalEntry) => (
@@ -205,8 +224,7 @@ export function JournalPage() {
       ) : (
         <div
           className="journal-table"
-          // 日付の桁の幅は書き方で決まる。台帳の中身では動かさない
-          style={{ "--date-columns": dateColumns(options.dates) } as CSSProperties}
+          style={{ "--date-columns": dateColumns } as CSSProperties}
         >
           {/* 桁の名前。行と同じ桁組みに乗せて、幅がずれないようにする */}
           <div className="row journal-columns">

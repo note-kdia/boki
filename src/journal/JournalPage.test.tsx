@@ -609,6 +609,12 @@ ${LEDGER["main.beancount"]}`,
 ${LEDGER["main.beancount"]}`,
   };
 
+  /** 日付の桁の幅として渡している字数。 */
+  const dateColumns = () =>
+    document
+      .querySelector<HTMLElement>(".journal-table")
+      ?.style.getPropertyValue("--date-columns");
+
   /** 日付の桁に出ている字を、並んでいる順に読み取る。 */
   const shownDates = () =>
     Array.from(document.querySelectorAll(".entry .cell-date")).map(
@@ -643,6 +649,32 @@ ${LEDGER["main.beancount"]}`,
 
     // 2025-01-27 は月曜
     expect(shownDates()).toContain("2025-01-27 (月)");
+  });
+
+  it("並んでいる日付が短いあいだは、日付の桁も詰まる", async () => {
+    // 2024 年の記録が一つだけ混ざった台帳。年を省く書き方で開く
+    const withOlder: FileMap = {
+      ...WITH_DATE_FORMAT,
+      "main.beancount": `${WITH_DATE_FORMAT["main.beancount"]}
+2024-12-31 * "大家" "1月分家賃"
+  Expenses:Rent        85000 JPY
+  Assets:Bank:Yucho
+`,
+    };
+
+    await openJournalOn("2025-06-15", withOlder);
+
+    // 2024/12/31 が並んでいるあいだは、その長さに合わせる
+    expect(dateColumns()).toBe("10");
+
+    // 今年の記録だけに絞ると、年を省いた 1/27 の長さで足りる
+    fireEvent.change(screen.getByLabelText("From"), {
+      target: { value: "2025-01-01" },
+    });
+
+    await waitFor(() => {
+      expect(dateColumns()).toBe("4");
+    });
   });
 
   it("今年の日付は、年を省いた書き方で出る", async () => {

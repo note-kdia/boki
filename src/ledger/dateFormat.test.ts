@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BOKI_OPTIONS } from "./bokiOptions";
 import {
-  dateColumns,
   formatDate,
   parseDateFormat,
   parseDateFormatWithoutYear,
   SAMPLE_DATE,
   showDate,
+  textColumns,
   type DateFormat,
 } from "./dateFormat";
 
@@ -93,28 +93,14 @@ describe("曜日", () => {
   });
 });
 
-describe("日付の桁の幅", () => {
-  it("いちばん長くなる書き方の字数で決まる", () => {
-    // YYYY-MM-DD は 10 字
-    expect(dateColumns({ full: format("1987-06-24") })).toBe(10);
-    // 詰めない見本でも、12 月や 31 日は二桁になる
-    expect(dateColumns({ full: format("1987/6/24") })).toBe(10);
-    // 全角は二つぶん (1987 + 年年 + 月月 + 日日 + 二桁の月 + 二桁の日)
-    expect(dateColumns({ full: format("1987年6月24日") })).toBe(14);
-    // 曜日は、その綴り方でいちばん長い名前で数える (短い綴りはどれも 3 字)
-    expect(dateColumns({ full: format("Wed 1987-06-24") })).toBe(14);
-    // 長い綴りは Wednesday の 9 字
-    expect(dateColumns({ full: format("Wednesday, 1987-06-24") })).toBe(21);
-  });
-
-  it("今年だけの形が長ければ、そちらに合わせる", () => {
-    const full = format("1987-06-24");
-    const thisYear = parseDateFormatWithoutYear("6月24日 (水曜日)");
-    expect(thisYear).toBeDefined();
-    if (thisYear === undefined) return;
-
-    // 年つき (10) より、曜日つきの短い形 (2+2+2+2+1+1+6+1 = 17) のほうが長い
-    expect(dateColumns({ full, thisYear })).toBe(17);
+describe("桁に要る幅", () => {
+  it("字の数で数え、全角は二つぶんとする", () => {
+    // 日付の桁は、この数を CSS に渡して幅にする
+    expect(textColumns(shown("1987-06-24"))).toBe(10);
+    // 2026-01-05 を詰めずに書くと 2026/1/5
+    expect(textColumns(shown("1987/6/24"))).toBe(8);
+    expect(textColumns(shown("1987年6月24日"))).toBe(12);
+    expect(textColumns(shown("Wednesday, 1987/6/24"))).toBe(16);
   });
 });
 

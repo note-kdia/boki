@@ -135,45 +135,12 @@ export function showDate(
 }
 
 /**
- * 日付の桁に要る幅。字の数で数え、全角の字は二つぶんとする。
+ * 桁に要る幅を、字の数で数える。全角の字は二つぶんとする。
  *
- * 数えるのは見本であって、並んでいる日付ではない。台帳の中身から決めると、
- * 絞り込みで並ぶ行が変わるたびに桁の幅が動いてしまう。月日が二桁になる日や、
- * いちばん長い曜日の綴りも含めて、その書き方でいちばん長くなる幅を返す。
+ * 日付の桁の幅は、書き方だけでなく実際に並んでいる日付から決める。年を省いた
+ * 形ばかりが並んでいるあいだは、その幅で足りる。
  */
-export function dateColumns(formats: DateFormats): number {
-  const short = formats.thisYear;
-  return Math.max(
-    columnsOf(formats.full),
-    short === undefined ? 0 : columnsOf(short),
-  );
-}
-
-function columnsOf(format: DateFormat): number {
-  return format.parts.reduce(
-    (width, part) =>
-      width + (typeof part === "string" ? textColumns(part) : fieldColumns(part)),
-    0,
-  );
-}
-
-function fieldColumns(part: DatePart): number {
-  switch (part.field) {
-    case "year4":
-      return 4;
-    case "year2":
-      return 2;
-    // 詰めない見本でも、10 月から 12 月と 10 日から 31 日は二桁になる
-    case "month":
-    case "day":
-      return 2;
-    case "weekday":
-      return Math.max(...WEEKDAYS[part.style].map(textColumns));
-  }
-}
-
-/** 全角の字は二つぶんとして数える。 */
-function textColumns(text: string): number {
+export function textColumns(text: string): number {
   return [...text].reduce((width, char) => width + (isWide(char) ? 2 : 1), 0);
 }
 
