@@ -1391,6 +1391,15 @@ button.row-rest {
   font: inherit;
 }
 
+/* 取り消しの利く操作ではあるが、隣の保存と間違えないよう字の色で分ける */
+.entry-source header button.danger {
+  color: var(--error);
+}
+
+.entry-source header button:disabled {
+  color: var(--muted);
+}
+
 .new-ledger {
   display: flex;
   flex-direction: column;

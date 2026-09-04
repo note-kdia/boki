@@ -76,6 +76,10 @@ const en = {
     discard: "Discard the unsaved changes to this entry?",
     /** 窓を開いているあいだに、そのファイルが別のところで変わった。 */
     stale: "The ledger changed while this entry was open. Close it and open it again.",
+    remove: "Delete",
+    /** 消す前の確かめ。git に残るので、取り返しはつく。 */
+    confirmRemove: (at: string) =>
+      `Delete the entry at ${at}? The text is removed from the ledger; the history keeps it.`,
   },
   statement: {
     /** 貸借対照表は時点、損益計算書は期間。 */
@@ -299,6 +303,9 @@ const ja: Messages = {
     close: "閉じる",
     discard: "この記入の未保存の変更を捨てますか？",
     stale: "開いているあいだに台帳が変わりました。閉じて開き直してください。",
+    remove: "削除",
+    confirmRemove: (at) =>
+      `${at} の記入を消しますか？台帳のテキストからは消えますが、履歴には残ります。`,
   },
   statement: {
     asOf: "時点",

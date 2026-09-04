@@ -8,7 +8,7 @@ import { beancountEditor, toDiagnostics } from "../editor/beancountEditor";
 import { useLedger } from "../ledger/ledgerContext";
 import type { SourceLocationJson } from "../ledger/rustledger";
 import { useMessages } from "../ui/useMessages";
-import { readBlock, replaceBlock } from "./entryText";
+import { readBlock, removeBlock, replaceBlock } from "./entryText";
 
 /**
  * 仕訳帳の行から開く、台帳の該当箇所の窓。
@@ -49,16 +49,16 @@ export function EntryDialog({
   const view = useRef<EditorView | null>(null);
 
   /** 開いたときのファイル本文。保存の直前に、変わっていないかを見る。 */
-  const opened = useRef(text);
-  /** 最後に保存したブロック。ここと違えば書きかけ。 */
-  const saved = useRef(readBlock(text, location));
+  const openedText = useRef(text);
+  /** 開いたときの記入のテキスト。ここと違えば書きかけ。 */
+  const openedBlock = useRef(readBlock(text, location));
   const [unsaved, setUnsaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   /** 窓で書いているブロックを、ファイル全文の形に戻す。 */
   const draftOf = useCallback(
-    (block: string) => replaceBlock(opened.current, location, block),
+    (block: string) => replaceBlock(openedText.current, location, block),
     [location],
   );
 
@@ -75,29 +75,48 @@ export function EntryDialog({
     latestComplete.current = complete;
   }, [check, complete, text]);
 
+  /**
+   * 書き換えたファイルを預ける。保存できたら窓は閉じる。
+   *
+   * 開いているあいだに台帳が変わっていたら、書き戻す先が違う。黙って上書き
+   * せず、開き直してもらう (git の restore や別の画面の保存と競合した場合)。
+   */
+  const write = useCallback(
+    async (next: string) => {
+      if (latestText.current !== openedText.current) {
+        setProblem(m.journal.stale);
+        return;
+      }
+
+      setSaving(true);
+      setProblem(undefined);
+      try {
+        await save(location.file, next);
+        onClose();
+      } catch (error: unknown) {
+        setProblem(error instanceof Error ? error.message : String(error));
+        setSaving(false);
+      }
+    },
+    [location.file, m, onClose, save],
+  );
+
   const commit = useCallback(async () => {
     const editor = view.current;
     if (editor === null) return;
-    const block = editor.state.doc.toString();
+    await write(draftOf(editor.state.doc.toString()));
+  }, [draftOf, write]);
 
-    // 開いているあいだに台帳が変わっていたら、書き戻す先が違う。黙って
-    // 上書きせず、開き直してもらう (git の restore や別の画面の保存)
-    if (latestText.current !== opened.current) {
-      setProblem(m.journal.stale);
-      return;
-    }
-
-    setSaving(true);
-    setProblem(undefined);
-    try {
-      await save(location.file, draftOf(block));
-      saved.current = block;
-      onClose();
-    } catch (error: unknown) {
-      setProblem(error instanceof Error ? error.message : String(error));
-      setSaving(false);
-    }
-  }, [draftOf, location.file, m, onClose, save]);
+  /** 記入ごと消す。取り返しはつく (保存のたびにコミットされる) が、必ず確かめる。 */
+  const remove = useCallback(async () => {
+    const at = m.journal.entryAt(
+      location.file,
+      location.line,
+      location.end_line,
+    );
+    if (!window.confirm(m.journal.confirmRemove(at))) return;
+    await write(removeBlock(openedText.current, location));
+  }, [location, m, write]);
 
   const latestCommit = useRef(commit);
   useEffect(() => {
@@ -149,7 +168,7 @@ export function EntryDialog({
     const editor = new EditorView({
       parent,
       state: EditorState.create({
-        doc: saved.current,
+        doc: openedBlock.current,
         extensions: beancountEditor({
           // 補完は台帳の全文で引く。窓の行は、その中の何行目かに直して渡す
           complete: (source, line, character) =>
@@ -160,7 +179,7 @@ export function EntryDialog({
             ),
           save: () => void latestCommit.current(),
           onChange: (block) => {
-            setUnsaved(block !== saved.current);
+            setUnsaved(block !== openedBlock.current);
             if (timer !== undefined) clearTimeout(timer);
             timer = setTimeout(
               () => void latestInspect.current(block),
@@ -175,7 +194,7 @@ export function EntryDialog({
     view.current = editor;
     editor.focus();
     // 開いた時点の誤りも、書き足すのを待たずに出す
-    void latestInspect.current(saved.current);
+    void latestInspect.current(openedBlock.current);
 
     return () => {
       if (timer !== undefined) clearTimeout(timer);
@@ -214,6 +233,14 @@ export function EntryDialog({
             <code>{at}</code>
           </h2>
           <div className="entry-source-actions">
+            <button
+              type="button"
+              className="danger"
+              disabled={saving}
+              onClick={() => void remove()}
+            >
+              {m.journal.remove}
+            </button>
             <button
               type="button"
               disabled={!unsaved || saving}

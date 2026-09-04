@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readBlock, replaceBlock } from "./entryText";
+import { readBlock, removeBlock, replaceBlock } from "./entryText";
 
 /**
  * 仕訳帳の行から台帳の該当箇所を開くときに、テキストのどこを取るか。
@@ -85,5 +85,43 @@ describe("書き換えた記入をテキストに戻す", () => {
   ; 手取り
 
 2025-01-28 * "スーパー" "食料品"`);
+  });
+});
+
+describe("記入を台帳から消す", () => {
+  it("その行が消え、前後の仕訳を隔てる空行は一つ残る", () => {
+    expect(
+      removeBlock(LEDGER, { file: "main.beancount", line: 3, end_line: 5 }),
+    ).toBe(`option "operating_currency" "JPY"
+
+2025-01-28 * "スーパー" "食料品"
+  Expenses:Food         4200 JPY
+  Assets:Bank:Yucho
+`);
+  });
+
+  it("末尾の記入を消しても、ファイルは改行で終わる", () => {
+    expect(
+      removeBlock(LEDGER, { file: "main.beancount", line: 7, end_line: 9 }),
+    ).toBe(`option "operating_currency" "JPY"
+
+2025-01-25 * "勤務先" "1月分給与"
+  Assets:Bank:Yucho   320000 JPY
+  Income:Salary
+`);
+  });
+
+  it("先頭の記入を消すと、ファイルは空行から始まらない", () => {
+    const ledger = `2025-01-25 * "勤務先" "1月分給与"
+  Assets:Bank:Yucho   320000 JPY
+  Income:Salary
+
+2025-01-28 open Expenses:Food JPY
+`;
+
+    expect(
+      removeBlock(ledger, { file: "main.beancount", line: 1, end_line: 3 }),
+    ).toBe(`2025-01-28 open Expenses:Food JPY
+`);
   });
 });

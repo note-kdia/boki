@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forEachDiagnostic } from "@codemirror/lint";
 import { EditorView } from "@codemirror/view";
@@ -218,6 +218,8 @@ function openEntry(date: string, nth = 0): void {
   );
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("日付を押すと、その記入のテキストが出る", async () => {
     await openJournal();
@@ -287,6 +289,40 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
         { line: 1, message: expect.stringContaining("5000 JPY") },
       ]);
     });
+  });
+
+  it("消すと、その記入だけが台帳から無くなる", async () => {
+    await openJournal();
+
+    vi.stubGlobal("confirm", () => true);
+    openEntry("2025-01-27");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.journal.remove,
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // 家賃の仕訳は消え、前後の仕訳は残る
+    await waitFor(() => expect(screen.queryByText("2月分家賃")).toBeNull());
+    expect(screen.getByText("1月分給与")).toBeTruthy();
+    expect(screen.getByText("食料品")).toBeTruthy();
+  });
+
+  it("確認を断ると、記入はそのまま残る", async () => {
+    await openJournal();
+
+    vi.stubGlobal("confirm", () => false);
+    openEntry("2025-01-27");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.journal.remove,
+      }),
+    );
+
+    // 窓は開いたまま、台帳も変わらない
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("2月分家賃")).toBeTruthy();
   });
 
   it("閉じると窓は消え、仕訳帳に戻る", async () => {
