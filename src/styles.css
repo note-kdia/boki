@@ -391,7 +391,7 @@ body {
    */
   --col-date: calc(var(--date-columns, 10) * 0.46rem);
   /* open や balance の綴りが収まる幅。ここが溢れると右の桁が全部ずれる */
-  --col-flag: 1.5rem;
+  --col-flag: 3.5rem;
   --col-number: 7.5rem;
   --col-currency: 2.5rem;
   --col-cost: 7rem;
