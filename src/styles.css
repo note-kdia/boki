@@ -456,11 +456,6 @@ body {
   background-size: calc(100% - 0.2rem - var(--col-day-bar)) 1px;
 }
 
-/* 日付は見出しの主役なので、行の中の日付より濃く出す */
-.day-head .cell-date {
-  color: var(--fg);
-}
-
 /*
  * その日の合計は、台帳のどこかに書かれている数字ではなく、こちらが計算した
  * もの。計算書の小計 (.tree-row-total) と同じだけ落として、記録と計算を
