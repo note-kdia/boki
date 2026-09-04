@@ -127,6 +127,11 @@ const en = {
     file: "Write to",
     save: "Save",
     saving: "Saving…",
+    /**
+     * 保存しても欄を空けずに残し、日付から打ち直せるようにする。同じような
+     * 記入を続けて打つときのためのもの。
+     */
+    keep: "Keep the fields",
     savedTo: (file: string) => `Saved to ${file}.`,
     ledgerBroken:
       "The ledger text cannot be parsed, so nothing was written. Fix it in the editor first.",
@@ -360,6 +365,7 @@ const ja: Messages = {
     file: "書き込み先",
     save: "保存",
     saving: "保存中…",
+    keep: "連続入力",
     savedTo: (file) => `${file} に保存しました。`,
     ledgerBroken:
       "台帳のテキストを読めないので、何も書きませんでした。先にエディタで直してください。",

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -232,6 +238,42 @@ describe("一件書いて台帳に入れる", () => {
 
     // 日付の次の欄に移っているので、そのまま次の一件を打ち始められる
     expect(document.activeElement).toBe(screen.getByLabelText("支払先"));
+  });
+
+  it("連続入力にすると、保存しても打ったものが残り、日付に戻る", async () => {
+    await openForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "連続入力" }));
+    fill({
+      date: "2025-02-05",
+      payee: "コンビニ",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+    saveEntry();
+    await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
+
+    // 同じような記入を続けて打てるよう、欄はそのまま
+    expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
+    expect(screen.getByLabelText("摘要")).toHaveProperty("value", "昼食");
+    expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
+    expect(screen.getByLabelText("勘定科目 1")).toHaveProperty(
+      "value",
+      "Expenses:Food",
+    );
+    // 直すとしたらまず日付なので、そこに戻る
+    expect(document.activeElement).toBe(screen.getByLabelText("日付"));
+
+    // もう一度押せば、同じ内容がもう一件書かれる
+    saveEntry();
+
+    fireEvent.click(screen.getByRole("link", { name: "仕訳帳" }));
+    await waitFor(() => {
+      expect(screen.getAllByText("昼食")).toHaveLength(2);
+    });
   });
 });
 

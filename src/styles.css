@@ -1280,6 +1280,11 @@ button.row-rest {
   border-top: 1px solid var(--line);
 }
 
+/* 連続入力は保存の行の右端。書き込み先と保存とは離して置く */
+.entry-keep {
+  margin-left: auto;
+}
+
 .entry-bar button[type="submit"] {
   padding: 0.35rem 0.9rem;
   border: 1px solid var(--toggle-on);
@@ -1661,6 +1666,23 @@ button.row-rest {
 /* 取り消しの利く操作ではあるが、隣の保存と間違えないよう字の色で分ける */
 .entry-source footer button.danger {
   color: var(--error);
+}
+
+/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で立てる */
+.entry-source footer button.primary {
+  border-color: var(--toggle-on);
+  background: var(--toggle-on);
+  color: #fff;
+}
+
+.entry-source footer button.primary:hover:not(:disabled) {
+  border-color: var(--toggle-on);
+}
+
+/* 書きかけが無いあいだは押せない。色も立てず、他のボタンと同じ地に置く */
+.entry-source footer button.primary:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
 }
 
 .entry-source footer button:disabled {

@@ -38,6 +38,9 @@ import { chooseTarget } from "./target";
 /** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
 const TARGET_KEY = "boki.entry.target";
 
+/** 連続入力にしてあるか。書き込み先と同じく、閲覧者の都合として覚えておく。 */
+const KEEP_KEY = "boki.entry.keep";
+
 const KINDS = ["transaction", "balance", "pad", "open", "close"] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -341,6 +344,8 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     );
   });
   const [chosen, setChosen] = useState(() => readLocal(TARGET_KEY));
+  // 保存しても欄を空けず、日付から打ち直す。同じような記入を続けて打つとき用
+  const [keep, setKeep] = useState(() => readLocal(KEEP_KEY) === "on");
   // 打っている最中に赤くしない。触り終えた欄と、保存を押したあとだけ見せる。
   const [touched, setTouched] = useState<string[]>([]);
   const [attempted, setAttempted] = useState(false);
@@ -434,6 +439,13 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     element?.focus();
   };
 
+  /** 連続入力のとき、保存のあとに戻る欄。まず日付を確かめてもらう。 */
+  const focusDate = () => {
+    formElement.current
+      ?.querySelector<HTMLElement>("input[data-field='date']")
+      ?.focus();
+  };
+
   const submit = async () => {
     setAttempted(true);
     if (problems.length > 0) {
@@ -455,17 +467,22 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
       setResult({ ...outcome, file: target });
       setBubble(undefined);
       if (outcome.status === "saved") {
-        // 続けて記入できるよう、日付と種別は残す
-        setForm((current) => ({
-          ...initialForm(suggestions.currencies[0] ?? ""),
-          kind: current.kind,
-          date: current.date,
-          flag: current.flag,
-        }));
-        setTouched([]);
-        setAttempted(false);
-        // 続けて記入できるよう、次に打つ欄に移っておく
-        focusFirstAfterDate();
+        if (keep) {
+          // 打ったものはそのまま残す。直すのは日付か、金額のような一部だけ
+          focusDate();
+        } else {
+          // 続けて記入できるよう、日付と種別は残す
+          setForm((current) => ({
+            ...initialForm(suggestions.currencies[0] ?? ""),
+            kind: current.kind,
+            date: current.date,
+            flag: current.flag,
+          }));
+          setTouched([]);
+          setAttempted(false);
+          // 続けて記入できるよう、次に打つ欄に移っておく
+          focusFirstAfterDate();
+        }
       }
     } finally {
       setSaving(false);
@@ -773,6 +790,18 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
         </label>
         <button type="submit" disabled={saving}>
           {saving ? m.entry.saving : m.entry.save}
+        </button>
+        {/* 入り切りなので、仕訳帳の種別のトグルと同じ形にする */}
+        <button
+          type="button"
+          className="toggle entry-keep"
+          aria-pressed={keep}
+          onClick={() => {
+            setKeep(!keep);
+            writeLocal(KEEP_KEY, keep ? "off" : "on");
+          }}
+        >
+          {m.entry.keep}
         </button>
       </div>
 

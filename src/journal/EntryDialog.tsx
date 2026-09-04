@@ -264,8 +264,14 @@ export function EntryDialog({
           </p>
         )}
         <footer>
-          <button type="button" disabled={saving} onClick={duplicate}>
-            {m.journal.duplicate}
+          {/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で立てる */}
+          <button
+            type="button"
+            className="primary"
+            disabled={!unsaved || saving}
+            onClick={() => void commit()}
+          >
+            {saving ? m.editor.saving : m.editor.save}
           </button>
           <div className="entry-source-actions">
             <button
@@ -276,12 +282,8 @@ export function EntryDialog({
             >
               {m.journal.remove}
             </button>
-            <button
-              type="button"
-              disabled={!unsaved || saving}
-              onClick={() => void commit()}
-            >
-              {saving ? m.editor.saving : m.editor.save}
+            <button type="button" disabled={saving} onClick={duplicate}>
+              {m.journal.duplicate}
             </button>
           </div>
         </footer>
