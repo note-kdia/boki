@@ -15,5 +15,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "src/test/setupRustledger.ts"]
+  "include": ["vite.config.ts", "src/test/setupRustledger.ts", "src/**/*.node.test.ts"]
 }

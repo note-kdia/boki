@@ -18,5 +18,7 @@
     "skipLibCheck": true
   },
   "include": ["src"],
-  "exclude": ["src/test/setupRustledger.ts"]
+  // node の API に触るもの (fixture をバイト列で読むテストと setup) は
+  // ブラウザ側の型付けから外し、tsconfig.node.json の側で見る。
+  "exclude": ["src/test/setupRustledger.ts", "src/**/*.node.test.ts"]
 }
