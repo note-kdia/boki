@@ -37,6 +37,8 @@ beancount の `option` は既知のキーしか受けないので、アプリ固
 
 - `fiscal_year_end` — `12-31` / `03-31`。期間集計 (Phase 6) で要る。
 - `insert_entry` — 新しい記入の差し込み方。いまは日付順だけ。末尾追記を選びたくなったときに。
+- `import_tag` — CSV から取り込んだ取引に付けるタグ (既定 `imported`)。
+  非 ASCII は P0012 になるので、通らなければ既定に落とす。
 - `git_author` — コミットに書く名前とメールアドレス。既定は boki 自身。
 - `editor_indent` — posting のインデント幅 (既定 2)。整形を入れることにしたときに。
 - `conversion` — 残高を原価で見るか時価で見るか。Phase 6 の残高表示で。

@@ -47,6 +47,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 
 ## これからやりたいこと
 
+- CSV の取り込み
 - ディレクティブの編集フォーム、エントリの並び替え
 - BQL クエリ画面
 - 台帳の履歴 (保存ごとのコミット) と、その先の同期
@@ -62,5 +63,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
   API と、その上に載せるフォーム (取引・open・close・balance)
 - [台帳の履歴を git で持つ](plans/git.md) — 保存ごとのコミットと、そのための
   記憶の層の付け替え
+- [CSV の取り込み](plans/csv_import.md) — 銀行・カードの明細から取引を書き足す
+  道と、そのルールの持ち方
 - [台帳を複数持つ](plans/ledgers.md) — 台帳の登録簿と切り替え、clone で
   台帳を増やす道
