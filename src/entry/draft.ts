@@ -284,7 +284,7 @@ function checkTransaction(
 }
 
 /** 実在する日付か。`2025-02-30` のような、形だけ合っているものを落とす。 */
-function isRealDate(text: string): boolean {
+export function isRealDate(text: string): boolean {
   const match = DATE.exec(text);
   if (match === null) return false;
 

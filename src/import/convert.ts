@@ -1,0 +1,321 @@
+import Decimal from "decimal.js";
+
+import { isRealDate, type TransactionDraft } from "../entry/draft";
+import type { DirectiveJson } from "../ledger/rustledger";
+import { markImported, tallyLedger, type ImportKey } from "./imported";
+import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
+
+/**
+ * 明細の表を、台帳に書く形 (`TransactionDraft`) に直す。
+ *
+ * 出口を記入フォームと同じ型にしてあるのが肝で、書き足す道はここから先すべて
+ * 手で打ったときと同じ (`validateDraft` → `formatEntry` → `insertEntry` →
+ * `addEntry`)。取り込み専用の保存の道は作らない。
+ *
+ * 金額は CSV に紐づいた口座から見た符号に畳む (出ていくものが負)。台帳に書く
+ * ときは、額を相手科目の側に持たせ、口座の側は空けて帳尻を台帳に任せる。
+ * 手で書いた家計簿の並び (費用が先、支払った口座が後) と同じ形になる。
+ *
+ * 相手科目は ルール → 過去の台帳の同じ支払先 → 空欄 の順に決める。空欄のまま
+ * 画面に出し、人がフォームで選ぶ。
+ */
+
+export type ImportOptions = {
+  profile: ImportProfile;
+  rules: readonly ImportRule[];
+  /** 台帳の directive。取り込み済みの判定と、過去の科目を引くのに使う。 */
+  directives: readonly DirectiveJson[];
+  /**
+   * 取り込んだ取引に付けるタグ。非 ASCII のタグはパースエラー (P0012) になるので、
+   * 受け取る前に確かめておく (`import_tag` を読むところの仕事)。
+   */
+  tag: string;
+};
+
+/** 明細の一行。台帳に書けない行も、理由を添えて返す (黙って落とさない)。 */
+export type ImportedRow = {
+  /** CSV の何行目か (1 始まり)。人に場所を指すためのもの。 */
+  line: number;
+  /** 生のセル。画面の一覧はこれも見せる。 */
+  cells: string[];
+  /** 取り込み済みの判定に使う鍵。日付か額を読めなければ無い。 */
+  key?: ImportKey;
+  /** 台帳に書く形。日付か額を読めなければ無い。 */
+  draft?: TransactionDraft;
+  /** 読めなかったところ。文言は画面側で訳す。 */
+  problem?: RowProblem;
+  /** 台帳に同じ日・同じ額の posting が既にあるか。 */
+  imported: boolean;
+};
+
+export type RowProblem = "date" | "amount";
+
+/**
+ * 表を明細の行に直す。
+ *
+ * 読み飛ばした次の行が見出しで、そのまた次からが明細。見出しと列数の違う行は
+ * 落とす。明細の前後に、合計や口座情報のような別の形の行が混ざるため。
+ */
+export function convertRows(
+  table: readonly string[][],
+  options: ImportOptions,
+): ImportedRow[] {
+  const { profile, directives } = options;
+  const header = table[profile.skip];
+  if (header === undefined) return [];
+
+  const layout = readDateLayout(profile.dateSample);
+  const rows = table
+    .slice(profile.skip + 1)
+    .map((cells, index) => ({ cells, line: profile.skip + 2 + index }))
+    .filter(({ cells }) => cells.length === header.length)
+    .map(({ cells, line }) => convertRow(cells, line, layout, options));
+
+  const marks = markImported(
+    rows.map((row) => row.key),
+    tallyLedger(directives, profile.account),
+  );
+  return rows.map((row, index) => ({ ...row, imported: marks[index] }));
+}
+
+function convertRow(
+  cells: string[],
+  line: number,
+  layout: DateLayout | undefined,
+  { profile, rules, directives, tag }: ImportOptions,
+): ImportedRow {
+  const date = layout && readDate(cells[profile.columns.date] ?? "", layout);
+  if (date === undefined) return { line, cells, problem: "date", imported: false };
+
+  const number = readAmount(cells, profile);
+  if (number === undefined) return { line, cells, problem: "amount", imported: false };
+
+  const currency = cellOf(cells, profile.columns.currency, profile) ?? profile.currency;
+  const description = profile.columns.description
+    .map((column) => cellOf(cells, column, profile) ?? "")
+    .filter((text) => text !== "")
+    .join(" ");
+  const payee = cellOf(cells, profile.columns.payee, profile) ?? "";
+
+  const outcome = matchRule(rules, cells, { description, payee, profile });
+  const narration = outcome?.narration ?? description;
+  const withPayee = outcome?.payee ?? payee;
+  const account =
+    outcome?.account ??
+    pastAccount(directives, profile.account, withPayee === "" ? narration : withPayee) ??
+    "";
+
+  return {
+    line,
+    cells,
+    key: { date, number, currency },
+    draft: {
+      type: "transaction",
+      date,
+      flag: "*",
+      payee: withPayee,
+      narration,
+      tags: [tag, ...(outcome?.tags ?? [])].filter(unique),
+      links: [],
+      // 額は相手科目の側に持たせ、口座の側は空けて帳尻を台帳に任せる
+      postings: [
+        { account, amount: new Decimal(number).negated().toString(), currency },
+        { account: profile.account, amount: "", currency: "" },
+      ],
+    },
+    imported: false,
+  };
+}
+
+/** 日付の見本から読んだ、日付の並び。 */
+export type DateLayout =
+  /** 区切りの無い八桁 (`20240901`)。 */
+  | { kind: "compact" }
+  /** 年・月・日がこの順に並ぶ (`2026/07/16`、`2026/09/05 09:34:58`)。 */
+  | { kind: "parts" };
+
+/**
+ * 見本から日付の並びを読む。
+ *
+ * 年が先に来る形だけを受ける。日本の銀行・カードの明細はすべてこの形で、
+ * 年が後ろに来る形 (`07/16/2026` と `16/07/2026`) は見本一つでは月と日を
+ * 決められない。受けたくなったら、見本ではなく並びを持たせる。
+ */
+export function readDateLayout(sample: string): DateLayout | undefined {
+  const runs = digitRuns(sample);
+  if (runs.length === 1 && runs[0].length === 8) return { kind: "compact" };
+  if (runs.length >= 3 && runs[0].length === 4) return { kind: "parts" };
+  return undefined;
+}
+
+/** 一つのセルから `YYYY-MM-DD` を読む。実在しない日付は読めなかったことにする。 */
+export function readDate(cell: string, layout: DateLayout): string | undefined {
+  const runs = digitRuns(normalize(cell));
+  const parts =
+    layout.kind === "compact"
+      ? runs.find((run) => run.length === 8)?.match(/^(\d{4})(\d{2})(\d{2})$/)?.slice(1)
+      : // 時刻が続く明細がある (`2026/09/05 09:34:58`)。頭の三つだけを見る
+        runs.length >= 3 && runs[0].length === 4
+        ? runs.slice(0, 3)
+        : undefined;
+  if (parts === undefined) return undefined;
+
+  const [year, month, day] = parts;
+  const date = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return isRealDate(date) ? date : undefined;
+}
+
+/**
+ * その口座から見た符号つきの額。
+ *
+ * 入金と出金が別の列に分かれている明細では、値の入っているほうを採る。両方に
+ * 値があれば 0 でないほうを採る (片方を 0 で埋める明細があるため)。
+ */
+export function readAmount(
+  cells: readonly string[],
+  profile: ImportProfile,
+): string | undefined {
+  const { amount } = profile.columns;
+
+  if (amount.kind === "pair") {
+    const inflow = readNumber(cellOf(cells, amount.inflow, profile), profile);
+    const outflow = readNumber(cellOf(cells, amount.outflow, profile), profile);
+    const inward = inflow !== undefined && !inflow.isZero();
+    const outward = outflow !== undefined && !outflow.isZero();
+    if (inward) return inflow.toString();
+    if (outward) return outflow.negated().toString();
+    return (inflow ?? outflow)?.toString();
+  }
+
+  const number = readNumber(cellOf(cells, amount.column, profile), profile);
+  if (number === undefined) return undefined;
+  return amount.kind === "outflow" ? number.negated().toString() : number.toString();
+}
+
+/**
+ * 一つのセルを数として読む。
+ *
+ * 桁区切りと通貨の印を落とす。負の印は `-` のほかに `▲` と `△` を受ける
+ * (日本の明細でよく使われる)。
+ */
+function readNumber(cell: string | undefined, profile: ImportProfile): Decimal | undefined {
+  if (cell === undefined) return undefined;
+
+  let text = normalize(cell).replace(/[\s￥¥円$,]/g, "");
+  if (profile.thousands !== "") text = text.split(profile.thousands).join("");
+  if (profile.decimal !== ".") text = text.split(profile.decimal).join(".");
+  const negative = /^[▲△-]/.test(text);
+  text = text.replace(/^[▲△+-]/, "");
+  if (text === "" || !/^\d+(\.\d+)?$/.test(text)) return undefined;
+
+  const number = new Decimal(text);
+  return negative ? number.negated() : number;
+}
+
+/**
+ * 明細の文字列を、台帳に書ける形に整える。
+ *
+ * 全角の英数と半角のカナがそのまま出てくるので、NFKC で揃える。整えずに書くと
+ * 同じ店が二通りの綴りになり、ルールにも過去の摘要にも当たらなくなる。
+ */
+export function normalize(text: string): string {
+  return text.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+/** 空を表す文字列 (`-` など) は、空欄として扱う。 */
+function cellOf(
+  cells: readonly string[],
+  column: number | undefined,
+  profile: ImportProfile,
+): string | undefined {
+  if (column === undefined) return undefined;
+  const cell = cells[column];
+  if (cell === undefined) return undefined;
+  const text = normalize(cell);
+  if (text === "") return undefined;
+  return profile.empty !== "" && text === profile.empty ? undefined : text;
+}
+
+type RuleSubject = {
+  description: string;
+  payee: string;
+  profile: ImportProfile;
+};
+
+/** 上から見て最初に当たったものが勝つ。条件はすべて満たしたときに当たる。 */
+function matchRule(
+  rules: readonly ImportRule[],
+  cells: readonly string[],
+  subject: RuleSubject,
+): ImportRule["then"] | undefined {
+  return rules.find((rule) =>
+    rule.when.every((condition) => matches(condition, cells, subject)),
+  )?.then;
+}
+
+function matches(
+  condition: RuleCondition,
+  cells: readonly string[],
+  subject: RuleSubject,
+): boolean {
+  const target = targetOf(condition, cells, subject);
+  const value = normalize(condition.value);
+
+  switch (condition.how) {
+    case "equals":
+      return target === value;
+    case "contains":
+      return target.includes(value);
+    case "regex":
+      try {
+        return new RegExp(condition.value).test(target);
+      } catch {
+        // 綴りの壊れた正規表現では当てない。取り込みを止めるほどのことではない
+        return false;
+      }
+  }
+}
+
+function targetOf(
+  condition: RuleCondition,
+  cells: readonly string[],
+  { description, payee, profile }: RuleSubject,
+): string {
+  if (condition.field === "column") return cellOf(cells, condition.column, profile) ?? "";
+  return condition.field === "description" ? description : payee;
+}
+
+/** 続いた数字のまとまり。日付を、区切りに依らずに読むため。 */
+function digitRuns(text: string): string[] {
+  return text.match(/\d+/g) ?? [];
+}
+
+/**
+ * 過去に同じ支払先へ書いた相手科目。
+ *
+ * 一件目は人が選び、二件目からはここが埋める。いちばん新しいものを採る
+ * (科目の付け替えがあれば、新しいほうが今の付け方)。
+ */
+export function pastAccount(
+  directives: readonly DirectiveJson[],
+  account: string,
+  key: string,
+): string | undefined {
+  if (key === "") return undefined;
+
+  let found: string | undefined;
+  for (const directive of directives) {
+    if (directive.type !== "transaction") continue;
+    const label = normalize(directive.payee ?? directive.narration ?? "");
+    if (label !== key) continue;
+    if (!directive.postings.some((posting) => posting.account === account)) continue;
+
+    const other = directive.postings.find((posting) => posting.account !== account);
+    if (other !== undefined) found = other.account;
+  }
+  return found;
+}
+
+function unique<T>(value: T, index: number, values: T[]): boolean {
+  return values.indexOf(value) === index;
+}

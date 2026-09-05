@@ -98,18 +98,13 @@ export type ImportRule = {
   then: RuleOutcome;
 };
 
-export type RuleCondition = RuleTarget & {
-  how: RuleMatch;
-  value: string;
-};
-
 /**
- * 見るところ。`column` は CSV の列を直に見る。取引の種別 (支払い・チャージ・
+ * 一つの条件。`column` は CSV の列を直に見る。取引の種別 (支払い・チャージ・
  * ポイントの付与) が摘要とは別の列にある明細があるため。
  */
-export type RuleTarget =
-  | { field: "description" | "payee" }
-  | { field: "column"; column: number };
+export type RuleCondition =
+  | { field: "description" | "payee"; how: RuleMatch; value: string }
+  | { field: "column"; column: number; how: RuleMatch; value: string };
 
 export type RuleMatch = "contains" | "equals" | "regex";
 

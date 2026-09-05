@@ -1,0 +1,303 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { loadRustledger, type DirectiveJson, type FileMap } from "../ledger/rustledger";
+import { convertRows, type ImportOptions, type ImportedRow } from "./convert";
+import { decodeCsv, guessEncoding, parseCsv } from "./csv";
+import { DEFAULT_PROFILE, type ImportProfile, type ImportRule } from "./profile";
+
+/**
+ * 明細の一行が、台帳に書ける一件になるまで。
+ *
+ * `fixtures/` は手元の三つ (カード・電子マネー・銀行) の形を写したもの。
+ * 中身は架空の取引だが、文字コード・改行・引用・前置きの行は本物と同じ。
+ *
+ * 額は口座から見た符号に畳み、台帳に書くときは相手科目の側に持たせる。口座の
+ * 側を空けておくと、手で書いた家計簿と同じ並び (費用が先、払った口座が後) に
+ * なり、帳尻は台帳が合わせる。
+ */
+
+const ACCOUNTS = `2026-01-01 open Liabilities:Card JPY
+2026-01-01 open Assets:Bank:Yucho JPY
+2026-01-01 open Assets:Wallet JPY
+2026-01-01 open Expenses:Food JPY
+2026-01-01 open Expenses:Daily JPY
+2026-01-01 open Income:Salary JPY
+`;
+
+async function directivesOf(journal = ""): Promise<DirectiveJson[]> {
+  const { Ledger } = await loadRustledger();
+  const files: FileMap = {
+    "main.beancount": `option "operating_currency" "JPY"\ninclude "accounts.beancount"\n\n${journal}`,
+    "accounts.beancount": ACCOUNTS,
+  };
+  return Ledger.fromFiles(files, "main.beancount").getDirectives();
+}
+
+function table(name: string): string[][] {
+  const bytes = new Uint8Array(readFileSync(resolve(process.cwd(), "src/import/fixtures", name)));
+  return parseCsv(decodeCsv(bytes, guessEncoding(bytes)));
+}
+
+/** カードの明細。利用額の一列だけで、符号を持たない。 */
+const CARD: ImportProfile = {
+  ...DEFAULT_PROFILE,
+  name: "カード",
+  account: "Liabilities:Card",
+  encoding: "shift_jis",
+  skip: 5,
+  columns: { date: 2, amount: { kind: "outflow", column: 4 }, description: [3] },
+  dateSample: "2026/07/16",
+  currency: "JPY",
+};
+
+/** 電子マネー。出金と入金の二列で、空欄は `-`。日付に時刻が付く。 */
+const WALLET: ImportProfile = {
+  ...DEFAULT_PROFILE,
+  name: "電子マネー",
+  account: "Assets:Wallet",
+  skip: 0,
+  columns: { date: 0, amount: { kind: "pair", inflow: 2, outflow: 1 }, description: [8] },
+  dateSample: "2026/09/05 09:34:58",
+  empty: "-",
+  currency: "JPY",
+};
+
+/** 銀行。日付は区切りの無い八桁、摘要は二列に割れている。 */
+const BANK: ImportProfile = {
+  ...DEFAULT_PROFILE,
+  name: "銀行",
+  account: "Assets:Bank:Yucho",
+  encoding: "shift_jis",
+  skip: 7,
+  columns: {
+    date: 0,
+    amount: { kind: "pair", inflow: 2, outflow: 3 },
+    description: [4, 5],
+    balance: 6,
+  },
+  dateSample: "20240901",
+  thousands: "",
+  currency: "JPY",
+};
+
+async function convert(
+  name: string,
+  profile: ImportProfile,
+  { rules = [], journal = "" }: { rules?: ImportRule[]; journal?: string } = {},
+): Promise<ImportedRow[]> {
+  const options: ImportOptions = {
+    profile,
+    rules,
+    directives: await directivesOf(journal),
+    tag: "imported",
+  };
+  return convertRows(table(name), options);
+}
+
+describe("カードの明細", () => {
+  it("前置きと見出しは明細にならず、利用の行だけが残る", async () => {
+    const rows = await convert("card.csv", CARD);
+
+    expect(rows).toHaveLength(6);
+    expect(rows[0].line).toBe(7);
+  });
+
+  it("利用は口座から見て負、台帳に書く額は相手科目の側に載る", async () => {
+    const [first] = await convert("card.csv", CARD);
+
+    expect(first.key).toEqual({ date: "2026-07-16", number: "-200", currency: "JPY" });
+    expect(first.draft?.postings).toEqual([
+      { account: "", amount: "200", currency: "JPY" },
+      { account: "Liabilities:Card", amount: "", currency: "" },
+    ]);
+  });
+
+  it("取り込んだ印を付ける", async () => {
+    const [first] = await convert("card.csv", CARD);
+
+    expect(first.draft?.tags).toEqual(["imported"]);
+    expect(first.draft?.flag).toBe("*");
+  });
+
+  it("桁区切りの付いた額も読む", async () => {
+    const rows = await convert("card.csv", CARD);
+
+    expect(rows[3].key?.number).toBe("-1791");
+  });
+
+  it("引用の中で三行に折れていた摘要は、一行に畳んで書く", async () => {
+    // 海外での利用に換算レートが三行で入る。台帳の narration は一行しか持てない
+    const rows = await convert("card.csv", {
+      ...CARD,
+      columns: { ...CARD.columns, description: [3, 10] },
+    });
+    const overseas = rows[rows.length - 1];
+
+    expect(overseas.draft?.narration).toBe(
+      "SAMPLE SHOP OVERSEAS (現地通貨額)5.00/USD (換算レート)200.000円/USD (換算日)07/22",
+    );
+  });
+});
+
+describe("電子マネーの明細", () => {
+  it("日時からは日付だけを採る", async () => {
+    const [first] = await convert("wallet.csv", WALLET);
+
+    expect(first.key?.date).toBe("2026-09-05");
+  });
+
+  it("入金の列に値があれば正、出金の列にあれば負", async () => {
+    const rows = await convert("wallet.csv", WALLET);
+
+    expect(rows.map((row) => row.key?.number)).toEqual(["-8", "-325", "-1274", "1000", "5"]);
+  });
+
+  it("空欄の代わりの `-` は、金額としても摘要としても読まない", async () => {
+    const [first] = await convert("wallet.csv", {
+      ...WALLET,
+      columns: { ...WALLET.columns, payee: 3 },
+    });
+
+    // 海外出金金額の列は `-` で埋まっている
+    expect(first.draft?.payee).toBe("");
+  });
+});
+
+describe("銀行の明細", () => {
+  it("区切りの無い八桁の日付を読む", async () => {
+    const [first] = await convert("bank.csv", BANK);
+
+    expect(first.key).toEqual({ date: "2026-08-01", number: "-110", currency: "JPY" });
+  });
+
+  it("二列に割れた摘要を繋ぎ、全角と半角の揺れを揃える", async () => {
+    const [first] = await convert("bank.csv", BANK);
+
+    // 明細には全角の英字と半角のカナが混ざって出てくる
+    expect(first.draft?.narration).toBe("RT (ミホンデビツト)");
+  });
+
+  it("受入は正の額になる", async () => {
+    const rows = await convert("bank.csv", BANK);
+
+    expect(rows[2].key?.number).toBe("10000");
+    expect(rows[2].draft?.postings[0].amount).toBe("-10000");
+  });
+});
+
+describe("相手科目の決め方", () => {
+  it("ルールが当たれば、その科目と支払先を使う", async () => {
+    const rules: ImportRule[] = [
+      {
+        when: [{ field: "description", how: "contains", value: "ミホンジハンキ" }],
+        then: { account: "Expenses:Food", payee: "ミホンジハンキ", tags: ["drink"] },
+      },
+    ];
+
+    const [first] = await convert("card.csv", CARD, { rules });
+
+    expect(first.draft?.payee).toBe("ミホンジハンキ");
+    expect(first.draft?.postings[0].account).toBe("Expenses:Food");
+    expect(first.draft?.tags).toEqual(["imported", "drink"]);
+  });
+
+  it("摘要とは別の列にも条件を書ける", async () => {
+    // 取引の種別 (支払い・チャージ) が別の列にある明細がある
+    const rules: ImportRule[] = [
+      {
+        when: [{ field: "column", column: 7, how: "equals", value: "チャージ" }],
+        then: { account: "Assets:Bank:Yucho" },
+      },
+    ];
+
+    const rows = await convert("wallet.csv", WALLET, { rules });
+    const charge = rows[3];
+
+    expect(charge.draft?.postings).toEqual([
+      { account: "Assets:Bank:Yucho", amount: "-1000", currency: "JPY" },
+      { account: "Assets:Wallet", amount: "", currency: "" },
+    ]);
+  });
+
+  it("ルールが無ければ、過去に同じ支払先へ書いた科目を使う", async () => {
+    const rows = await convert("bank.csv", BANK, {
+      journal: `2026-07-05 * "RT (ミホンデビツト)" ""
+  Expenses:Daily          110 JPY
+  Assets:Bank:Yucho
+`,
+    });
+
+    // 一件目は人が選び、二件目からはここが埋める
+    expect(rows[0].draft?.postings[0].account).toBe("Expenses:Daily");
+  });
+
+  it("どちらでも決まらなければ空欄のままにして、人に選ばせる", async () => {
+    const [first] = await convert("card.csv", CARD);
+
+    expect(first.draft?.postings[0].account).toBe("");
+    expect(first.draft?.postings[0].amount).toBe("200");
+  });
+});
+
+describe("取り込み済みの行", () => {
+  it("同じ日に同じ額が三行あって一行書いてあれば、その一行だけが済みになる", async () => {
+    const rows = await convert("card.csv", CARD, {
+      journal: `2026-07-16 * "ミホンジハンキ" "" #imported
+  Expenses:Food          200 JPY
+  Liabilities:Card
+`,
+    });
+
+    expect(rows.slice(0, 3).map((row) => row.imported)).toEqual([true, false, false]);
+    expect(rows[3].imported).toBe(false);
+  });
+});
+
+describe("読めない行", () => {
+  const header = ["日付", "摘要", "金額"];
+  const profile: ImportProfile = {
+    ...DEFAULT_PROFILE,
+    name: "手書き",
+    account: "Assets:Wallet",
+    columns: { date: 0, amount: { kind: "signed", column: 2 }, description: [1] },
+    dateSample: "2026/01/02",
+    currency: "JPY",
+  };
+
+  it("日付を読めない行は、理由を添えて残す (黙って落とさない)", async () => {
+    const rows = convertRows([header, ["合計", "", "1,000"]], {
+      profile,
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    expect(rows[0]).toMatchObject({ problem: "date", imported: false });
+    expect(rows[0].draft).toBeUndefined();
+  });
+
+  it("金額の無い行も同じ", async () => {
+    const rows = convertRows([header, ["2026/01/02", "書きかけ", ""]], {
+      profile,
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    expect(rows[0]).toMatchObject({ problem: "amount" });
+  });
+
+  it("見出しと列数の違う行は明細ではない", async () => {
+    const rows = convertRows([header, ["2026/01/02", "-100"], ["2026/01/03", "買い物", "-100"]], {
+      profile,
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key?.date).toBe("2026-01-03");
+  });
+});
