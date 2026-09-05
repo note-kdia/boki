@@ -49,7 +49,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const m = useMessages();
   const navigate = useNavigate();
   const [session, setSession] = useState(currentImport());
-  const [creating, setCreating] = useState(false);
+  // プロファイルを作っている / 直している最中か。閉じているときは undefined
+  const [editing, setEditing] = useState<"new" | "edit" | undefined>(undefined);
   const [hideImported, setHideImported] = useState(false);
 
   const { snapshot } = ledger;
@@ -88,7 +89,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     };
     rememberImport(next);
     setSession(next);
-    setCreating(settings.profiles.length === 0);
+    // まだ読み方を知らない明細なら、作るところから始める
+    setEditing(settings.profiles.length === 0 ? "new" : undefined);
   };
 
   const choose = (profileName: string) => {
@@ -116,6 +118,20 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
       "remove import rule",
     );
 
+  /**
+   * プロファイルを消す。ルールは残す。ルールは明細の形ではなく店と科目の
+   * 対応なので、別の明細でも当たる。
+   */
+  const removeProfile = async () => {
+    if (profile === undefined) return;
+    if (!window.confirm(m.csvImport.confirmRemoveProfile(profile.name))) return;
+
+    const left = settings.profiles.filter((entry) => entry.name !== profile.name);
+    await save({ ...settings, profiles: left }, `remove import profile ${profile.name}`);
+    choose(left[0]?.name ?? "");
+    if (left.length === 0) setEditing("new");
+  };
+
   return (
     <section className="import">
       <FileField fileName={session?.fileName} onFile={start} m={m} />
@@ -127,9 +143,9 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
           <label>
             {m.csvImport.profile}
             <select
-              value={creating ? "" : (profile?.name ?? "")}
+              value={editing === "new" ? "" : (profile?.name ?? "")}
               onChange={(event) => {
-                setCreating(event.target.value === "");
+                setEditing(event.target.value === "" ? "new" : undefined);
                 choose(event.target.value);
               }}
             >
@@ -141,28 +157,48 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
               <option value="">{m.csvImport.newProfile}</option>
             </select>
           </label>
+          {profile !== undefined && editing === undefined && (
+            <>
+              <button type="button" onClick={() => setEditing("edit")}>
+                {m.csvImport.editProfile}
+              </button>
+              <button type="button" onClick={() => void removeProfile()}>
+                {m.csvImport.removeProfile}
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      {session !== undefined && creating && (
+      {session !== undefined && editing !== undefined && (
         <ProfileForm
-          table={table}
+          // 直すときは、いま選んでいるプロファイルを初期値にする
+          profile={editing === "edit" ? profile : undefined}
           bytes={session.bytes}
           ledger={ledger}
           m={m}
-          onCancel={settings.profiles.length === 0 ? undefined : () => setCreating(false)}
-          onCreate={async (made) => {
+          onCancel={
+            settings.profiles.length === 0 ? undefined : () => setEditing(undefined)
+          }
+          onSubmit={async (made) => {
+            const before = editing === "edit" ? profile : undefined;
+            const profiles =
+              before === undefined
+                ? [...settings.profiles, made]
+                : settings.profiles.map((entry) =>
+                    entry.name === before.name ? made : entry,
+                  );
             await save(
-              { ...settings, profiles: [...settings.profiles, made] },
-              `add import profile ${made.name}`,
+              { ...settings, profiles },
+              `${before === undefined ? "add" : "update"} import profile ${made.name}`,
             );
-            setCreating(false);
+            setEditing(undefined);
             choose(made.name);
           }}
         />
       )}
 
-      {profile !== undefined && !creating && (
+      {profile !== undefined && editing === undefined && (
         <>
           <Rows
             rows={rows}
@@ -400,7 +436,7 @@ function Rules({
   m: Messages;
 }) {
   return (
-    <section className="import-rules">
+    <section className="import-rules" aria-label={m.csvImport.rules}>
       <h2>{m.csvImport.rules}</h2>
       {rules.length === 0 ? (
         <p className="hint">{m.csvImport.noRules}</p>
@@ -453,18 +489,19 @@ type Role = (typeof ROLES)[number];
  * 二列) も、選んだ役割から決まるので、別に聞かない。
  */
 function ProfileForm({
-  table,
+  profile,
   bytes,
   ledger,
   m,
-  onCreate,
+  onSubmit,
   onCancel,
 }: {
-  table: string[][];
+  /** 直すときの元。新しく作るときは無い。 */
+  profile: ImportProfile | undefined;
   bytes: Uint8Array;
   ledger: ReadyLedger;
   m: Messages;
-  onCreate: (profile: ImportProfile) => Promise<void>;
+  onSubmit: (profile: ImportProfile) => Promise<void>;
   onCancel: (() => void) | undefined;
 }) {
   const { snapshot, files } = ledger;
@@ -477,15 +514,27 @@ function ProfileForm({
     [files, snapshot],
   );
 
-  const [name, setName] = useState("");
-  const [account, setAccount] = useState("");
-  const [encoding, setEncoding] = useState<CsvEncoding>(() => guessEncoding(bytes));
-  const [skip, setSkip] = useState(0);
-  const [currency, setCurrency] = useState(suggestions.currencies[0] ?? "");
-  const [file, setFile] = useState("");
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [name, setName] = useState(profile?.name ?? "");
+  const [account, setAccount] = useState(profile?.account ?? "");
+  const [encoding, setEncoding] = useState<CsvEncoding>(
+    () => profile?.encoding ?? guessEncoding(bytes),
+  );
+  const [skip, setSkip] = useState(profile?.skip ?? 0);
+  const [currency, setCurrency] = useState(
+    profile?.currency || (suggestions.currencies[0] ?? ""),
+  );
+  const [file, setFile] = useState(profile?.file ?? "");
+  const [roles, setRoles] = useState<Role[]>(() =>
+    profile === undefined ? [] : rolesOf(profile),
+  );
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
+  // 見本は、いま選んでいる文字コードで開き直す。取り違えていれば字が化けるので、
+  // 選び直したその場で直るようにする
+  const table = useMemo(
+    () => parseCsv(decodeCsv(bytes, encoding), profile?.delimiter ?? ","),
+    [bytes, encoding, profile],
+  );
   const header = table[skip] ?? [];
   const sample = table[skip + 1] ?? [];
   const roleOf = (column: number): Role => roles[column] ?? "none";
@@ -498,7 +547,7 @@ function ProfileForm({
       return;
     }
     setProblem(undefined);
-    void onCreate(made);
+    void onSubmit(made);
   };
 
   return (
@@ -603,7 +652,9 @@ function ProfileForm({
       {problem !== undefined && <p className="notice error">{problem}</p>}
 
       <div className="entry-bar">
-        <button type="submit">{m.csvImport.create}</button>
+        <button type="submit">
+          {profile === undefined ? m.csvImport.create : m.csvImport.saveProfile}
+        </button>
         {onCancel !== undefined && (
           <button type="button" onClick={onCancel}>
             {m.csvImport.cancel}
@@ -662,6 +713,30 @@ function buildProfile(
     // 空欄の代わりに `-` を置く明細がある。見えている値から決める
     empty: table.slice(skip + 1).some((row) => row.includes("-")) ? "-" : "",
   };
+}
+
+/** プロファイルの列の割り当てを、選び直せる形 (列ごとの役割) に戻す。 */
+function rolesOf(profile: ImportProfile): Role[] {
+  const { columns } = profile;
+  const roles: Role[] = [];
+  const put = (column: number | undefined, role: Role) => {
+    if (column !== undefined) roles[column] = role;
+  };
+
+  put(columns.date, "date");
+  for (const column of columns.description) put(column, "description");
+  put(columns.payee, "payee");
+  put(columns.currency, "currency");
+  put(columns.balance, "balance");
+  if (columns.amount.kind === "pair") {
+    put(columns.amount.inflow, "inflow");
+    put(columns.amount.outflow, "outflow");
+  } else {
+    // 符号つき一列は画面では「金額」。役割の名前だけが違う
+    put(columns.amount.column, columns.amount.kind === "signed" ? "amount" : columns.amount.kind);
+  }
+
+  return [...roles].map((role: Role | undefined) => role ?? "none");
 }
 
 function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | undefined {

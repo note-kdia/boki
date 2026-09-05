@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -91,6 +91,35 @@ async function makeCardProfile() {
 
 beforeEach(() => rememberImport(undefined));
 
+describe("読み方を直す", () => {
+  it("摘要にもう一列足すと、行の摘要が変わる", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.editProfile }));
+    await screen.findByLabelText(m.csvImport.name);
+    readAs("摘要", "description");
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.saveProfile }));
+
+    // 自販機の三行が、どれも摘要の続きを持つようになる
+    expect(await screen.findAllByText("ミホンジハンキ〔飲料自販機 Sample Payご利用分")).toHaveLength(3);
+  });
+
+  it("消すと、読み方を決めるところに戻る", async () => {
+    vi.stubGlobal("confirm", () => true);
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.removeProfile }));
+
+    // 明細はそのままで、読み方だけが無くなる
+    await screen.findByLabelText(m.csvImport.name);
+    expect(screen.queryByRole("button", { name: m.csvImport.write })).toBeNull();
+  });
+});
+
 describe("相手科目の決め方", () => {
   it("ルールを足すと、当たった行の相手科目が埋まる", async () => {
     await openImport();
@@ -136,7 +165,10 @@ describe("相手科目の決め方", () => {
     await screen.findByText(text);
     expect(screen.getByLabelText(m.csvImport.profile)).toHaveProperty("value", "カード");
 
-    fireEvent.click(screen.getByRole("button", { name: m.csvImport.removeRule }));
+    // ルールの一覧の中の「消す」。プロファイルの「消す」と紛れないように絞る
+    fireEvent.click(
+      within(screen.getByRole("list")).getByRole("button", { name: m.csvImport.removeRule }),
+    );
     await screen.findByText(m.csvImport.noRules);
   });
 });

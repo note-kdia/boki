@@ -180,6 +180,12 @@ const en = {
     /** 一つの CSV 形式の読み方。 */
     profile: "Profile",
     newProfile: "New profile",
+    editProfile: "Edit",
+    saveProfile: "Save",
+    removeProfile: "Remove",
+    /** 消す前の確かめ。明細の読み方が消えるだけで、台帳は動かない。 */
+    confirmRemoveProfile: (name: string) =>
+      `Remove the profile "${name}"? Entries already written to the ledger stay.`,
     name: "Name",
     account: "Account",
     encoding: "Encoding",
@@ -492,6 +498,11 @@ const ja: Messages = {
     unreadable: "このファイルには行がありません。",
     profile: "プロファイル",
     newProfile: "新しいプロファイル",
+    editProfile: "直す",
+    saveProfile: "保存",
+    removeProfile: "消す",
+    confirmRemoveProfile: (name) =>
+      `プロファイル「${name}」を消します。台帳に書いたものはそのまま残ります。`,
     name: "名前",
     account: "勘定科目",
     encoding: "文字コード",
