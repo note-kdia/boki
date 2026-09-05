@@ -1,0 +1,103 @@
+import Decimal from "decimal.js";
+
+import type { DirectiveJson } from "../ledger/rustledger";
+
+/**
+ * その行を既に取り込んであるか。
+ *
+ * 見るのは、その CSV に紐づいた口座に、同じ日・同じ額の posting があるかどうか
+ * だけ。摘要も相手科目も見ない。摘要は台帳に書くときに整える (正規化する、
+ * ルールで payee を付け替える) ので明細の文字列とは一致しなくなるし、相手科目は
+ * 取り込む前にはまだ決まっていない。人がこれから選ぶものを判定の材料にはできない。
+ *
+ * 日付は日単位で合わせ、窓は持たない。同じ明細をもう一度落とせば日付は同じで、
+ * ずれるとしたら口座を跨いだときだが、そのときは口座が違うので元々当たらない。
+ *
+ * 一行ずつではなく件数で数える。同じ日に同じ額の買い物が本当に何度も並ぶので
+ * (自販機の 200 円が一日に何度も出る)、一行ずつ突き合わせると、一行取り込んだ
+ * だけで残りが全部取り込み済みに見える。
+ *
+ * `duplicatesOf` (`src/ledger/duplicates.ts`) とは別物。あちらは手で打った記入が
+ * 二重になっていないかを、勘定科目の集合の包含まで見て判じる。ここで要るのは
+ * 一つの口座の一つの額だけ。
+ */
+
+/** 突き合わせる一件分。CSV の行からも、台帳の posting からも同じ形にする。 */
+export type ImportKey = {
+  /** `YYYY-MM-DD`。 */
+  date: string;
+  /** 口座から見た符号つきの額。桁は正規化して持つ。 */
+  number: string;
+  currency: string;
+};
+
+/** 台帳にある件数。鍵ごとに何件あるか。 */
+export type ImportTally = ReadonlyMap<string, number>;
+
+/**
+ * 台帳から、その口座の posting を数える。
+ *
+ * 取引以外の directive (balance、pad) は数えない。明細の一行として書いたもの
+ * ではないため。
+ */
+export function tallyLedger(
+  directives: readonly DirectiveJson[],
+  account: string,
+): ImportTally {
+  const tally = new Map<string, number>();
+
+  for (const directive of directives) {
+    if (directive.type !== "transaction") continue;
+    for (const posting of directive.postings) {
+      if (posting.account !== account || posting.units === undefined) continue;
+      const key = keyOf({
+        date: directive.date,
+        number: posting.units.number,
+        currency: posting.units.currency,
+      });
+      tally.set(key, (tally.get(key) ?? 0) + 1);
+    }
+  }
+
+  return tally;
+}
+
+/**
+ * 行ごとに、取り込み済みかどうかを返す。並びは渡した行のまま。
+ *
+ * 同じ鍵の行が n 行あり、台帳に m 件あるなら、先の m 行を取り込み済みとする。
+ * どの行を済みとみなすかに意味は無い (中身が同じなので)。人が見るのは、その
+ * 鍵であと何行残っているか。
+ *
+ * 金額を読めなかった行は `undefined` を渡す。取り込めない行なので、未取り込み
+ * として返す。
+ */
+export function markImported(
+  rows: readonly (ImportKey | undefined)[],
+  tally: ImportTally,
+): boolean[] {
+  const remaining = new Map(tally);
+
+  return rows.map((row) => {
+    if (row === undefined) return false;
+    const key = keyOf(row);
+    const left = remaining.get(key) ?? 0;
+    if (left === 0) return false;
+    remaining.set(key, left - 1);
+    return true;
+  });
+}
+
+/**
+ * 突き合わせの鍵。`4200` と `4,200.00` は同じ額として扱う。
+ *
+ * 台帳のテキストは桁を保って書かれるが (`journal/amounts.ts`)、突き合わせでは
+ * 同じ数を同じ鍵にしたい。`duplicates.ts` と同じ向き。
+ */
+function keyOf({ date, number, currency }: ImportKey): string {
+  return `${date}\t${normalize(number)}\t${currency}`;
+}
+
+function normalize(number: string): string {
+  return new Decimal(number.replace(/[,\s]/g, "")).toString();
+}
