@@ -16,6 +16,7 @@ import {
   type DraftProblem,
   type EntryDraft,
   type PostingDraft,
+  type BalanceDraft,
   type TransactionDraft,
 } from "./draft";
 import { collectSuggestions } from "./suggestions";
@@ -237,17 +238,24 @@ function formFrom(
  * 素性を確かめてから使う。確かめるのは形だけで、中身の正しさは
  * `validateDraft` がいつもどおり見る。
  */
-function carriedDraft(state: unknown): TransactionDraft | undefined {
+function carriedDraft(state: unknown): TransactionDraft | BalanceDraft | undefined {
   if (typeof state !== "object" || state === null) return undefined;
   const carried = (state as { draft?: unknown }).draft;
   if (typeof carried !== "object" || carried === null) return undefined;
-  const { type, date, postings } = carried as {
+  const { type, date, postings, account } = carried as {
     type?: unknown;
     date?: unknown;
     postings?: unknown;
+    account?: unknown;
   };
-  if (type !== "transaction" || typeof date !== "string") return undefined;
-  return Array.isArray(postings) ? (carried as TransactionDraft) : undefined;
+  if (typeof date !== "string") return undefined;
+  if (type === "transaction" && Array.isArray(postings)) {
+    return carried as TransactionDraft;
+  }
+  if (type === "balance" && typeof account === "string") {
+    return carried as BalanceDraft;
+  }
+  return undefined;
 }
 
 /** 取り込み画面が決めた書き込み先 (プロファイルの `file`)。 */
@@ -260,12 +268,27 @@ function carriedFile(state: unknown): string | undefined {
 /**
  * 明細一行分の記入を、フォームの状態に写す。
  *
- * 額を持つのは明細に紐づいた口座の posting で、相手科目の側は空で来る。
- * 打ち足せるように、写した明細の下に空行を一つ置くのは複製と同じ。
+ * 取引では、額を持つのは明細に紐づいた口座の posting で、相手科目の側は空で
+ * 来る。打ち足せるように、写した明細の下に空行を一つ置くのは複製と同じ。
+ * 残高の宣言は、そのまま同じ欄に入る。
  */
-function formFromDraft(draft: TransactionDraft, currency: string): FormState {
+function formFromDraft(
+  draft: TransactionDraft | BalanceDraft,
+  currency: string,
+): FormState {
+  const empty = initialForm(currency);
+  if (draft.type === "balance") {
+    return {
+      ...empty,
+      kind: "balance",
+      date: draft.date,
+      account: draft.account,
+      amount: draft.amount,
+      currency: draft.currency,
+    };
+  }
   return {
-    ...initialForm(currency),
+    ...empty,
     kind: "transaction",
     date: draft.date,
     flag: draft.flag,

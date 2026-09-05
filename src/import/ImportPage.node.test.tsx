@@ -89,7 +89,42 @@ async function makeCardProfile() {
   await screen.findByText(m.csvImport.columns.amount);
 }
 
+/** 銀行の明細。残高の列を持つ。 */
+async function makeBankProfile() {
+  fill(m.csvImport.name, "銀行");
+  fill(m.csvImport.skip, "7");
+  fill(m.csvImport.account, "Assets:Bank:Yucho");
+  readAs("取引日", "date");
+  readAs("受入金額（円）", "inflow");
+  readAs("払出金額（円）", "outflow");
+  readAs("詳細２", "description");
+  readAs("現在（貸付）高", "balance");
+  fireEvent.click(screen.getByRole("button", { name: m.csvImport.create }));
+  await screen.findByText(m.csvImport.columns.amount);
+}
+
 beforeEach(() => rememberImport(undefined));
+
+describe("残高の宣言", () => {
+  it("その日の残高を、翌日の日付で記入フォームに持っていく", async () => {
+    await openImport();
+    await drop("bank.csv");
+    await makeBankProfile();
+
+    const balances = screen.getAllByRole("button", { name: m.csvImport.balance });
+    // 8/1 は二行あるが、残高を書けるのはその日の最後の行だけ
+    expect(balances).toHaveLength(3);
+    fireEvent.click(balances[0]);
+
+    await screen.findByLabelText(m.entry.date);
+    expect(screen.getByLabelText(m.entry.date)).toHaveProperty("value", "2026-08-02");
+    expect(screen.getByLabelText(m.entry.account)).toHaveProperty(
+      "value",
+      "Assets:Bank:Yucho",
+    );
+    expect(screen.getByLabelText(m.entry.amount)).toHaveProperty("value", "6890");
+  });
+});
 
 describe("読み方を直す", () => {
   it("摘要にもう一列足すと、行の摘要が変わる", async () => {

@@ -222,6 +222,11 @@ const en = {
     },
     /** 押すと記入フォームへ持っていく。書き足すのはフォームの仕事。 */
     write: "Write",
+    /**
+     * その日の残高を宣言する。beancount の balance はその日の始まりで
+     * 突き合わせるので、日付は明細の翌日になる。
+     */
+    balance: "Balance",
     /** 台帳に同じ日・同じ額がある行。 */
     inLedger: "In the ledger",
     hideImported: "Hide rows already in the ledger",
@@ -535,6 +540,7 @@ const ja: Messages = {
       account: "相手科目",
     },
     write: "記入",
+    balance: "残高",
     inLedger: "台帳にあり",
     hideImported: "台帳にある行を隠す",
     rows: (shown, total) => `${total} 行のうち ${shown} 行`,

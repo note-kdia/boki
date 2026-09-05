@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 
-import { isRealDate, type TransactionDraft } from "../entry/draft";
+import { isRealDate, type BalanceDraft, type TransactionDraft } from "../entry/draft";
 import type { DirectiveJson } from "../ledger/rustledger";
 import { markImported, tallyLedger, type ImportKey } from "./imported";
 import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
@@ -48,6 +48,14 @@ export type ImportedRow = {
   problem?: RowProblem;
   /** 台帳に同じ日・同じ額の posting が既にあるか。 */
   imported: boolean;
+  /**
+   * その日の残高の宣言。残高の列があり、かつその日の最後の行のときだけ付く。
+   *
+   * beancount の `balance` はその日の始まりで突き合わせるので、日付は明細の
+   * 翌日にする。明細の残高はその日が終わったところの額なので、そのまま同じ
+   * 日付で書くと、その日の取引の分だけ食い違う。
+   */
+  balance?: BalanceDraft;
 };
 
 export type RowProblem = "date" | "amount";
@@ -77,7 +85,65 @@ export function convertRows(
     rows.map((row) => row.key),
     tallyLedger(directives, profile.account),
   );
-  return rows.map((row, index) => ({ ...row, imported: marks[index] }));
+  const closing = closingRows(rows, profile);
+  return rows.map((row, index) => ({
+    ...row,
+    imported: marks[index],
+    balance: closing.get(index),
+  }));
+}
+
+/**
+ * 残高を書ける行と、その宣言。
+ *
+ * 一日に何行もあるとき、その日の残高になっているのは最後の一行だけ。どれが
+ * 最後かは明細の並び方で決まるので、日付が下るほど新しいのか古いのかを、
+ * 最初と最後の行から見る。
+ *
+ * 額はそのまま使う。口座から見た残高が書いてある前提で、符号を勝手に返さない
+ * (負債の明細が残高を正で書くことはあるが、どちらの向きかは明細ごとに違う)。
+ */
+function closingRows(
+  rows: readonly ImportedRow[],
+  profile: ImportProfile,
+): Map<number, BalanceDraft> {
+  const column = profile.columns.balance;
+  if (column === undefined) return new Map();
+
+  const dated = rows.filter((row) => row.key !== undefined);
+  const first = dated[0]?.key?.date;
+  const last = dated[dated.length - 1]?.key?.date;
+  const descending = first !== undefined && last !== undefined && first > last;
+
+  const closing = new Map<string, number>();
+  rows.forEach((row, index) => {
+    if (row.key === undefined) return;
+    // 下るほど古い明細では、その日の最初の行がその日の終わりの残高
+    if (descending && closing.has(row.key.date)) return;
+    closing.set(row.key.date, index);
+  });
+
+  const drafts = new Map<number, BalanceDraft>();
+  for (const index of closing.values()) {
+    const row = rows[index];
+    const amount = readNumber(cellOf(row.cells, column, profile), profile);
+    if (amount === undefined || row.key === undefined) continue;
+    drafts.set(index, {
+      type: "balance",
+      date: nextDay(row.key.date),
+      account: profile.account,
+      amount: amount.toString(),
+      currency: row.key.currency,
+    });
+  }
+  return drafts;
+}
+
+/** 翌日。`balance` はその日の始まりで突き合わせるので、一日ずらす。 */
+function nextDay(date: string): string {
+  const at = new Date(`${date}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + 1);
+  return at.toISOString().slice(0, 10);
 }
 
 function convertRow(

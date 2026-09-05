@@ -256,6 +256,60 @@ describe("取り込み済みの行", () => {
   });
 });
 
+describe("残高の宣言", () => {
+  it("その日の最後の行にだけ付き、日付は翌日になる", async () => {
+    const rows = await convert("bank.csv", BANK);
+
+    // beancount の balance はその日の始まりで突き合わせる。明細の残高は
+    // その日が終わったところの額なので、一日ずらさないと食い違う
+    expect(rows.map((row) => row.balance?.date)).toEqual([
+      undefined,
+      "2026-08-02",
+      "2026-08-06",
+      "2026-08-11",
+    ]);
+    expect(rows[1].balance).toEqual({
+      type: "balance",
+      date: "2026-08-02",
+      account: "Assets:Bank:Yucho",
+      amount: "6890",
+      currency: "JPY",
+    });
+  });
+
+  it("日付が下るほど古い明細では、その日の最初の行が終わりの残高", async () => {
+    const rows = convertRows(
+      [
+        ["日付", "金額", "残高"],
+        ["2026/08/02", "-100", "900"],
+        ["2026/08/01", "-200", "1000"],
+        ["2026/08/01", "-300", "1200"],
+      ],
+      {
+        profile: {
+          ...DEFAULT_PROFILE,
+          name: "逆順",
+          account: "Assets:Wallet",
+          columns: { date: 0, amount: { kind: "signed", column: 1 }, description: [], balance: 2 },
+          dateSample: "2026/08/02",
+          currency: "JPY",
+        },
+        rules: [],
+        directives: await directivesOf(),
+        tag: "imported",
+      },
+    );
+
+    expect(rows.map((row) => row.balance?.amount)).toEqual(["900", "1000", undefined]);
+  });
+
+  it("残高の列が無ければ付かない", async () => {
+    const rows = await convert("card.csv", CARD);
+
+    expect(rows.every((row) => row.balance === undefined)).toBe(true);
+  });
+});
+
 describe("読めない行", () => {
   const header = ["日付", "摘要", "金額"];
   const profile: ImportProfile = {

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { TransactionDraft } from "../entry/draft";
+import type { BalanceDraft, TransactionDraft } from "../entry/draft";
 import { collectSuggestions } from "../entry/suggestions";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
@@ -101,7 +101,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   };
 
   /** 記入フォームへ一件持っていく。書き込み先もプロファイルの決めたところに。 */
-  const write = (draft: TransactionDraft) => {
+  const write = (draft: TransactionDraft | BalanceDraft) => {
     navigate("/new", { state: { draft, file: profile?.file } });
   };
 
@@ -262,7 +262,7 @@ function Rows({
   accounts: string[];
   hideImported: boolean;
   onHideImported: (hide: boolean) => void;
-  onWrite: (draft: TransactionDraft) => void;
+  onWrite: (draft: TransactionDraft | BalanceDraft) => void;
   onAddRule: (rule: ImportRule) => Promise<void>;
   m: Messages;
 }) {
@@ -309,6 +309,14 @@ function Rows({
               <td className="cell-number">{row.key?.number ?? ""}</td>
               <td>{row.draft?.postings[1].account ?? ""}</td>
               <td className="import-actions">
+                {row.balance !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => onWrite(row.balance as BalanceDraft)}
+                  >
+                    {m.csvImport.balance}
+                  </button>
+                )}
                 {row.draft !== undefined && (
                   <button type="button" onClick={() => setRuleFor(row.line)}>
                     {m.csvImport.rule}
