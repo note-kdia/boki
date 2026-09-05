@@ -13,9 +13,10 @@ import { DEFAULT_PROFILE, type ImportProfile, type ImportRule } from "./profile"
  * `fixtures/` は手元の三つ (カード・電子マネー・銀行) の形を写したもの。
  * 中身は架空の取引だが、文字コード・改行・引用・前置きの行は本物と同じ。
  *
- * 額は口座から見た符号に畳み、台帳に書くときは相手科目の側に持たせる。口座の
- * 側を空けておくと、手で書いた家計簿と同じ並び (費用が先、払った口座が後) に
- * なり、帳尻は台帳が合わせる。
+ * 額は口座から見た符号に畳み、台帳にはその口座の増減として書く。明細から確定
+ * しているのはそこだけなので、相手科目は額を持たない posting として添える。
+ * 人は科目を選び、要れば posting を足して割る (一度の買い物を費用の科目に
+ * 割る、立て替えを分ける)。
  */
 
 const ACCOUNTS = `2026-01-01 open Liabilities:Card JPY
@@ -104,13 +105,13 @@ describe("カードの明細", () => {
     expect(rows[0].line).toBe(7);
   });
 
-  it("利用は口座から見て負、台帳に書く額は相手科目の側に載る", async () => {
+  it("利用は口座から見て負。その口座の増減として書き、相手科目は額を持たない", async () => {
     const [first] = await convert("card.csv", CARD);
 
     expect(first.key).toEqual({ date: "2026-07-16", number: "-200", currency: "JPY" });
     expect(first.draft?.postings).toEqual([
-      { account: "", amount: "200", currency: "JPY" },
-      { account: "Liabilities:Card", amount: "", currency: "" },
+      { account: "Liabilities:Card", amount: "-200", currency: "JPY" },
+      { account: "", amount: "", currency: "" },
     ]);
   });
 
@@ -183,7 +184,7 @@ describe("銀行の明細", () => {
     const rows = await convert("bank.csv", BANK);
 
     expect(rows[2].key?.number).toBe("10000");
-    expect(rows[2].draft?.postings[0].amount).toBe("-10000");
+    expect(rows[2].draft?.postings[0].amount).toBe("10000");
   });
 });
 
@@ -199,7 +200,7 @@ describe("相手科目の決め方", () => {
     const [first] = await convert("card.csv", CARD, { rules });
 
     expect(first.draft?.payee).toBe("ミホンジハンキ");
-    expect(first.draft?.postings[0].account).toBe("Expenses:Food");
+    expect(first.draft?.postings[1].account).toBe("Expenses:Food");
     expect(first.draft?.tags).toEqual(["imported", "drink"]);
   });
 
@@ -216,8 +217,8 @@ describe("相手科目の決め方", () => {
     const charge = rows[3];
 
     expect(charge.draft?.postings).toEqual([
-      { account: "Assets:Bank:Yucho", amount: "-1000", currency: "JPY" },
-      { account: "Assets:Wallet", amount: "", currency: "" },
+      { account: "Assets:Wallet", amount: "1000", currency: "JPY" },
+      { account: "Assets:Bank:Yucho", amount: "", currency: "" },
     ]);
   });
 
@@ -230,14 +231,14 @@ describe("相手科目の決め方", () => {
     });
 
     // 一件目は人が選び、二件目からはここが埋める
-    expect(rows[0].draft?.postings[0].account).toBe("Expenses:Daily");
+    expect(rows[0].draft?.postings[1].account).toBe("Expenses:Daily");
   });
 
   it("どちらでも決まらなければ空欄のままにして、人に選ばせる", async () => {
     const [first] = await convert("card.csv", CARD);
 
-    expect(first.draft?.postings[0].account).toBe("");
-    expect(first.draft?.postings[0].amount).toBe("200");
+    expect(first.draft?.postings[1]).toEqual({ account: "", amount: "", currency: "" });
+    expect(first.draft?.postings[0].amount).toBe("-200");
   });
 });
 

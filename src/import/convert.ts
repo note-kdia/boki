@@ -12,9 +12,11 @@ import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
  * 手で打ったときと同じ (`validateDraft` → `formatEntry` → `insertEntry` →
  * `addEntry`)。取り込み専用の保存の道は作らない。
  *
- * 金額は CSV に紐づいた口座から見た符号に畳む (出ていくものが負)。台帳に書く
- * ときは、額を相手科目の側に持たせ、口座の側は空けて帳尻を台帳に任せる。
- * 手で書いた家計簿の並び (費用が先、支払った口座が後) と同じ形になる。
+ * 金額は CSV に紐づいた口座から見た符号に畳む (出ていくものが負)。台帳には、
+ * その口座の増減として書く。明細から確定しているのはそこだけで、相手科目の側は
+ * 一つとはかぎらない (一度の買い物を費用の科目に割る、立て替えを分ける)。
+ * 額を持たない相手科目の posting を一つ添え、帳尻は台帳に任せる。人は科目を
+ * 選び、要れば posting を足して割る。
  *
  * 相手科目は ルール → 過去の台帳の同じ支払先 → 空欄 の順に決める。空欄のまま
  * 画面に出し、人がフォームで選ぶ。
@@ -117,10 +119,10 @@ function convertRow(
       narration,
       tags: [tag, ...(outcome?.tags ?? [])].filter(unique),
       links: [],
-      // 額は相手科目の側に持たせ、口座の側は空けて帳尻を台帳に任せる
+      // 確定している口座の増減を先に書き、相手科目は額を持たせずに添える
       postings: [
-        { account, amount: new Decimal(number).negated().toString(), currency },
-        { account: profile.account, amount: "", currency: "" },
+        { account: profile.account, amount: number, currency },
+        { account, amount: "", currency: "" },
       ],
     },
     imported: false,
