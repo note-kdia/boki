@@ -225,6 +225,22 @@ const en = {
       date: "The date could not be read.",
       amount: "The amount could not be read.",
     },
+    /** 相手科目の決め方を、その場で一件だけ書き足す。 */
+    rule: "Rule",
+    rules: "Rules",
+    noRules: "No rules yet. Until then the account is taken from the last entry with the same payee.",
+    ruleWhen: "Description",
+    hows: {
+      contains: "contains",
+      equals: "is",
+      regex: "matches",
+    },
+    ruleAccount: "Account for the other side",
+    /** 一覧に出す一行。語順が言語で変わるので文言側で組む。 */
+    ruleText: (value: string, how: string, account: string) =>
+      `Description ${how} "${value}" → ${account}`,
+    addRule: "Add",
+    removeRule: "Remove",
     /** imports.json に読めない設定がある。既定で動かし、直してもらう。 */
     ignored: (count: number) =>
       count === 1
@@ -516,6 +532,19 @@ const ja: Messages = {
       date: "日付を読めませんでした。",
       amount: "金額を読めませんでした。",
     },
+    rule: "ルール",
+    rules: "ルール",
+    noRules: "ルールはまだありません。相手科目は、同じ支払先で最後に書いた取引から採ります。",
+    ruleWhen: "摘要",
+    hows: {
+      contains: "を含む",
+      equals: "と等しい",
+      regex: "に当てはまる",
+    },
+    ruleAccount: "相手科目",
+    ruleText: (value, how, account) => `摘要が「${value}」${how} → ${account}`,
+    addRule: "足す",
+    removeRule: "消す",
     ignored: (count) => `imports.json に読めない設定が ${count} 件あります。`,
   },
   editor: {

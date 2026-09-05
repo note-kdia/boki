@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -40,22 +40,31 @@ function fixture(name: string): File {
   return new File([new Uint8Array(bytes)], name, { type: "text/csv" });
 }
 
-async function openImport(files: FileMap = LEDGER) {
+let ledgers = 0;
+
+async function openImport(name = `import-test-${ledgers++}`, files: FileMap = LEDGER) {
   render(
     <MemoryRouter initialEntries={["/import"]}>
       <LedgerProvider
-        open={() => openTestLedger({ files, entryPoint: "main.beancount" })}
+        open={() => openTestLedger({ name, files, entryPoint: "main.beancount" })}
       >
         <App />
       </LedgerProvider>
     </MemoryRouter>,
   );
-  await screen.findByLabelText(m.csvImport.drop);
+  // 台帳が組み上がるまで画面は出ない。開き直したときはファイルの名前が出ていて
+  // 投げ込む前の文言では待てないので、投げ込む口そのものが出るのを待つ
+  await waitFor(() => expect(fileField()).not.toBeNull());
+}
+
+function fileField(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>('input[type="file"]');
 }
 
 /** カードの明細を投げ込む。 */
 async function drop(name: string) {
-  const input = screen.getByLabelText(m.csvImport.drop);
+  const input = fileField();
+  if (input === null) throw new Error("The import page has no file field");
   fireEvent.change(input, { target: { files: [fixture(name)] } });
   await screen.findByLabelText(m.csvImport.name);
 }
@@ -81,6 +90,56 @@ async function makeCardProfile() {
 }
 
 beforeEach(() => rememberImport(undefined));
+
+describe("相手科目の決め方", () => {
+  it("ルールを足すと、当たった行の相手科目が埋まる", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    // 自販機の行は三つとも同じ店。一つ書けば、残りも同じ科目になる
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.rule })[0]);
+    fireEvent.change(screen.getByLabelText(m.csvImport.ruleWhen), {
+      target: { value: "ミホンジハンキ" },
+    });
+    fireEvent.change(screen.getByLabelText(m.csvImport.ruleAccount), {
+      target: { value: "Expenses:Food" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.addRule }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Expenses:Food")).toHaveLength(3);
+    });
+  });
+
+  it("プロファイルもルールも台帳に残り、開き直しても使える", async () => {
+    await openImport("import-restart");
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.rule })[0]);
+    fireEvent.change(screen.getByLabelText(m.csvImport.ruleAccount), {
+      target: { value: "Expenses:Food" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.addRule }));
+    const text = m.csvImport.ruleText(
+      "ミホンジハンキ〔飲料自販機",
+      m.csvImport.hows.contains,
+      "Expenses:Food",
+    );
+    await screen.findByText(text);
+
+    // アプリを開き直す。imports.json は台帳ディレクトリにあるので残っている
+    cleanup();
+    await openImport("import-restart");
+
+    await screen.findByText(text);
+    expect(screen.getByLabelText(m.csvImport.profile)).toHaveProperty("value", "カード");
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.removeRule }));
+    await screen.findByText(m.csvImport.noRules);
+  });
+});
 
 describe("カードの明細を取り込む", () => {
   it("読み方を決めると、明細の行が日付の順に並ぶ", async () => {

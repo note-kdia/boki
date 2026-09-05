@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { TransactionDraft } from "../entry/draft";
@@ -14,6 +14,8 @@ import {
   DEFAULT_PROFILE,
   type AmountColumns,
   type ImportProfile,
+  type ImportRule,
+  type RuleMatch,
 } from "./profile";
 import { currentImport, rememberImport } from "./session";
 import { useImportSettings } from "./useImportSettings";
@@ -51,6 +53,10 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const [hideImported, setHideImported] = useState(false);
 
   const { snapshot } = ledger;
+  const accounts = useMemo(
+    () => collectSuggestions(snapshot.directives, snapshot.options).accounts,
+    [snapshot],
+  );
   const profile = settings.profiles.find((entry) => entry.name === session?.profileName);
 
   /** 文字コードと区切りはプロファイルが決めるので、選び直すたびに開き直す。 */
@@ -96,6 +102,19 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const write = (draft: TransactionDraft) => {
     navigate("/new", { state: { draft, file: profile?.file } });
   };
+
+  /**
+   * ルールを一件足す。頭に足すのは、いま足したものが効くようにするため
+   * (当たるのは上から見て最初の一件)。
+   */
+  const addRule = (rule: ImportRule) =>
+    save({ ...settings, rules: [rule, ...settings.rules] }, "add import rule");
+
+  const removeRule = (at: number) =>
+    save(
+      { ...settings, rules: settings.rules.filter((_, index) => index !== at) },
+      "remove import rule",
+    );
 
   return (
     <section className="import">
@@ -144,13 +163,18 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
       )}
 
       {profile !== undefined && !creating && (
-        <Rows
-          rows={rows}
-          hideImported={hideImported}
-          onHideImported={setHideImported}
-          onWrite={write}
-          m={m}
-        />
+        <>
+          <Rows
+            rows={rows}
+            accounts={accounts}
+            hideImported={hideImported}
+            onHideImported={setHideImported}
+            onWrite={write}
+            onAddRule={addRule}
+            m={m}
+          />
+          <Rules rules={settings.rules} onRemove={removeRule} m={m} />
+        </>
       )}
     </section>
   );
@@ -191,18 +215,24 @@ function FileField({
 /** 明細の行。日付の早い順に出す (台帳に書く順と同じ)。 */
 function Rows({
   rows,
+  accounts,
   hideImported,
   onHideImported,
   onWrite,
+  onAddRule,
   m,
 }: {
   rows: ImportedRow[];
+  accounts: string[];
   hideImported: boolean;
   onHideImported: (hide: boolean) => void;
   onWrite: (draft: TransactionDraft) => void;
+  onAddRule: (rule: ImportRule) => Promise<void>;
   m: Messages;
 }) {
   const shown = hideImported ? rows.filter((row) => !row.imported) : rows;
+  // ルールを書いている行。一度に一件だけ開く
+  const [ruleFor, setRuleFor] = useState<number | undefined>(undefined);
 
   if (rows.length === 0) return <p className="notice">{m.csvImport.empty}</p>;
 
@@ -231,7 +261,8 @@ function Rows({
         </thead>
         <tbody>
           {shown.map((row) => (
-            <tr key={row.line} data-imported={row.imported}>
+            <Fragment key={row.line}>
+            <tr data-imported={row.imported}>
               <td>{row.draft?.date ?? ""}</td>
               <td>
                 {row.draft?.narration ?? row.cells.join(" ")}
@@ -241,7 +272,12 @@ function Rows({
               </td>
               <td className="cell-number">{row.key?.number ?? ""}</td>
               <td>{row.draft?.postings[1].account ?? ""}</td>
-              <td>
+              <td className="import-actions">
+                {row.draft !== undefined && (
+                  <button type="button" onClick={() => setRuleFor(row.line)}>
+                    {m.csvImport.rule}
+                  </button>
+                )}
                 {row.imported ? (
                   <span className="import-mark">{m.csvImport.inLedger}</span>
                 ) : (
@@ -253,10 +289,144 @@ function Rows({
                 )}
               </td>
             </tr>
+            {ruleFor === row.line && row.draft !== undefined && (
+              <tr>
+                <td colSpan={5}>
+                  <RuleForm
+                    narration={row.draft.narration}
+                    account={row.draft.postings[1].account}
+                    accounts={accounts}
+                    m={m}
+                    onCancel={() => setRuleFor(undefined)}
+                    onAdd={async (rule) => {
+                      await onAddRule(rule);
+                      setRuleFor(undefined);
+                    }}
+                  />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </>
+  );
+}
+
+/**
+ * 相手科目の決め方を一件書き足す。
+ *
+ * 最初から書くものではなく、当たらなかった行を見ながら足す。摘要は行のものを
+ * 初期値にして、店ごとに揺れる部分 (店舗名や伝票番号) を人が削る。
+ */
+function RuleForm({
+  narration,
+  account,
+  accounts,
+  m,
+  onAdd,
+  onCancel,
+}: {
+  narration: string;
+  account: string;
+  accounts: string[];
+  m: Messages;
+  onAdd: (rule: ImportRule) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [how, setHow] = useState<RuleMatch>("contains");
+  const [value, setValue] = useState(narration);
+  const [chosen, setChosen] = useState(account);
+
+  return (
+    <form
+      className="import-rule"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (value.trim() === "" || chosen === "") return;
+        void onAdd({
+          when: [{ field: "description", how, value: value.trim() }],
+          then: { account: chosen },
+        });
+      }}
+    >
+      <span>{m.csvImport.ruleWhen}</span>
+      <select
+        aria-label={m.csvImport.rule}
+        value={how}
+        onChange={(event) => setHow(event.target.value as RuleMatch)}
+      >
+        {(["contains", "equals", "regex"] as const).map((kind) => (
+          <option key={kind} value={kind}>
+            {m.csvImport.hows[kind]}
+          </option>
+        ))}
+      </select>
+      <input
+        aria-label={m.csvImport.ruleWhen}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+      />
+      <span>{m.csvImport.ruleAccount}</span>
+      <select
+        aria-label={m.csvImport.ruleAccount}
+        value={chosen}
+        onChange={(event) => setChosen(event.target.value)}
+      >
+        <option value="" />
+        {accounts.map((entry) => (
+          <option key={entry} value={entry}>
+            {entry}
+          </option>
+        ))}
+      </select>
+      <button type="submit">{m.csvImport.addRule}</button>
+      <button type="button" onClick={onCancel}>
+        {m.csvImport.cancel}
+      </button>
+    </form>
+  );
+}
+
+/** いま効いているルール。上にあるものから当たる。 */
+function Rules({
+  rules,
+  onRemove,
+  m,
+}: {
+  rules: readonly ImportRule[];
+  onRemove: (at: number) => Promise<void>;
+  m: Messages;
+}) {
+  return (
+    <section className="import-rules">
+      <h2>{m.csvImport.rules}</h2>
+      {rules.length === 0 ? (
+        <p className="hint">{m.csvImport.noRules}</p>
+      ) : (
+        <ul>
+          {rules.map((rule, index) => (
+            <li key={index}>
+              <span>
+                {rule.when
+                  .map((condition) =>
+                    m.csvImport.ruleText(
+                      condition.value,
+                      m.csvImport.hows[condition.how],
+                      rule.then.account ?? "",
+                    ),
+                  )
+                  .join(" / ")}
+              </span>
+              <button type="button" onClick={() => void onRemove(index)}>
+                {m.csvImport.removeRule}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
