@@ -61,6 +61,18 @@ export type LedgerContextValue = {
     character: number,
   ): Promise<EditorCompletionResult>;
   /**
+   * 台帳のテキストではない、台帳ディレクトリの付属ファイル (`imports.json`)。
+   *
+   * 台帳は組み直さない。rustledger には渡らないファイルなので、組み直しても
+   * 何も変わらない。書けば履歴の一こまにはなり、台帳と一緒に clone した先にも
+   * 付いてくる。
+   */
+  sidecar: {
+    /** 無ければ undefined。まだ一度も書いていない、は普通の状態。 */
+    read(path: string): Promise<string | undefined>;
+    write(path: string, content: string, note: string): Promise<void>;
+  };
+  /**
    * この端末にある台帳と、その切り替え。台帳を選ぶことは、台帳を開き直すこと。
    */
   ledgers: {

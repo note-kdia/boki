@@ -231,6 +231,53 @@ function formFrom(
 }
 
 /**
+ * 取り込み画面から渡ってきた、明細一行分の記入。
+ *
+ * 渡すのはこちらの画面同士だが、履歴に残る値なので (リロードでも戻ってくる)
+ * 素性を確かめてから使う。確かめるのは形だけで、中身の正しさは
+ * `validateDraft` がいつもどおり見る。
+ */
+function carriedDraft(state: unknown): TransactionDraft | undefined {
+  if (typeof state !== "object" || state === null) return undefined;
+  const carried = (state as { draft?: unknown }).draft;
+  if (typeof carried !== "object" || carried === null) return undefined;
+  const { type, date, postings } = carried as {
+    type?: unknown;
+    date?: unknown;
+    postings?: unknown;
+  };
+  if (type !== "transaction" || typeof date !== "string") return undefined;
+  return Array.isArray(postings) ? (carried as TransactionDraft) : undefined;
+}
+
+/** 取り込み画面が決めた書き込み先 (プロファイルの `file`)。 */
+function carriedFile(state: unknown): string | undefined {
+  if (typeof state !== "object" || state === null) return undefined;
+  const file = (state as { file?: unknown }).file;
+  return typeof file === "string" && file !== "" ? file : undefined;
+}
+
+/**
+ * 明細一行分の記入を、フォームの状態に写す。
+ *
+ * 額を持つのは明細に紐づいた口座の posting で、相手科目の側は空で来る。
+ * 打ち足せるように、写した明細の下に空行を一つ置くのは複製と同じ。
+ */
+function formFromDraft(draft: TransactionDraft, currency: string): FormState {
+  return {
+    ...initialForm(currency),
+    kind: "transaction",
+    date: draft.date,
+    flag: draft.flag,
+    payee: draft.payee,
+    narration: draft.narration,
+    tags: draft.tags.join(" "),
+    links: draft.links.join(" "),
+    postings: [...draft.postings, emptyPosting()],
+  };
+}
+
+/**
  * 仕訳帳の窓から渡ってきた、複製したい directive。
  *
  * 渡すのはこちらの画面同士なので形は分かっているが、履歴に残る値なので
@@ -335,16 +382,23 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
     [files, snapshot],
   );
 
-  // 仕訳帳から「複製」で来たときは、その記入を写した状態から始める
-  const carried = duplicated(useLocation().state);
+  // 仕訳帳から「複製」で、取り込み画面から「記入」で来たときは、その記入を
+  // 写した状態から始める
+  const location = useLocation();
+  const carried = duplicated(location.state);
+  const fromImport = carriedDraft(location.state);
   const [form, setForm] = useState(() => {
     const currency = suggestions.currencies[0] ?? "";
+    if (fromImport !== undefined) return formFromDraft(fromImport, currency);
     return (
       (carried === undefined ? undefined : formFrom(carried, currency)) ??
       initialForm(currency)
     );
   });
-  const [chosen, setChosen] = useState(() => readLocal(TARGET_KEY));
+  // 取り込みのプロファイルが書き込み先を決めていれば、それを選んだ状態で始める
+  const [chosen, setChosen] = useState(
+    () => carriedFile(location.state) ?? readLocal(TARGET_KEY),
+  );
   // 保存しても欄を空けず、日付から打ち直す。同じような記入を続けて打つとき用
   const [keep, setKeep] = useState(() => readLocal(KEEP_KEY) === "on");
   // 打っている最中に赤くしない。触り終えた欄と、保存を押したあとだけ見せる。

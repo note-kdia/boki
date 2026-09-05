@@ -9,6 +9,7 @@ import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
 import { EditorPage } from "./editor/EditorPage";
 import { EntryFormPage } from "./entry/EntryFormPage";
+import { ImportPage } from "./import/ImportPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
 import { GitPage } from "./git/GitPage";
 import { SyncBar } from "./git/SyncBar";
@@ -49,6 +50,7 @@ export function App() {
         </div>
         <div className="nav-group">
           <NavLink to="/new">{m.nav.newEntry}</NavLink>
+          <NavLink to="/import">{m.nav.csvImport}</NavLink>
           <NavLink to="/editor">{m.nav.editor}</NavLink>
           <NavLink to="/errors">
             {m.nav.errors}
@@ -86,6 +88,7 @@ export function App() {
           <Route path="/balance-sheet" element={<BalanceSheetPage />} />
           <Route path="/income-statement" element={<IncomeStatementPage />} />
           <Route path="/new" element={<EntryFormPage />} />
+          <Route path="/import" element={<ImportPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
           <Route path="/git" element={<GitPage />} />

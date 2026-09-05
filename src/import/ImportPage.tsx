@@ -1,0 +1,516 @@
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import type { TransactionDraft } from "../entry/draft";
+import { collectSuggestions } from "../entry/suggestions";
+import { includedFiles } from "../ledger/includedFiles";
+import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import type { Messages } from "../ui/messages";
+import { useMessages } from "../ui/useMessages";
+import { convertRows, type ImportedRow } from "./convert";
+import { decodeCsv, guessEncoding, parseCsv, type CsvEncoding } from "./csv";
+import {
+  DEFAULT_IMPORT_TAG,
+  DEFAULT_PROFILE,
+  type AmountColumns,
+  type ImportProfile,
+} from "./profile";
+import { currentImport, rememberImport } from "./session";
+import { useImportSettings } from "./useImportSettings";
+
+/**
+ * 明細 CSV を取り込む画面。
+ *
+ * 三つしかない。ファイルを投げ込む、どのプロファイルで読むかを決める、行を
+ * 一覧する。行を押すと記入フォームへ持っていき、そこから先は手で打ったときと
+ * 同じ道を通る。この画面には金額や科目を直す欄を作らない。同じものを二つ持つと
+ * 必ずずれるし、フォームのほうが候補入力を持っていて打ちやすい。
+ *
+ * 台帳に入れた行は、戻ってきたときに「台帳にあり」に変わる。判定は台帳の
+ * テキストから毎回導くので、この画面は何も覚えない。
+ */
+
+type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
+
+export function ImportPage() {
+  const { state } = useLedger();
+  const m = useMessages();
+
+  if (state.status === "loading") return <p className="notice">{m.status.loading}</p>;
+  if (state.status === "failed") return <p className="notice error">{state.message}</p>;
+
+  return <Import ledger={state} />;
+}
+
+function Import({ ledger }: { ledger: ReadyLedger }) {
+  const { settings, ignored, save } = useImportSettings();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const [session, setSession] = useState(currentImport());
+  const [creating, setCreating] = useState(false);
+  const [hideImported, setHideImported] = useState(false);
+
+  const { snapshot } = ledger;
+  const profile = settings.profiles.find((entry) => entry.name === session?.profileName);
+
+  /** 文字コードと区切りはプロファイルが決めるので、選び直すたびに開き直す。 */
+  const table = useMemo(() => {
+    if (session === undefined) return [];
+    const encoding = profile?.encoding ?? guessEncoding(session.bytes);
+    return parseCsv(decodeCsv(session.bytes, encoding), profile?.delimiter ?? ",");
+  }, [session, profile]);
+
+  const rows = useMemo(() => {
+    if (profile === undefined) return [];
+    return byDate(
+      convertRows(table, {
+        profile,
+        rules: settings.rules,
+        directives: snapshot.directives,
+        tag: DEFAULT_IMPORT_TAG,
+      }),
+    );
+  }, [table, profile, settings.rules, snapshot]);
+
+  const start = async (file: File) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const next = {
+      fileName: file.name,
+      bytes,
+      // 前に使ったプロファイルがあれば、そのまま読む
+      profileName: session?.profileName ?? settings.profiles[0]?.name ?? "",
+    };
+    rememberImport(next);
+    setSession(next);
+    setCreating(settings.profiles.length === 0);
+  };
+
+  const choose = (profileName: string) => {
+    if (session === undefined) return;
+    const next = { ...session, profileName };
+    rememberImport(next);
+    setSession(next);
+  };
+
+  /** 記入フォームへ一件持っていく。書き込み先もプロファイルの決めたところに。 */
+  const write = (draft: TransactionDraft) => {
+    navigate("/new", { state: { draft, file: profile?.file } });
+  };
+
+  return (
+    <section className="import">
+      <FileField fileName={session?.fileName} onFile={start} m={m} />
+
+      {ignored.length > 0 && <p className="notice error">{m.csvImport.ignored(ignored.length)}</p>}
+
+      {session !== undefined && (
+        <div className="import-profile-bar">
+          <label>
+            {m.csvImport.profile}
+            <select
+              value={creating ? "" : (profile?.name ?? "")}
+              onChange={(event) => {
+                setCreating(event.target.value === "");
+                choose(event.target.value);
+              }}
+            >
+              {settings.profiles.map((entry) => (
+                <option key={entry.name} value={entry.name}>
+                  {entry.name}
+                </option>
+              ))}
+              <option value="">{m.csvImport.newProfile}</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {session !== undefined && creating && (
+        <ProfileForm
+          table={table}
+          bytes={session.bytes}
+          ledger={ledger}
+          m={m}
+          onCancel={settings.profiles.length === 0 ? undefined : () => setCreating(false)}
+          onCreate={async (made) => {
+            await save(
+              { ...settings, profiles: [...settings.profiles, made] },
+              `add import profile ${made.name}`,
+            );
+            setCreating(false);
+            choose(made.name);
+          }}
+        />
+      )}
+
+      {profile !== undefined && !creating && (
+        <Rows
+          rows={rows}
+          hideImported={hideImported}
+          onHideImported={setHideImported}
+          onWrite={write}
+          m={m}
+        />
+      )}
+    </section>
+  );
+}
+
+function FileField({
+  fileName,
+  onFile,
+  m,
+}: {
+  fileName: string | undefined;
+  onFile: (file: File) => Promise<void>;
+  m: Messages;
+}) {
+  return (
+    <label
+      className="import-drop"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const [file] = event.dataTransfer.files;
+        if (file !== undefined) void onFile(file);
+      }}
+    >
+      <span>{fileName ?? m.csvImport.drop}</span>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        onChange={(event) => {
+          const [file] = event.target.files ?? [];
+          if (file !== undefined) void onFile(file);
+        }}
+      />
+    </label>
+  );
+}
+
+/** 明細の行。日付の早い順に出す (台帳に書く順と同じ)。 */
+function Rows({
+  rows,
+  hideImported,
+  onHideImported,
+  onWrite,
+  m,
+}: {
+  rows: ImportedRow[];
+  hideImported: boolean;
+  onHideImported: (hide: boolean) => void;
+  onWrite: (draft: TransactionDraft) => void;
+  m: Messages;
+}) {
+  const shown = hideImported ? rows.filter((row) => !row.imported) : rows;
+
+  if (rows.length === 0) return <p className="notice">{m.csvImport.empty}</p>;
+
+  return (
+    <>
+      <div className="import-bar">
+        <label>
+          <input
+            type="checkbox"
+            checked={hideImported}
+            onChange={(event) => onHideImported(event.target.checked)}
+          />
+          {m.csvImport.hideImported}
+        </label>
+        <span className="count">{m.csvImport.rows(shown.length, rows.length)}</span>
+      </div>
+      <table className="import-rows">
+        <thead>
+          <tr>
+            <th>{m.csvImport.columns.date}</th>
+            <th>{m.csvImport.columns.description}</th>
+            <th className="cell-number">{m.csvImport.columns.amount}</th>
+            <th>{m.csvImport.columns.account}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row) => (
+            <tr key={row.line} data-imported={row.imported}>
+              <td>{row.draft?.date ?? ""}</td>
+              <td>
+                {row.draft?.narration ?? row.cells.join(" ")}
+                {row.problem !== undefined && (
+                  <span className="import-problem">{m.csvImport.problems[row.problem]}</span>
+                )}
+              </td>
+              <td className="cell-number">{row.key?.number ?? ""}</td>
+              <td>{row.draft?.postings[1].account ?? ""}</td>
+              <td>
+                {row.imported ? (
+                  <span className="import-mark">{m.csvImport.inLedger}</span>
+                ) : (
+                  row.draft !== undefined && (
+                    <button type="button" onClick={() => onWrite(row.draft as TransactionDraft)}>
+                      {m.csvImport.write}
+                    </button>
+                  )
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** 列の使い道。見出しの列ごとにこれを選ぶと、プロファイルが決まる。 */
+const ROLES = [
+  "none",
+  "date",
+  "description",
+  "payee",
+  "amount",
+  "outflow",
+  "inflow",
+  "currency",
+  "balance",
+] as const;
+
+type Role = (typeof ROLES)[number];
+
+/**
+ * 新しいプロファイルを作る。
+ *
+ * 列の割り当ては、見出しの列を並べて一つずつ何として読むかを選ぶ形にする。
+ * 金額の列がどう分かれているか (符号つき一列、支出だけの一列、入金と出金の
+ * 二列) も、選んだ役割から決まるので、別に聞かない。
+ */
+function ProfileForm({
+  table,
+  bytes,
+  ledger,
+  m,
+  onCreate,
+  onCancel,
+}: {
+  table: string[][];
+  bytes: Uint8Array;
+  ledger: ReadyLedger;
+  m: Messages;
+  onCreate: (profile: ImportProfile) => Promise<void>;
+  onCancel: (() => void) | undefined;
+}) {
+  const { snapshot, files } = ledger;
+  const suggestions = useMemo(
+    () => collectSuggestions(snapshot.directives, snapshot.options),
+    [snapshot],
+  );
+  const candidates = useMemo(
+    () => includedFiles(files, snapshot.entryPoint),
+    [files, snapshot],
+  );
+
+  const [name, setName] = useState("");
+  const [account, setAccount] = useState("");
+  const [encoding, setEncoding] = useState<CsvEncoding>(() => guessEncoding(bytes));
+  const [skip, setSkip] = useState(0);
+  const [currency, setCurrency] = useState(suggestions.currencies[0] ?? "");
+  const [file, setFile] = useState("");
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [problem, setProblem] = useState<string | undefined>(undefined);
+
+  const header = table[skip] ?? [];
+  const sample = table[skip + 1] ?? [];
+  const roleOf = (column: number): Role => roles[column] ?? "none";
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const made = buildProfile({ name, account, encoding, skip, currency, file, roles, table });
+    if (typeof made === "string") {
+      setProblem(m.csvImport[made]);
+      return;
+    }
+    setProblem(undefined);
+    void onCreate(made);
+  };
+
+  return (
+    <form className="entry-form import-profile" onSubmit={submit}>
+      <div className="import-profile-fields">
+        <label>
+          {m.csvImport.name}
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <label>
+          {m.csvImport.account}
+          <select value={account} onChange={(event) => setAccount(event.target.value)}>
+            <option value="" />
+            {suggestions.accounts.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {m.csvImport.encoding}
+          <select
+            value={encoding}
+            onChange={(event) => setEncoding(event.target.value as CsvEncoding)}
+          >
+            <option value="utf-8">UTF-8</option>
+            <option value="shift_jis">Shift_JIS</option>
+          </select>
+        </label>
+        <label>
+          {m.csvImport.skip}
+          <input
+            type="number"
+            min={0}
+            value={skip}
+            onChange={(event) => setSkip(Math.max(0, Number(event.target.value)))}
+          />
+        </label>
+        <label>
+          {m.csvImport.currency}
+          <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            {suggestions.currencies.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {m.csvImport.writeTo}
+          <select value={file} onChange={(event) => setFile(event.target.value)}>
+            <option value="" />
+            {candidates.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <table className="import-columns">
+        <thead>
+          <tr>
+            <th>{m.csvImport.column}</th>
+            <th>{m.csvImport.role}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {header.map((title, column) => (
+            <tr key={column}>
+              <td>
+                <span className="import-column-name">{title}</span>
+                <span className="import-column-sample">{sample[column] ?? ""}</span>
+              </td>
+              <td>
+                <select
+                  aria-label={title}
+                  value={roleOf(column)}
+                  onChange={(event) =>
+                    setRoles((current) => {
+                      const next = [...current];
+                      while (next.length < header.length) next.push("none");
+                      next[column] = event.target.value as Role;
+                      return next;
+                    })
+                  }
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {m.csvImport.roles[role]}
+                    </option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {problem !== undefined && <p className="notice error">{problem}</p>}
+
+      <div className="entry-bar">
+        <button type="submit">{m.csvImport.create}</button>
+        {onCancel !== undefined && (
+          <button type="button" onClick={onCancel}>
+            {m.csvImport.cancel}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+type ProfileFields = {
+  name: string;
+  account: string;
+  encoding: CsvEncoding;
+  skip: number;
+  currency: string;
+  file: string;
+  roles: Role[];
+  table: string[][];
+};
+
+/** 選んだ役割からプロファイルを組む。足りなければ、どこが足りないかを返す。 */
+function buildProfile(
+  fields: ProfileFields,
+): ImportProfile | "needName" | "needAccount" | "needDate" | "needAmount" {
+  const { name, account, encoding, skip, currency, file, roles, table } = fields;
+  if (name.trim() === "") return "needName";
+  if (account === "") return "needAccount";
+
+  const columnsOf = (role: Role) =>
+    roles.flatMap((found, column) => (found === role ? [column] : []));
+  const [date] = columnsOf("date");
+  if (date === undefined) return "needDate";
+
+  const amount = amountColumns(columnsOf);
+  if (amount === undefined) return "needAmount";
+
+  return {
+    ...DEFAULT_PROFILE,
+    name: name.trim(),
+    account,
+    encoding,
+    skip,
+    currency,
+    file,
+    columns: {
+      date,
+      amount,
+      description: columnsOf("description"),
+      payee: columnsOf("payee")[0],
+      currency: columnsOf("currency")[0],
+      balance: columnsOf("balance")[0],
+    },
+    // 日付の見本は、明細の最初の行のその列。人に打たせない
+    dateSample: table[skip + 1]?.[date] ?? "",
+    // 空欄の代わりに `-` を置く明細がある。見えている値から決める
+    empty: table.slice(skip + 1).some((row) => row.includes("-")) ? "-" : "",
+  };
+}
+
+function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | undefined {
+  const [signed] = columnsOf("amount");
+  const [inflow] = columnsOf("inflow");
+  const [outflow] = columnsOf("outflow");
+
+  if (inflow !== undefined && outflow !== undefined) return { kind: "pair", inflow, outflow };
+  if (signed !== undefined) return { kind: "signed", column: signed };
+  if (outflow !== undefined) return { kind: "outflow", column: outflow };
+  if (inflow !== undefined) return { kind: "inflow", column: inflow };
+  return undefined;
+}
+
+/** 日付の早い順。読めなかった行は末尾にまとめる。 */
+function byDate(rows: ImportedRow[]): ImportedRow[] {
+  return [...rows].sort((left, right) => {
+    const here = left.draft?.date ?? "9999-12-31";
+    const there = right.draft?.date ?? "9999-12-31";
+    return here === there ? left.line - right.line : here.localeCompare(there);
+  });
+}

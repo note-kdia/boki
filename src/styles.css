@@ -2093,3 +2093,92 @@ button.row-rest {
 .history-item button {
   flex: none;
 }
+
+/* 取り込み画面。明細を投げ込み、行を一つずつ記入フォームへ送る。 */
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.import-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.import-drop:hover {
+  border-color: var(--accent);
+}
+
+.import-profile-bar,
+.import-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.import-profile-bar label,
+.import-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.import-profile-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.import-columns,
+.import-rows {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.import-columns th,
+.import-rows th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding: 0.3rem 0.5rem;
+}
+
+.import-columns td,
+.import-rows td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--line-faint, var(--line));
+  vertical-align: baseline;
+}
+
+.import-rows .cell-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-rows tr[data-imported="true"] {
+  color: var(--muted);
+}
+
+.import-column-name {
+  display: block;
+}
+
+.import-column-sample,
+.import-problem,
+.import-mark {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.import-problem {
+  margin-left: 0.5rem;
+}

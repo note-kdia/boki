@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   adoptEntryPoint,
@@ -83,6 +83,33 @@ export function LedgerProvider({
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
   const repository = useRef<GitOps | undefined>(undefined);
+  const sideFiles = useRef<LedgerContextValue["sidecar"] | undefined>(undefined);
+
+  /**
+   * 付属ファイルの口。中身は ref しか見ないので、一度作ったら変わらない。
+   * 画面側がこれを effect の依存に置けるよう、識別子を保つ。
+   */
+  const sidecar = useMemo<LedgerContextValue["sidecar"]>(
+    () => ({
+      read: async (path) => {
+        const io = sideFiles.current;
+        // 台帳を開く前に読むことはできない。まだ何も書いていない状態と同じには
+        // 扱わない (書いてあるものを空と見て上書きしないため)
+        if (io === undefined) {
+          throw new Error("The ledger is not loaded yet, so its files cannot be read");
+        }
+        return await io.read(path);
+      },
+      write: async (path, content, note) => {
+        const io = sideFiles.current;
+        if (io === undefined) {
+          throw new Error("The ledger is not loaded yet, so its files cannot be written");
+        }
+        await io.write(path, content, note);
+      },
+    }),
+    [],
+  );
 
   // 登録簿を開くのは一度だけ。ここで「いまどれを開くか」が決まる。
   useEffect(() => {
@@ -160,6 +187,10 @@ export function LedgerProvider({
       suggest.current = (source, line, character) =>
         client.complete(source, line, character);
       ask.current = (queryString) => client.query(queryString);
+      sideFiles.current = {
+        read: async (path) => (await files.read(path))?.content,
+        write: (path, content, note) => files.write(path, content, note),
+      };
 
       /**
        * 左の柱に出す進み遅れを読み直す。見せるためだけのものなので、読めなく
@@ -255,6 +286,7 @@ export function LedgerProvider({
       inspect.current = undefined;
       suggest.current = undefined;
       ask.current = undefined;
+      sideFiles.current = undefined;
       void started
         .then((scheduler) => scheduler.cancel())
         // 開けたものは、読み込みに失敗していても閉じる
@@ -386,6 +418,7 @@ export function LedgerProvider({
           }
           return await list(source, line, character);
         },
+        sidecar,
         git: {
           tracking,
           status: () => loaded().status(),

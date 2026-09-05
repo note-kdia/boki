@@ -12,6 +12,14 @@ import type { CsvEncoding } from "./csv";
  * かったものは黙って捨てずに `ignored` として返す (`boki.json` と同じ構え)。
  */
 
+/**
+ * 取り込んだ取引に付けるタグ。
+ *
+ * これが付いていれば、仕訳帳で機械が書いたものだけを絞れる。判定には使わない
+ * (`imported.ts`)。将来 boki-option の `import_tag` で変えられるようにする。
+ */
+export const DEFAULT_IMPORT_TAG = "imported";
+
 /** 台帳ディレクトリに置くファイル名。 */
 export const IMPORTS_FILE = "imports.json";
 
