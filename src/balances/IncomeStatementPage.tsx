@@ -5,6 +5,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
+import { monthRange } from "./monthRange";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
@@ -62,6 +63,22 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     setParams(next, { replace: true });
   };
 
+  // 期間を空にすると台帳の全部が出る。予測を含めるかどうかは期間の話ではないので残す
+  const clearPeriod = () => {
+    const next = new URLSearchParams(params);
+    next.delete("from");
+    next.delete("to");
+    setParams(next, { replace: true });
+  };
+
+  const setPeriod = (offset: number) => {
+    const { from: start, to: end } = monthRange(new Date(), offset);
+    const next = new URLSearchParams(params);
+    next.set("from", start);
+    next.set("to", end);
+    setParams(next, { replace: true });
+  };
+
   return (
     <>
       <form className="filters" onSubmit={(event) => event.preventDefault()}>
@@ -81,6 +98,18 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             onChange={(event) => update("to", event.target.value)}
           />
         </label>
+        <button type="button" onClick={() => setPeriod(1)}>
+          {m.statement.lastMonth}
+        </button>
+        <button type="button" onClick={() => setPeriod(0)}>
+          {m.statement.thisMonth}
+        </button>
+        <button type="button" onClick={clearPeriod}>
+          {m.statement.clear}
+        </button>
+      </form>
+
+      <div className="toggles">
         <ForecastToggle
           on={includeForecast}
           label={m.statement.includeForecast}
@@ -91,7 +120,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             setParams(params2, { replace: true });
           }}
         />
-      </form>
+      </div>
 
       <StatementNotices errors={errors} failure={failure} />
 

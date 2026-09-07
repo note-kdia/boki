@@ -99,10 +99,17 @@ const en = {
     /** 締めの一行。貸借対照表は 資産 − 負債、損益計算書は 収入 − 費用。 */
     net: "Net",
     empty: "Nothing recorded in this period.",
+    /** 日付の欄を空にする。台帳の全部が出る。 */
+    clear: "Clear",
+    /** 貸借対照表の時点を、その日にする。 */
+    today: "Today",
+    /** よく見る期間を、開始・終了に入れる近道。 */
+    thisMonth: "This month",
+    lastMonth: "Last month",
     /** メイン通貨 (operating_currency) 以外を集める桁の名前。 */
     otherCurrencies: "Other",
     /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
-    includeForecast: "Include forecasts",
+    includeForecast: "Forecasts",
   },
   entry: {
     kind: "Kind",
@@ -491,8 +498,12 @@ const ja: Messages = {
     to: "終了",
     net: "計",
     empty: "この期間の記録はありません。",
+    clear: "クリア",
+    today: "今日",
+    thisMonth: "今月",
+    lastMonth: "先月",
     otherCurrencies: "その他",
-    includeForecast: "予測取引を含める",
+    includeForecast: "予測取引",
   },
   entry: {
     kind: "種別",

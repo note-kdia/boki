@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -264,5 +264,82 @@ option "name_expenses" "費用"
       "費用 4200",
       "食費 4200",
     ]);
+  });
+});
+
+describe("よく見る期間を、ボタンで入れる", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 一月の半ばに、その月の損益を見にきたところ。台帳を開いたあとで時計を止める */
+  const atMidJanuary = () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2025, 0, 15, 10, 0));
+  };
+
+  it("今月を押すと、開始・終了に今月の初日と末日が入る", async () => {
+    await openIncomeStatement("/income-statement");
+    atMidJanuary();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.thisMonth }),
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(
+      "2025-01-01",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("終了").value).toBe(
+      "2025-01-31",
+    );
+    await waitFor(async () => {
+      // 十二月の買い物は入らず、一月の記録だけが並ぶ
+      expect(await listedRows()).toEqual([
+        "Income 320000",
+        "Salary 320000",
+        "Expenses 89980",
+        "Food 4980",
+        "Groceries 4200",
+        "Rent 85000",
+      ]);
+    });
+  });
+
+  it("クリアを押すと、開始・終了が空になり、台帳の全部が出る", async () => {
+    await openIncomeStatement();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.clear }),
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("終了").value).toBe("");
+    await waitFor(async () => {
+      // 十二月の買い物も一月の記録も、まとめて並ぶ
+      expect(await listedRows()).toContain("Groceries 7200");
+    });
+  });
+
+  it("先月を押すと、前の月の期間になる", async () => {
+    await openIncomeStatement("/income-statement");
+    atMidJanuary();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.lastMonth }),
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(
+      "2024-12-01",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("終了").value).toBe(
+      "2024-12-31",
+    );
+    await waitFor(async () => {
+      expect(await listedRows()).toEqual([
+        "Expenses 3000",
+        "Food 3000",
+        "Groceries 3000",
+      ]);
+    });
   });
 });

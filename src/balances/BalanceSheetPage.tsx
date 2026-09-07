@@ -5,6 +5,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
+import { isoDate } from "./monthRange";
 import { balanceSheet } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
@@ -56,6 +57,13 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
       ? undefined
       : balanceSheet(rows, ledger.snapshot.accountRoots);
 
+  const update = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === "") next.delete("to");
+    else next.set("to", value);
+    setParams(next, { replace: true });
+  };
+
   return (
     <>
       <form className="filters" onSubmit={(event) => event.preventDefault()}>
@@ -64,14 +72,18 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
           <input
             type="date"
             value={to}
-            onChange={(event) => {
-              const next = new URLSearchParams(params);
-              if (event.target.value === "") next.delete("to");
-              else next.set("to", event.target.value);
-              setParams(next, { replace: true });
-            }}
+            onChange={(event) => update(event.target.value)}
           />
         </label>
+        <button type="button" onClick={() => update(isoDate(new Date()))}>
+          {m.statement.today}
+        </button>
+        <button type="button" onClick={() => update("")}>
+          {m.statement.clear}
+        </button>
+      </form>
+
+      <div className="toggles">
         <ForecastToggle
           on={includeForecast}
           label={m.statement.includeForecast}
@@ -82,7 +94,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             setParams(params2, { replace: true });
           }}
         />
-      </form>
+      </div>
 
       <StatementNotices errors={errors} failure={failure} />
 

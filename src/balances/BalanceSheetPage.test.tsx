@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -253,5 +253,44 @@ describe("集計から明細へ降りる", () => {
     // 残高は累計なので、明細も期間で切らない
     expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe("");
     expect(screen.getByText("食料品 (カード払い)")).toBeTruthy();
+  });
+});
+
+describe("時点をボタンで入れる", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("今日を押すと、時点が今日になる", async () => {
+    await openBalanceSheet("/balance-sheet");
+    // 台帳を開いたあとで時計を止める (開く前に止めると読み込みが進まない)
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2025, 1, 3, 9, 0));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.today }),
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe(
+      "2025-02-03",
+    );
+    await waitFor(async () => {
+      // 二月に入ってからの記録は無いので、一月末までの残高がそのまま出る
+      expect(await listedRows()).toContain("Yucho 635000");
+    });
+  });
+
+  it("クリアを押すと、時点が空になる", async () => {
+    await openBalanceSheet();
+    await listedRows();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.clear }),
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe("");
+    await waitFor(async () => {
+      expect(await listedRows()).toContain("Yucho 635000");
+    });
   });
 });
