@@ -22,11 +22,15 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * 日付はどちらも任意。`to` を省くと台帳の終わりまで、`from` を省くと台帳の
  * 最初からになる。両方省けば全期間の合計 (資産や負債なら現在の残高)。
  * 日付をそのまま文に混ぜるので、形は先に確かめる。
+ *
+ * 見込み (`#` の取引) は既定で除く。期間の上限は既定で無いので、除かないと
+ * 先の予定が黙って計算書の数字に入る (`plans/forecast.md`)。
  */
 export function balanceQuery({
   from,
   to,
-}: { from?: string; to?: string } = {}): string {
+  includeForecast = false,
+}: { from?: string; to?: string; includeForecast?: boolean } = {}): string {
   for (const date of [from, to]) {
     if (date !== undefined && !DATE.test(date)) {
       throw new Error(`Not a usable date: ${date}`);
@@ -36,6 +40,7 @@ export function balanceQuery({
   const conditions: string[] = [];
   if (to !== undefined) conditions.push(`date <= ${to}`);
   if (from !== undefined) conditions.push(`date >= ${from}`);
+  if (!includeForecast) conditions.push(`flag != '#'`);
 
   return (
     `SELECT account, sum(position) ` +

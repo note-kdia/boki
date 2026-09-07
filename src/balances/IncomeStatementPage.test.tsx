@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -98,6 +98,39 @@ function amountsOf(account: string): { main: string; other: string } {
     other: row.querySelector(".cell-other")?.textContent ?? "",
   };
 }
+
+/** 二月に出ていく予定の家賃を、予測 (`#`) として書いてある台帳。 */
+const WITH_FORECAST: FileMap = {
+  "main.beancount": `${LEDGER["main.beancount"]}
+2025-02-01 # "大家" "2月分家賃"
+  Expenses:Rent       85000 JPY
+  Assets:Bank:Yucho
+`,
+};
+
+const FEBRUARY = "/income-statement?from=2025-02-01&to=2025-02-28";
+
+describe("これから出ていくもの (予測)", () => {
+  it("既定では、その月の費用に入らない", async () => {
+    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
+
+    // 二月はまだ何も起きていない
+    expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
+  });
+
+  it("含めると、その月に出ていく予定が費用として並ぶ", async () => {
+    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
+    await screen.findByText(MESSAGES.ja.statement.empty);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.statement.includeForecast }),
+    );
+
+    await waitFor(async () => {
+      expect(await listedRows()).toContain("Rent 85000");
+    });
+  });
+});
 
 describe("その月の損益計算書を見る", () => {
   it("収入と費用が、計算書の符号で並ぶ", async () => {

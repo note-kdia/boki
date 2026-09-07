@@ -31,3 +31,30 @@ export function StatementNotices({
     </>
   );
 }
+
+/**
+ * 見込み (`#` の取引) を数字に入れるかどうか。
+ *
+ * 既定は入れない。実績の数字がいちばん多く見るものなので、そこに先の予定が
+ * 黙って混ざると話が変わる。入れたときは、この先どうなるかを見る別の見方。
+ */
+export function ForecastToggle({
+  on,
+  label,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="toggle"
+      aria-pressed={on}
+      onClick={() => onChange(!on)}
+    >
+      {label}
+    </button>
+  );
+}

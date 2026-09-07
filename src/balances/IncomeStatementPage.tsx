@@ -4,7 +4,7 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { NetRow, StatementTable } from "./StatementTable";
-import { StatementNotices } from "./statementView";
+import { ForecastToggle, StatementNotices } from "./statementView";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
@@ -41,9 +41,12 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
 
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
+  // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
+  const includeForecast = params.get("forecast") === "1";
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
     from: from === "" ? undefined : from,
     to: to === "" ? undefined : to,
+    includeForecast,
   });
   // 金額の桁はメイン通貨とその他に分ける。書かれていない台帳では全部がその他に入る
   const mainCurrency = ledger.snapshot.options.operating_currencies[0];
@@ -78,6 +81,16 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             onChange={(event) => update("to", event.target.value)}
           />
         </label>
+        <ForecastToggle
+          on={includeForecast}
+          label={m.statement.includeForecast}
+          onChange={(next) => {
+            const params2 = new URLSearchParams(params);
+            if (next) params2.set("forecast", "1");
+            else params2.delete("forecast");
+            setParams(params2, { replace: true });
+          }}
+        />
       </form>
 
       <StatementNotices errors={errors} failure={failure} />

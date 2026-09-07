@@ -101,6 +101,8 @@ const en = {
     empty: "Nothing recorded in this period.",
     /** メイン通貨 (operating_currency) 以外を集める桁の名前。 */
     otherCurrencies: "Other",
+    /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
+    includeForecast: "Include forecasts",
   },
   entry: {
     kind: "Kind",
@@ -113,8 +115,13 @@ const en = {
     },
     date: "Date",
     flag: "Flag",
-    cleared: "Cleared",
-    pending: "Pending",
+    /** 記号ごとの名前。記号そのものと並べて出す。 */
+    flagNames: {
+      "*": "Cleared",
+      "!": "Pending",
+      /** まだ起きていない、起きると見込んでいるもの。 */
+      "#": "Forecast",
+    },
     payee: "Payee",
     narration: "Narration",
     tags: "Tags",
@@ -437,6 +444,7 @@ const ja: Messages = {
     net: "計",
     empty: "この期間の記録はありません。",
     otherCurrencies: "その他",
+    includeForecast: "予測取引を含める",
   },
   entry: {
     kind: "種別",
@@ -449,8 +457,11 @@ const ja: Messages = {
     },
     date: "日付",
     flag: "記号",
-    cleared: "確定",
-    pending: "未確定",
+    flagNames: {
+      "*": "確定",
+      "!": "未確定",
+      "#": "予測",
+    },
     payee: "支払先",
     narration: "摘要",
     tags: "タグ",

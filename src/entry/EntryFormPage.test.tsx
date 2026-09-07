@@ -379,12 +379,13 @@ describe("一件書いて台帳に入れる", () => {
   });
 });
 
-describe("記号を切り替える", () => {
-  it("押すと未確定になり、台帳にも ! で書かれる", async () => {
+describe("記号を選ぶ", () => {
+  /** 記号を選んで一件書き、台帳のテキストを返す。 */
+  async function writeWithFlag(flag: string): Promise<string> {
     await openForm();
-
-    // 既定は確定 (*)。押すと未確定 (!) に入れ替わる
-    fireEvent.click(screen.getByRole("button", { name: "確定" }));
+    fireEvent.change(screen.getByLabelText(MESSAGES.ja.entry.flag), {
+      target: { value: flag },
+    });
 
     fill({
       date: "2025-02-05",
@@ -397,9 +398,15 @@ describe("記号を切り替える", () => {
     saveEntry();
     await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
-    expect(await readInEditor("main.beancount")).toContain(
-      '2025-02-05 ! "コンビニ"',
-    );
+    return await readInEditor("main.beancount");
+  }
+
+  it("未確定を選ぶと、台帳にも ! で書かれる", async () => {
+    expect(await writeWithFlag("!")).toContain('2025-02-05 ! "コンビニ"');
+  });
+
+  it("これから出ていくものは、予測として # で書ける", async () => {
+    expect(await writeWithFlag("#")).toContain('2025-02-05 # "コンビニ"');
   });
 });
 

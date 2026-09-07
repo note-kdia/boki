@@ -26,7 +26,13 @@ export type TransactionDraft = {
   type: "transaction";
   /** `YYYY-MM-DD`。 */
   date: string;
-  flag: "*" | "!";
+  /**
+   * 記帳済み (`*`)、未確定 (`!`)、見込み (`#`)。
+   *
+   * `#` はまだ起きていないものの印。台帳には普通の取引として書かれるので
+   * 仕訳帳にも残高にも入るが、計算書は既定で除く (`plans/forecast.md`)。
+   */
+  flag: "*" | "!" | "#";
   payee: string;
   narration: string;
   /** `#` を含まない名前。 */

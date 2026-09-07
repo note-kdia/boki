@@ -27,10 +27,10 @@ export type StatementRows = {
 
 export function useStatementRows(
   snapshot: LedgerSnapshot,
-  range: { from?: string; to?: string },
+  range: { from?: string; to?: string; includeForecast?: boolean },
 ): StatementRows {
   const { query } = useLedger();
-  const { from, to } = range;
+  const { from, to, includeForecast } = range;
 
   const [result, setResult] = useState<
     { rows: AccountAmounts[]; errors: BeancountError[] } | undefined
@@ -41,7 +41,7 @@ export function useStatementRows(
     let cancelled = false;
 
     const load = async () => {
-      const answer = await query(balanceQuery({ from, to }));
+      const answer = await query(balanceQuery({ from, to, includeForecast }));
       if (cancelled) return;
 
       setResult({ rows: readAccountAmounts(answer), errors: answer.errors });
@@ -55,7 +55,7 @@ export function useStatementRows(
     return () => {
       cancelled = true;
     };
-  }, [query, snapshot, from, to]);
+  }, [query, snapshot, from, to, includeForecast]);
 
   return { rows: result?.rows, errors: result?.errors ?? [], failure };
 }

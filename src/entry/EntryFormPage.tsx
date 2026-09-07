@@ -45,6 +45,9 @@ const KEEP_KEY = "boki.entry.keep";
 
 const KINDS = ["transaction", "balance", "pad", "open", "close"] as const;
 
+/** 取引の記号。台帳に書かれるものそのもの。 */
+const FLAGS: readonly TransactionDraft["flag"][] = ["*", "!", "#"];
+
 type Kind = (typeof KINDS)[number];
 
 /** タブと、それが出している欄の組を結ぶための id。 */
@@ -675,22 +678,24 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
           {form.kind === "transaction" ? (
             <>
               <div className="entry-flag">
-                {/* 記号は二つしかないので、押すたびに入れ替わる一つのボタンにする。
-                    出るのは台帳に書かれる記号そのもの。名前は読み上げに残す */}
+                {/* 三つあるので選ぶ形にする。押すたびに回る一つのボタンだと、
+                    ひと押しの間違いで見込み (`#`) になり、計算書から消える。
+                    出るのは台帳に書かれる記号そのものと、その名前 */}
                 <span>{m.entry.flag}</span>
-                <button
-                  type="button"
+                <select
                   className="entry-flag-toggle"
-                  aria-pressed={form.flag === "*"}
-                  aria-label={
-                    form.flag === "*" ? m.entry.cleared : m.entry.pending
-                  }
-                  onClick={() =>
-                    update({ flag: form.flag === "*" ? "!" : "*" })
+                  aria-label={m.entry.flag}
+                  value={form.flag}
+                  onChange={(event) =>
+                    update({ flag: event.target.value as TransactionDraft["flag"] })
                   }
                 >
-                  {form.flag}
-                </button>
+                  {FLAGS.map((flag) => (
+                    <option key={flag} value={flag}>
+                      {`${flag} ${m.entry.flagNames[flag]}`}
+                    </option>
+                  ))}
+                </select>
               </div>
               <label className="wide">
                 {m.entry.payee}
