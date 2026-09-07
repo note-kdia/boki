@@ -4,6 +4,7 @@ import type {
   PushOutcome,
 } from "../storage/repository";
 import type { Messages } from "../ui/messages";
+import type { SyncOutcome } from "./sync";
 
 /**
  * git の操作の結果を、そのまま見せられる一文にする。
@@ -51,4 +52,17 @@ export function pushed(outcome: PushOutcome, m: Messages): string {
     case "unreachable":
       return m.git.unreachable(outcome.reason);
   }
+}
+
+/**
+ * 取り込んで送った結果。
+ *
+ * 送るところまで行ったなら、そちらを見せる。取り込みで何か起きていたら
+ * (合わせた・早送りした) その一文も前に置く。取り込みで止まったときは、
+ * 止まった理由だけを見せる。
+ */
+export function synced(outcome: SyncOutcome, m: Messages): string {
+  if (outcome.push === undefined) return pulled(outcome.pull, m);
+  if (outcome.pull.status === "up-to-date") return pushed(outcome.push, m);
+  return `${pulled(outcome.pull, m)} ${pushed(outcome.push, m)}`;
 }

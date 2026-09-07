@@ -112,23 +112,27 @@ describe("リモートリポジトリに push する", () => {
     fireEvent.click(screen.getByRole("button", { name: "登録" }));
   };
 
-  const pushButton = () =>
-    screen.getByRole("button", { name: "Push" }) as HTMLButtonElement;
+  const syncButton = () =>
+    screen.getByRole("button", { name: "同期" }) as HTMLButtonElement;
 
-  it("リモートリポジトリを登録してはじめて push できる", async () => {
-    await openGitPage((fs) => ({
-      ...openRepository(fs),
-      push: () => Promise.resolve({ status: "pushed", oid: "0123456" }),
-    }));
+  /** 取り込むものが無く、送れば通る送り先。 */
+  const quiet = (fs: LedgerFs) => ({
+    ...openRepository(fs),
+    pull: () => Promise.resolve({ status: "up-to-date" as const }),
+    push: () => Promise.resolve({ status: "pushed" as const, oid: "0123456" }),
+  });
 
-    // まだリモートが無いので、Push は押せない
+  it("リモートリポジトリを登録してはじめて同期できる", async () => {
+    await openGitPage(quiet);
+
+    // まだリモートが無いので、同期は押せない
     await screen.findByText(MESSAGES.ja.git.noRemote);
-    expect(pushButton().disabled).toBe(true);
+    expect(syncButton().disabled).toBe(true);
 
     register(REMOTE);
-    await waitFor(() => expect(pushButton().disabled).toBe(false));
+    await waitFor(() => expect(syncButton().disabled).toBe(false));
 
-    fireEvent.click(pushButton());
+    fireEvent.click(syncButton());
     expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
   });
 
@@ -136,14 +140,11 @@ describe("リモートリポジトリに push する", () => {
     // 実時間は進めたまま、setTimeout だけ手で進められるようにする
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      await openGitPage((fs) => ({
-        ...openRepository(fs),
-        push: () => Promise.resolve({ status: "pushed", oid: "0123456" }),
-      }));
+      await openGitPage(quiet);
 
       register(REMOTE);
-      await waitFor(() => expect(pushButton().disabled).toBe(false));
-      fireEvent.click(pushButton());
+      await waitFor(() => expect(syncButton().disabled).toBe(false));
+      fireEvent.click(syncButton());
       await screen.findByText(MESSAGES.ja.git.pushed);
 
       // 読むだけの知らせなので、そのまま置いておかない
@@ -154,7 +155,7 @@ describe("リモートリポジトリに push する", () => {
     }
   });
 
-  it("Pull で競合したら、直す場所が分かる形で知らせる", async () => {
+  it("取り込みで競合したら、送らずに直す場所を知らせる", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await openGitPage((fs) => ({
@@ -164,10 +165,8 @@ describe("リモートリポジトリに push する", () => {
       }));
 
       register(REMOTE);
-      const pull = () =>
-        screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
-      await waitFor(() => expect(pull().disabled).toBe(false));
-      fireEvent.click(pull());
+      await waitFor(() => expect(syncButton().disabled).toBe(false));
+      fireEvent.click(syncButton());
 
       const message = MESSAGES.ja.git.conflicted(["main.beancount"]);
       expect(await screen.findByText(message)).toBeTruthy();
@@ -206,8 +205,8 @@ describe("リモートリポジトリに push する", () => {
     await openGitPage((fs) => openRepository(fs, "/", { openHttp: offline }));
 
     register(REMOTE);
-    await waitFor(() => expect(pushButton().disabled).toBe(false));
-    fireEvent.click(pushButton());
+    await waitFor(() => expect(syncButton().disabled).toBe(false));
+    fireEvent.click(syncButton());
 
     // 理由の文はリモートから来るので、前半だけを見る
     expect(
@@ -218,6 +217,46 @@ describe("リモートリポジトリに push する", () => {
     // 送れなくても、手元に保存したものはそのまま残っている
     const items = await screen.findAllByRole("listitem");
     expect(items[0].textContent).toContain("modify main.beancount");
+  });
+});
+
+describe("開いたときの同期", () => {
+  const REMOTE = "https://ledger.example/boki.git";
+
+  it("送り先が登録済みなら、開いた直後に自分で同期する", async () => {
+    // 別の端末で書いたものが、黙って置いていかれないようにするため
+    const push = vi.fn().mockResolvedValue({ status: "pushed", oid: "0123456" });
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      getRemote: () => Promise.resolve(REMOTE),
+      pull: () => Promise.resolve({ status: "up-to-date" }),
+      push,
+    }));
+
+    expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("あとから登録したときは、押すまで待つ", async () => {
+    const push = vi.fn().mockResolvedValue({ status: "pushed", oid: "0123456" });
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      pull: () => Promise.resolve({ status: "up-to-date" }),
+      push,
+    }));
+
+    // 登録したつもりが送ってもいた、ということにならないように
+    fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
+      target: { value: REMOTE },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "同期" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 });
 
