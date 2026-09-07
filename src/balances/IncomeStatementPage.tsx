@@ -1,8 +1,7 @@
-import { useSearchParams } from "react-router-dom";
-
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
+import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
 import { monthRange } from "./monthRange";
@@ -16,8 +15,14 @@ import { useStatementRows } from "./useStatementRows";
  * 台帳の全部を見せる。こちらが今月などを決め打ちにすると、それ以外の期間を
  * 見にきた人が、まず条件を消すところから始めることになる。
  *
+ * 期間は URL に置き、前回のものを覚えておく (`useRememberedParams`)。他の画面へ
+ * 行って戻っても、見ていた期間のままになる。
+ *
  * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用。
  */
+
+/** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
+const PERIOD_KEY = "boki.incomeStatement.period";
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
@@ -38,7 +43,7 @@ export function IncomeStatementPage() {
 function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
   const { options } = useBokiOptions();
   const m = useMessages();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useRememberedParams(PERIOD_KEY);
 
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
@@ -60,7 +65,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     const next = new URLSearchParams(params);
     if (value === "") next.delete(key);
     else next.set(key, value);
-    setParams(next, { replace: true });
+    setParams(next);
   };
 
   // 期間を空にすると台帳の全部が出る。予測を含めるかどうかは期間の話ではないので残す
@@ -68,7 +73,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     const next = new URLSearchParams(params);
     next.delete("from");
     next.delete("to");
-    setParams(next, { replace: true });
+    setParams(next);
   };
 
   const setPeriod = (offset: number) => {
@@ -76,7 +81,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     const next = new URLSearchParams(params);
     next.set("from", start);
     next.set("to", end);
-    setParams(next, { replace: true });
+    setParams(next);
   };
 
   return (
@@ -117,7 +122,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
             const params2 = new URLSearchParams(params);
             if (next) params2.set("forecast", "1");
             else params2.delete("forecast");
-            setParams(params2, { replace: true });
+            setParams(params2);
           }}
         />
       </div>

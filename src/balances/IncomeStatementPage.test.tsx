@@ -343,3 +343,49 @@ describe("よく見る期間を、ボタンで入れる", () => {
     });
   });
 });
+
+describe("前回の期間を覚えている", () => {
+  it("他の画面へ寄って戻ってきても、同じ期間の損益計算書が出る", async () => {
+    await openIncomeStatement("/income-statement");
+
+    fireEvent.change(screen.getByLabelText("開始"), {
+      target: { value: "2025-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText("終了"), {
+      target: { value: "2025-01-31" },
+    });
+    await waitFor(async () => {
+      expect(await listedRows()).toContain("Salary 320000");
+    });
+
+    // ナビの行き先には期間が付いていないが、開くと前回の期間で出る
+    fireEvent.click(screen.getByRole("link", { name: "貸借対照表" }));
+    fireEvent.click(screen.getByRole("link", { name: "損益計算書" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(
+        "2025-01-01",
+      );
+      expect(screen.getByLabelText<HTMLInputElement>("終了").value).toBe(
+        "2025-01-31",
+      );
+    });
+    // 十二月の買い物は入らないまま
+    expect(await listedRows()).not.toContain("Groceries 7200");
+  });
+
+  it("期間つきの URL で開いたときは、覚えているものより URL が勝つ", async () => {
+    localStorage.setItem(
+      "boki.incomeStatement.period",
+      "from=2025-01-01&to=2025-01-31",
+    );
+
+    await openIncomeStatement("/income-statement?from=2024-12-01&to=2024-12-31");
+
+    expect(await listedRows()).toEqual([
+      "Expenses 3000",
+      "Food 3000",
+      "Groceries 3000",
+    ]);
+  });
+});

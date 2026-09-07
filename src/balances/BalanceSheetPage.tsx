@@ -1,8 +1,7 @@
-import { useSearchParams } from "react-router-dom";
-
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
+import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
 import { isoDate } from "./monthRange";
@@ -16,11 +15,17 @@ import { useStatementRows } from "./useStatementRows";
  * 累計になる。既定では空にして、台帳の全部を見せる。まず見たいのは今の残高で、
  * こちらが月末などを決め打ちにすると、書いたばかりの記録が消えて見える。
  *
+ * 時点は URL に置き、前回のものを覚えておく (`useRememberedParams`)。他の画面へ
+ * 行って戻っても、見ていた時点のままになる。
+ *
  * 符号は計算書の作法に合わせ、負債と純資産も正で出す。
  *
  * 締めの一行は 資産 − 負債 の Net。当期損益の行は作らない (`plans/account_tree.md`
  * の「符号と合計」)。
  */
+
+/** 前回の時点。URL のクエリ文字列をそのまま覚える。 */
+const AS_OF_KEY = "boki.balanceSheet.asOf";
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
@@ -41,7 +46,7 @@ export function BalanceSheetPage() {
 function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const { options } = useBokiOptions();
   const m = useMessages();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useRememberedParams(AS_OF_KEY);
 
   const to = params.get("to") ?? "";
   // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
@@ -61,7 +66,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
     const next = new URLSearchParams(params);
     if (value === "") next.delete("to");
     else next.set("to", value);
-    setParams(next, { replace: true });
+    setParams(next);
   };
 
   return (
@@ -91,7 +96,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             const params2 = new URLSearchParams(params);
             if (next) params2.set("forecast", "1");
             else params2.delete("forecast");
-            setParams(params2, { replace: true });
+            setParams(params2);
           }}
         />
       </div>

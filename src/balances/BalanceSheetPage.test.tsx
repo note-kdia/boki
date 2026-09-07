@@ -294,3 +294,36 @@ describe("時点をボタンで入れる", () => {
     });
   });
 });
+
+describe("前回の時点を覚えている", () => {
+  it("他の画面へ寄って戻ってきても、同じ時点の貸借対照表が出る", async () => {
+    await openBalanceSheet("/balance-sheet");
+
+    fireEvent.change(screen.getByLabelText("時点"), {
+      target: { value: "2024-12-31" },
+    });
+    await waitFor(async () => {
+      // 十二月末は、開始残高だけの時点
+      expect(await listedRows()).toContain("Yucho 400000");
+    });
+
+    // ナビの行き先には時点が付いていないが、開くと前回の時点で出る
+    fireEvent.click(screen.getByRole("link", { name: "損益計算書" }));
+    fireEvent.click(screen.getByRole("link", { name: "貸借対照表" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe(
+        "2024-12-31",
+      );
+    });
+    expect(await listedRows()).toContain("Yucho 400000");
+  });
+
+  it("時点つきの URL で開いたときは、覚えているものより URL が勝つ", async () => {
+    localStorage.setItem("boki.balanceSheet.asOf", "to=2024-12-31");
+
+    await openBalanceSheet("/balance-sheet?to=2025-01-31");
+
+    expect(await listedRows()).toContain("Yucho 635000");
+  });
+});
