@@ -51,6 +51,11 @@
   box-sizing: border-box;
 }
 
+/* 押せるものは指の形にする。押せないものは変えない (押せないと分かるように) */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -1377,7 +1382,6 @@ button.row-rest {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 1rem;
   line-height: 1.6;
-  cursor: pointer;
 }
 
 .entry-postings {

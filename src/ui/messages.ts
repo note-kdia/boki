@@ -333,6 +333,11 @@ const en = {
     /** 取り込んでから送る。上のバーはこの一つだけを出す。 */
     sync: "Sync",
     syncing: "Syncing…",
+    /** git の画面では、一つずつも押せる。 */
+    pull: "Pull",
+    pulling: "Pulling…",
+    push: "Push",
+    pushing: "Pushing…",
     pushed: "Pushed to the remote repository.",
     /** リモートが先に進んでいる。pull してから push する。 */
     behind: "The remote has moved ahead. Pull first.",
@@ -667,6 +672,10 @@ const ja: Messages = {
     registerRemote: "登録",
     sync: "同期",
     syncing: "同期しています…",
+    pull: "Pull",
+    pulling: "Pull しています…",
+    push: "Push",
+    pushing: "Push しています…",
     pushed: "リモートリポジトリに push しました。",
     behind: "リモートが先に進んでいます。先に Pull してください。",
     unreachable: (reason) => `リモートリポジトリに接続できませんでした。${reason}`,

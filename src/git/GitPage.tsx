@@ -5,12 +5,16 @@ import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { GitStatus, LedgerCommit } from "../storage/repository";
 import { useMessages } from "../ui/useMessages";
-import { fetched } from "./outcomes";
+import { fetched, pulled, pushed } from "./outcomes";
 
 /**
  * git の画面。VS Code の Source Control と同じ並びで、リモート・merge の
- * 競合・変更・ログを上から順に置く。pull と push は上のバー (`SyncBar`) に
- * あるので、ここには fetch だけを置く。
+ * 競合・変更・ログを上から順に置く。
+ *
+ * 上のバー (`SyncBar`) は「取り込んでから送る」を一つのボタンにしているが、
+ * こちらには fetch・pull・push を一つずつ置く。git の操作をそのままの単位で
+ * 出す画面なので、片方だけしたいとき (送らずに取り込む、競合を直してから送る)
+ * はここで押す。
  *
  * git の用語をそのまま出す。ログの行はコミットで、頭には短い oid が付き、
  * 先頭は HEAD。保存がそのままコミットになるので、通常は競合と変更の節が
@@ -156,6 +160,20 @@ export function GitPage() {
           disabled={!linked || !idle}
         >
           {busy === "fetch" ? m.git.fetching : m.git.fetch}
+        </button>
+        <button
+          type="button"
+          onClick={() => run("pull", () => git.pull(), (o) => pulled(o, m))}
+          disabled={!linked || !idle}
+        >
+          {busy === "pull" ? m.git.pulling : m.git.pull}
+        </button>
+        <button
+          type="button"
+          onClick={() => run("push", () => git.push(), (o) => pushed(o, m))}
+          disabled={!linked || !idle}
+        >
+          {busy === "push" ? m.git.pushing : m.git.push}
         </button>
         {status?.tracking !== undefined && (
           <span

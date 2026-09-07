@@ -179,6 +179,29 @@ describe("リモートリポジトリに push する", () => {
     }
   });
 
+  it("git の画面では、取り込みと送りを一つずつ押せる", async () => {
+    // 送らずに取り込みたいとき、競合を直してから送りたいときのために
+    const push = vi.fn().mockResolvedValue({ status: "pushed", oid: "0123456" });
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      pull: () => Promise.resolve({ status: "fast-forwarded", oid: "abcdef0" }),
+      push,
+    }));
+
+    register(REMOTE);
+    const pull = () =>
+      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+    await waitFor(() => expect(pull().disabled).toBe(false));
+
+    fireEvent.click(pull());
+    expect(await screen.findByText(MESSAGES.ja.git.pulled)).toBeTruthy();
+    // 取り込んだだけで、送ってはいない
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Push" }));
+    expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
+  });
+
   it("Fetch は取ってきたことだけを知らせる", async () => {
     await openGitPage((fs) => ({
       ...openRepository(fs),
