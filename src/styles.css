@@ -212,11 +212,29 @@ body {
 }
 
 .sync-button {
-  /* 記号だけのボタン。字ではなく印なので、少し大きく丸く */
+  /* 印だけのボタン。字を入れないので、上下も詰めて正方形に近づける */
   position: relative;
-  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
   line-height: 1;
-  padding: 0.3rem 0.5rem;
+}
+
+/* 動いているあいだは回す。止まっていることと動いていることを、印そのもので出す */
+.sync-button[data-busy="true"] svg {
+  animation: sync-spin 1s linear infinite;
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-button[data-busy="true"] svg {
+    animation: none;
+  }
 }
 
 /* まだ送っていないコミットがあることを、右上の点で出す。 */

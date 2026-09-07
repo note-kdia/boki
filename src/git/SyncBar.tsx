@@ -91,18 +91,45 @@ export function SyncBar() {
       <button
         type="button"
         className="sync-button"
+        data-busy={busy}
         // リモートが無いうちは押せない。何が足りないかは吹き出しで伝える
         title={linked ? m.git.sync : m.git.noRemote}
         aria-label={busy ? m.git.syncing : m.git.sync}
         onClick={run}
         disabled={!ready || !linked || busy}
       >
-        🔄
+        <SyncIcon />
         {/* 送っていないものがあることだけを点で出す。数は左の柱の Git に ↑↓ で
             出ているので、ここでは競わせない */}
         {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
       </button>
     </div>
+  );
+}
+
+/**
+ * 一回りする矢印。同期の印として広く使われている形をそのまま描く。
+ *
+ * 絵文字はプラットフォームごとに絵が変わり、周りの字と揃わないので使わない。
+ * 線の色は文字の色に従う (`currentColor`) ので、明暗のどちらでもそのまま出る。
+ */
+function SyncIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {/* 上から時計回りに四分の三周して、左で上を向いて終わる */}
+      <path d="M8 2.5A5.5 5.5 0 1 1 2.5 8" />
+      <path d="M1.1 9.4 2.5 8l1.4 1.4" />
+    </svg>
   );
 }
 
