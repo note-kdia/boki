@@ -105,6 +105,28 @@ async function makeBankProfile() {
 
 beforeEach(() => rememberImport(undefined));
 
+describe("見込みと重なった行", () => {
+  it("予測にありと出て、実績はこれから書ける", async () => {
+    // 自販機の 200 円を、先に見込みとして書いてある台帳
+    const withForecast: FileMap = {
+      ...LEDGER,
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-07-16 # "ミホンジハンキ" "見込み"
+  Expenses:Food          200 JPY
+  Liabilities:Card
+`,
+    };
+    await openImport(undefined, withForecast);
+    await drop("card.csv");
+    await makeCardProfile();
+
+    // 三行のうち一行が見込みと重なる。それでも実績は書けるままにする
+    expect(screen.getAllByText(m.csvImport.inForecast)).toHaveLength(1);
+    expect(screen.queryByText(m.csvImport.inLedger)).toBeNull();
+    expect(screen.getAllByRole("button", { name: m.csvImport.write })).toHaveLength(6);
+  });
+});
+
 describe("残高の宣言", () => {
   it("その日の残高を、翌日の日付で記入フォームに持っていく", async () => {
     await openImport();

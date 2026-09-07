@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 import { isRealDate, type BalanceDraft, type TransactionDraft } from "../entry/draft";
 import type { DirectiveJson } from "../ledger/rustledger";
-import { markImported, tallyLedger, type ImportKey } from "./imported";
+import { matchRows, tallyLedger, type ImportKey } from "./imported";
 import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
 
 /**
@@ -46,8 +46,14 @@ export type ImportedRow = {
   draft?: TransactionDraft;
   /** 読めなかったところ。文言は画面側で訳す。 */
   problem?: RowProblem;
-  /** 台帳に同じ日・同じ額の posting が既にあるか。 */
-  imported: boolean;
+  /**
+   * 台帳にある、同じ日・同じ額でこの口座を動かした取引。無ければ重なっていない。
+   *
+   * 見込み (`#`) とも重なる。見込みが実績になったということなので、そちらは
+   * 記入したうえで見込みを片付ける (`plans/forecast.md`)。実績と見込みの
+   * どちらと重なったかは、`flag` を見て呼ぶ側が決める。
+   */
+  match?: DirectiveJson;
   /**
    * その日の残高の宣言。残高の列があり、かつその日の最後の行のときだけ付く。
    *
@@ -81,14 +87,14 @@ export function convertRows(
     .filter(({ cells }) => cells.length === header.length)
     .map(({ cells, line }) => convertRow(cells, line, layout, options));
 
-  const marks = markImported(
+  const matches = matchRows(
     rows.map((row) => row.key),
     tallyLedger(directives, profile.account),
   );
   const closing = closingRows(rows, profile);
   return rows.map((row, index) => ({
     ...row,
-    imported: marks[index],
+    match: matches[index],
     balance: closing.get(index),
   }));
 }
@@ -153,10 +159,10 @@ function convertRow(
   { profile, rules, directives, tag }: ImportOptions,
 ): ImportedRow {
   const date = layout && readDate(cells[profile.columns.date] ?? "", layout);
-  if (date === undefined) return { line, cells, problem: "date", imported: false };
+  if (date === undefined) return { line, cells, problem: "date" };
 
   const number = readAmount(cells, profile);
-  if (number === undefined) return { line, cells, problem: "amount", imported: false };
+  if (number === undefined) return { line, cells, problem: "amount" };
 
   const currency = cellOf(cells, profile.columns.currency, profile) ?? profile.currency;
   const description = profile.columns.description
@@ -191,7 +197,6 @@ function convertRow(
         { account, amount: "", currency: "" },
       ],
     },
-    imported: false,
   };
 }
 

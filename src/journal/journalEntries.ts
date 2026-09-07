@@ -1,5 +1,6 @@
 import { isUnder, type AccountRoots } from "../ledger/accountRoots";
 import { isBokiOption } from "../ledger/bokiOptions";
+import { FORECAST_FLAG } from "../ledger/forecast";
 import { sumByCurrency } from "./amounts";
 import type {
   AmountValue,
@@ -428,7 +429,7 @@ function isShownKind(
     if (hidden.has("txn")) return false;
     if (entry.flag === "*") return !hidden.has("cleared");
     if (entry.flag === "!") return !hidden.has("pending");
-    if (entry.flag === "#") return !hidden.has("forecast");
+    if (entry.flag === FORECAST_FLAG) return !hidden.has("forecast");
     return true;
   }
 

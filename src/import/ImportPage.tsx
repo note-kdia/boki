@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import type { BalanceDraft, TransactionDraft } from "../entry/draft";
 import { collectSuggestions } from "../entry/suggestions";
+import { isForecast } from "../ledger/forecast";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import type { Messages } from "../ui/messages";
@@ -266,7 +267,10 @@ function Rows({
   onAddRule: (rule: ImportRule) => Promise<void>;
   m: Messages;
 }) {
-  const shown = hideImported ? rows.filter((row) => !row.imported) : rows;
+  // 隠すのは実績と重なった行だけ。見込みと重なった行は、実績をこれから書く
+  const shown = hideImported
+    ? rows.filter((row) => row.match === undefined || isForecast(row.match))
+    : rows;
   // ルールを書いている行。一度に一件だけ開く
   const [ruleFor, setRuleFor] = useState<number | undefined>(undefined);
 
@@ -298,7 +302,7 @@ function Rows({
         <tbody>
           {shown.map((row) => (
             <Fragment key={row.line}>
-            <tr data-imported={row.imported}>
+            <tr data-imported={row.match !== undefined && !isForecast(row.match)}>
               <td>{row.draft?.date ?? ""}</td>
               <td>
                 {row.draft?.narration ?? row.cells.join(" ")}
@@ -322,7 +326,10 @@ function Rows({
                     {m.csvImport.rule}
                   </button>
                 )}
-                {row.imported ? (
+                {isForecast(row.match) && (
+                  <span className="import-mark">{m.csvImport.inForecast}</span>
+                )}
+                {row.match !== undefined && !isForecast(row.match) ? (
                   <span className="import-mark">{m.csvImport.inLedger}</span>
                 ) : (
                   row.draft !== undefined && (

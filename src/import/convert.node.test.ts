@@ -251,8 +251,26 @@ describe("取り込み済みの行", () => {
 `,
     });
 
-    expect(rows.slice(0, 3).map((row) => row.imported)).toEqual([true, false, false]);
-    expect(rows[3].imported).toBe(false);
+    expect(rows.slice(0, 3).map((row) => row.match !== undefined)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(rows[3].match).toBeUndefined();
+  });
+
+  it("見込みと重なった行は、重なった相手が見込みとして返る", async () => {
+    // 家賃の見込みを先に書いてあり、カードの明細にその引き落としが来た
+    const rows = await convert("card.csv", CARD, {
+      journal: `2026-07-17 # "ミホンストア" "見込み"
+  Expenses:Food         1791 JPY
+  Liabilities:Card
+`,
+    });
+
+    // 実績はこれから書く。書いたあとに見込みの側を消す
+    expect(rows[3].match).toMatchObject({ flag: "#" });
+    expect(rows[3].draft).toBeDefined();
   });
 });
 
@@ -329,8 +347,9 @@ describe("読めない行", () => {
       tag: "imported",
     });
 
-    expect(rows[0]).toMatchObject({ problem: "date", imported: false });
+    expect(rows[0]).toMatchObject({ problem: "date" });
     expect(rows[0].draft).toBeUndefined();
+    expect(rows[0].match).toBeUndefined();
   });
 
   it("金額の無い行も同じ", async () => {

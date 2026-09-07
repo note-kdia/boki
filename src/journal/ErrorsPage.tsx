@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
-import { findDuplicates } from "../ledger/duplicates";
+import { findDuplicates, type DuplicateCandidate } from "../ledger/duplicates";
+import { isForecast } from "../ledger/forecast";
 import { useLedger } from "../ledger/ledgerContext";
 import type { BeancountError, DirectiveJson } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
@@ -70,10 +71,13 @@ function ErrorList({
 }
 
 /**
- * 同じ記入を二度書いた候補。
+ * 重なっている記入の候補。
  *
  * 台帳を丸ごと見るが、突き合わせるのは日付の窓に入るものだけなので、開くたびに
  * 数え直しても軽い。手で押すボタンは置かない。
+ *
+ * 片方が見込み (`#`) の組は別の節にする。二度書いたのではなく、見込みが実績に
+ * なったということで、人がすることも違う (消すのは見込みの側と決まっている)。
  */
 function Duplicates({
   directives,
@@ -83,12 +87,47 @@ function Duplicates({
   m: Messages;
 }) {
   const candidates = useMemo(() => findDuplicates(directives), [directives]);
-  if (candidates.length === 0) return null;
+  const happened = candidates.filter(involvesForecast);
+  const written = candidates.filter((candidate) => !involvesForecast(candidate));
 
   return (
+    <>
+      {written.length > 0 && (
+        <DuplicateList
+          title={m.errors.duplicates}
+          hint={m.errors.duplicatesHint}
+          candidates={written}
+        />
+      )}
+      {happened.length > 0 && (
+        <DuplicateList
+          title={m.errors.forecastDuplicates}
+          hint={m.errors.forecastDuplicatesHint}
+          candidates={happened}
+        />
+      )}
+    </>
+  );
+}
+
+/** 見込みが片方にある組か。 */
+function involvesForecast(candidate: DuplicateCandidate): boolean {
+  return isForecast(candidate.earlier) || isForecast(candidate.entry);
+}
+
+function DuplicateList({
+  title,
+  hint,
+  candidates,
+}: {
+  title: string;
+  hint: string;
+  candidates: readonly DuplicateCandidate[];
+}) {
+  return (
     <section className="duplicates">
-      <h2>{m.errors.duplicates}</h2>
-      <p className="hint">{m.errors.duplicatesHint}</p>
+      <h2>{title}</h2>
+      <p className="hint">{hint}</p>
       <ul className="errors">
         {candidates.map((candidate, index) => (
           <li key={index} className="error-item severity-warning">

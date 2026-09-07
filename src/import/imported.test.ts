@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { loadRustledger, type FileMap } from "../ledger/rustledger";
-import { markImported, tallyLedger, type ImportKey } from "./imported";
+import { matchRows, tallyLedger, type ImportKey } from "./imported";
 
 /**
- * 明細をもう一度落としたときに、既に取り込んだ行が分かること。
+ * 明細の行が、台帳のどの取引と重なっているか。
+ *
+ * もう一度落とした明細で、既に取り込んだ行が分かること。重なった取引をそのまま
+ * 返すので、相手が実績か見込み (`#`) かは呼ぶ側が決められる。
  *
  * カードの明細を想定する。口座は `Liabilities:Card`、買い物は口座から見て負。
  * 台帳のテキストから本物の台帳を組んで数える。
@@ -28,6 +31,14 @@ async function directivesOf(journal: string) {
   return Ledger.fromFiles(files, "main.beancount").getDirectives();
 }
 
+/** 重なったかどうかだけを見る。相手そのものを見るのは最後の節で。 */
+function matched(
+  rows: readonly (ImportKey | undefined)[],
+  tally: ReturnType<typeof tallyLedger>,
+): boolean[] {
+  return matchRows(rows, tally).map((found) => found !== undefined);
+}
+
 /** 明細の一行。カードの利用なので、口座から見た額は負。 */
 function row(date: string, yen: number): ImportKey {
   return { date, number: String(-yen), currency: "JPY" };
@@ -42,7 +53,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("取り込んだ行は済みになり、まだの行は残る", async () => {
     const directives = await directivesOf(VENDING);
 
-    const marks = markImported(
+    const marks = matched(
       [row("2026-07-16", 200), row("2026-07-17", 1791)],
       tallyLedger(directives, CARD),
     );
@@ -53,7 +64,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("同じ日に同じ額が三行あって一行だけ書いてあれば、残り二行は取り込める", async () => {
     const directives = await directivesOf(VENDING);
 
-    const marks = markImported(
+    const marks = matched(
       [row("2026-07-16", 200), row("2026-07-16", 200), row("2026-07-16", 200)],
       tallyLedger(directives, CARD),
     );
@@ -69,7 +80,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   Liabilities:Card
 `);
 
-    const marks = markImported([row("2026-07-16", 200)], tallyLedger(directives, CARD));
+    const marks = matched([row("2026-07-16", 200)], tallyLedger(directives, CARD));
 
     // 台帳に書くときに摘要は整えるし、相手科目は取り込む前には決まっていない
     expect(marks).toEqual([true]);
@@ -81,7 +92,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   Liabilities:Card
 `);
 
-    expect(markImported([row("2026-07-17", 1791)], tallyLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-17", 1791)], tallyLedger(directives, CARD))).toEqual([
       true,
     ]);
   });
@@ -89,7 +100,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("日付が一日ずれていれば、別の行として残る", async () => {
     const directives = await directivesOf(VENDING);
 
-    expect(markImported([row("2026-07-17", 200)], tallyLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-17", 200)], tallyLedger(directives, CARD))).toEqual([
       false,
     ]);
   });
@@ -97,7 +108,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("金額を読めなかった行は、取り込み済みにはしない", async () => {
     const directives = await directivesOf(VENDING);
 
-    expect(markImported([undefined], tallyLedger(directives, CARD))).toEqual([false]);
+    expect(matched([undefined], tallyLedger(directives, CARD))).toEqual([false]);
   });
 });
 
@@ -110,11 +121,11 @@ describe("口座ごとに数える", () => {
 
     // 先に銀行の明細から取り込んであれば、電子マネー側の同じ行も済みとして出る。
     // どちらから作っても、二つの口座に posting が立つため
-    const wallet = markImported(
+    const wallet = matched(
       [{ date: "2026-08-01", number: "3000", currency: "JPY" }],
       tallyLedger(directives, "Assets:Wallet"),
     );
-    const bank = markImported(
+    const bank = matched(
       [{ date: "2026-08-01", number: "-3000", currency: "JPY" }],
       tallyLedger(directives, "Assets:Bank:Yucho"),
     );
@@ -127,7 +138,7 @@ describe("口座ごとに数える", () => {
 
     // カードの返金 (口座から見て正) は、同じ額の買い物とは別の行
     expect(
-      markImported([{ date: "2026-07-16", number: "200", currency: "JPY" }], tallyLedger(directives, CARD)),
+      matched([{ date: "2026-07-16", number: "200", currency: "JPY" }], tallyLedger(directives, CARD)),
     ).toEqual([false]);
   });
 
@@ -135,8 +146,30 @@ describe("口座ごとに数える", () => {
     const directives = await directivesOf(`2026-07-16 balance Liabilities:Card  -200 JPY
 `);
 
-    expect(markImported([row("2026-07-16", 200)], tallyLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-16", 200)], tallyLedger(directives, CARD))).toEqual([
       false,
     ]);
+  });
+});
+
+describe("重なった相手", () => {
+  it("台帳のその取引をそのまま返す", async () => {
+    const directives = await directivesOf(VENDING);
+
+    const [found] = matchRows([row("2026-07-16", 200)], tallyLedger(directives, CARD));
+
+    expect(found).toMatchObject({ date: "2026-07-16", payee: "ミホンジハンキ", flag: "*" });
+  });
+
+  it("見込みとも重なる。実績か見込みかは呼ぶ側が決められる", async () => {
+    // 家賃の見込みが先に書いてあり、実際の引き落としがこれから来る
+    const directives = await directivesOf(`2026-08-01 # "大家" "8月分家賃"
+  Expenses:Daily        85000 JPY
+  Liabilities:Card
+`);
+
+    const [found] = matchRows([row("2026-08-01", 85000)], tallyLedger(directives, CARD));
+
+    expect(found).toMatchObject({ flag: "#" });
   });
 });

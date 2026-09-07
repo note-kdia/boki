@@ -1,3 +1,4 @@
+import { FORECAST_FLAG } from "../ledger/forecast";
 import type { AmountValue, QueryResult } from "../ledger/rustledger";
 
 /**
@@ -40,7 +41,7 @@ export function balanceQuery({
   const conditions: string[] = [];
   if (to !== undefined) conditions.push(`date <= ${to}`);
   if (from !== undefined) conditions.push(`date >= ${from}`);
-  if (!includeForecast) conditions.push(`flag != '#'`);
+  if (!includeForecast) conditions.push(`flag != '${FORECAST_FLAG}'`);
 
   return (
     `SELECT account, sum(position) ` +

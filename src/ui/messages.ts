@@ -236,6 +236,11 @@ const en = {
     balance: "Balance",
     /** 台帳に同じ日・同じ額がある行。 */
     inLedger: "In the ledger",
+    /**
+     * 同じ日・同じ額の見込み (`#`) が台帳にある行。実績はこれから書くので、
+     * 記入は押せるままにする。書いたら見込みの側を消す。
+     */
+    inForecast: "Forecast in the ledger",
     hideImported: "Hide rows already in the ledger",
     rows: (shown: number, total: number) => `${shown} of ${total} rows`,
     empty: "No rows in this statement.",
@@ -277,6 +282,10 @@ const en = {
     duplicates: "Possible duplicates",
     duplicatesHint:
       "Two entries on the same day move the same amount through the same accounts. Check whether one of them was written twice.",
+    /** 片方が見込み (`#`) の組。二度書いたのではなく、見込みが実績になった。 */
+    forecastDuplicates: "Forecasts that have happened",
+    forecastDuplicatesHint:
+      "An entry matches a forecast on the same day for the same amount. The forecast has happened, so delete it once the actual entry is in the ledger.",
   },
   git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
@@ -553,6 +562,7 @@ const ja: Messages = {
     write: "記入",
     balance: "残高",
     inLedger: "台帳にあり",
+    inForecast: "予測にあり",
     hideImported: "台帳にある行を隠す",
     rows: (shown, total) => `${total} 行のうち ${shown} 行`,
     empty: "この明細には行がありません。",
@@ -586,6 +596,9 @@ const ja: Messages = {
     duplicates: "重複の候補",
     duplicatesHint:
       "同じ日に、同じ勘定科目へ同じ額の記入が二件あります。二度書いていないか確かめてください。",
+    forecastDuplicates: "実績になった予測",
+    forecastDuplicatesHint:
+      "同じ日に同じ額の予測と実績が並んでいます。予測が実績になったということなので、実績が台帳にあることを確かめて、予測の側を消してください。",
   },
   git: {
     current: "HEAD",
