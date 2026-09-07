@@ -17,32 +17,32 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  * ないようにするため。登録済みのリモートがあるときだけで、押したときと同じ
  * 知らせが出る。
  *
- * 済んだという知らせは少し出してから消す。読めば用は済むし、次に押すまで
- * 残っていると、いま押した結果なのか前のものなのか分からなくなる。手が要る
- * 知らせ (競合・リモートが先・届かない) と失敗は、消さずに残す。
+ * 通ったときは文を出さず、ボタンの印をしばらくチェックに変える。読めば用は
+ * 済む知らせなので、字にして置いておくほどのことではない。手が要る知らせ
+ * (競合・リモートが先・届かない) と失敗は、字にして消さずに残す。
  */
 
-/** 済んだ知らせを出しておく長さ。 */
+/** 済んだ印を出しておく長さ。 */
 const SETTLED_MS = 3000;
 
 export function SyncBar() {
   const { state, git } = useLedger();
   const m = useMessages();
   const [busy, setBusy] = useState(false);
-  // 結果の一文と、それが手を要さない (済んだ) ものかどうか
-  const [notice, setNotice] = useState<
-    { text: string; settled: boolean } | undefined
-  >(undefined);
+  // 通ったこと。しばらくボタンの印をチェックに変えて、そのあと戻す
+  const [done, setDone] = useState(false);
+  // 手が要る結果の一文。通ったときは出さない
+  const [notice, setNotice] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // 開いたときの一度きりの同期を、もう始めたか
   const started = useRef(false);
 
-  // 済んだ知らせは、しばらく出してから引っ込める
+  // 済んだ印は、しばらく出してから戻す
   useEffect(() => {
-    if (notice === undefined || !notice.settled) return;
-    const timer = setTimeout(() => setNotice(undefined), SETTLED_MS);
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), SETTLED_MS);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [done]);
 
   const linked = git.remote !== undefined;
   const ready = state.status === "ready";
@@ -51,12 +51,14 @@ export function SyncBar() {
 
   const run = () => {
     setBusy(true);
+    setDone(false);
     setNotice(undefined);
     setFailure(undefined);
     sync(git)
-      .then((outcome: SyncOutcome) =>
-        setNotice({ text: synced(outcome, m), settled: settledSync(outcome) }),
-      )
+      .then((outcome: SyncOutcome) => {
+        if (settledSync(outcome)) setDone(true);
+        else setNotice(synced(outcome, m));
+      })
       .catch((error: unknown) => setFailure(describe(error)))
       .finally(() => setBusy(false));
   };
@@ -83,8 +85,8 @@ export function SyncBar() {
         </p>
       ) : (
         notice !== undefined && (
-          <p className="sync-result" title={notice.text}>
-            {notice.text}
+          <p className="sync-result" title={notice}>
+            {notice}
           </p>
         )
       )}
@@ -93,12 +95,12 @@ export function SyncBar() {
         className="sync-button"
         data-busy={busy}
         // リモートが無いうちは押せない。何が足りないかは吹き出しで伝える
-        title={linked ? m.git.sync : m.git.noRemote}
-        aria-label={busy ? m.git.syncing : m.git.sync}
+        title={done ? m.git.syncDone : linked ? m.git.sync : m.git.noRemote}
+        aria-label={busy ? m.git.syncing : done ? m.git.syncDone : m.git.sync}
         onClick={run}
         disabled={!ready || !linked || busy}
       >
-        <SyncIcon />
+        {done ? <DoneIcon /> : <SyncIcon />}
         {/* 送っていないものがあることだけを点で出す。数は左の柱の Git に ↑↓ で
             出ているので、ここでは競わせない */}
         {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
@@ -129,6 +131,25 @@ function SyncIcon() {
       {/* 上から時計回りに四分の三周して、左で上を向いて終わる */}
       <path d="M8 2.5A5.5 5.5 0 1 1 2.5 8" />
       <path d="M1.1 9.4 2.5 8l1.4 1.4" />
+    </svg>
+  );
+}
+
+/** 通ったことの印。字にせず、ボタンの中でしばらく出す。 */
+function DoneIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 8.6 6.4 12 13 4.6" />
     </svg>
   );
 }
