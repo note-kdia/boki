@@ -357,12 +357,14 @@ describe("一件書いて台帳に入れる", () => {
     // 金額を打ち間違えたのに気付いて、書いたものを取り消す
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
-    // 打っていた内容が欄に戻り、そのまま直せる
+    // 打っていた内容が欄に戻り、そのまま直せる。候補を出す欄 (支払先・勘定科目)
+    // は見えている字を自分で持っていて、外から戻された値には効果一つ分遅れて
+    // 追いつくので、揃うまで待つ
     await waitFor(() => {
       expect(screen.getByLabelText("摘要")).toHaveProperty("value", "昼食");
+      expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
+      expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
     });
-    expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
-    expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
 
     // 金額だけ直して保存し直す
     fireEvent.change(screen.getByLabelText("金額 1"), {
