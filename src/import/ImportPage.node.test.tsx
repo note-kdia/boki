@@ -277,10 +277,11 @@ describe("カードの明細を取り込む", () => {
 
     fireEvent.click(screen.getByRole("link", { name: m.nav.csvImport }));
 
-    // 同じ日に同じ額の行が三つあるうち、書いた一件だけが済みになる
+    // 同じ日に同じ額の行が三つあるうち、書いた一件だけに印が付く
     await waitFor(() => {
       expect(screen.getAllByText(m.csvImport.inLedger)).toHaveLength(1);
     });
-    expect(screen.getAllByRole("button", { name: m.csvImport.write })).toHaveLength(5);
+    // 印は知らせで、止めはしない。判定が外すこともあるので人が決める
+    expect(screen.getAllByRole("button", { name: m.csvImport.write })).toHaveLength(6);
   });
 });

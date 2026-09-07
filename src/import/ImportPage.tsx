@@ -326,17 +326,17 @@ function Rows({
                     {m.csvImport.rule}
                   </button>
                 )}
-                {isForecast(row.match) && (
-                  <span className="import-mark">{m.csvImport.inForecast}</span>
+                {row.match !== undefined && (
+                  <span className="import-mark">
+                    {isForecast(row.match) ? m.csvImport.inForecast : m.csvImport.inLedger}
+                  </span>
                 )}
-                {row.match !== undefined && !isForecast(row.match) ? (
-                  <span className="import-mark">{m.csvImport.inLedger}</span>
-                ) : (
-                  row.draft !== undefined && (
-                    <button type="button" onClick={() => onWrite(row.draft as TransactionDraft)}>
-                      {m.csvImport.write}
-                    </button>
-                  )
+                {/* 重なっていても押せる。判定が外すことはあるし (同じ日に同じ額を
+                    二度買うことは実際にある)、押すかどうかは人が決める */}
+                {row.draft !== undefined && (
+                  <button type="button" onClick={() => onWrite(row.draft as TransactionDraft)}>
+                    {m.csvImport.write}
+                  </button>
                 )}
               </td>
             </tr>
