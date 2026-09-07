@@ -267,7 +267,9 @@ describe("開いたときの同期", () => {
       push: () => Promise.resolve({ status: "pushed", oid: "0123456" }),
     }));
 
-    const button = await screen.findByRole("button", { name: "同期" });
+    // 送り先が登録済みなので、開いた直後の同期でボタンの名前は
+    // 同期 → 同期しています… → 同期完了 と変わる。どの時点でも同じボタン
+    const button = await screen.findByRole("button", { name: /^同期/ });
 
     // 出すのは点だけ。数は左の柱の Git に ↑↓ で出ている
     await waitFor(() => expect(button.querySelector(".sync-dot")).toBeTruthy());
