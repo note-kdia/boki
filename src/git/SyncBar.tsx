@@ -46,6 +46,8 @@ export function SyncBar() {
 
   const linked = git.remote !== undefined;
   const ready = state.status === "ready";
+  // まだ送っていないコミットの数。一度も取ってきていないうちは分からない
+  const unpushed = git.tracking?.ahead ?? 0;
 
   const run = () => {
     setBusy(true);
@@ -90,12 +92,20 @@ export function SyncBar() {
         type="button"
         className="sync-button"
         // リモートが無いうちは押せない。何が足りないかは吹き出しで伝える
-        title={linked ? m.git.sync : m.git.noRemote}
+        title={
+          !linked
+            ? m.git.noRemote
+            : unpushed > 0
+              ? m.git.unpushed(unpushed)
+              : m.git.sync
+        }
         aria-label={busy ? m.git.syncing : m.git.sync}
         onClick={run}
         disabled={!ready || !linked || busy}
       >
         🔄
+        {/* 送っていないものがあることは点で出す。数は吹き出しに書いてある */}
+        {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
       </button>
     </div>
   );

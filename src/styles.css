@@ -208,9 +208,21 @@ body {
 
 .sync-button {
   /* 記号だけのボタン。字ではなく印なので、少し大きく丸く */
+  position: relative;
   font-size: 1.1rem;
   line-height: 1;
   padding: 0.3rem 0.5rem;
+}
+
+/* まだ送っていないコミットがあることを、右上の点で出す。 */
+.sync-dot {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .sync-bar button {

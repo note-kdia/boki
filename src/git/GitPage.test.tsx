@@ -223,6 +223,29 @@ describe("リモートリポジトリに push する", () => {
 describe("開いたときの同期", () => {
   const REMOTE = "https://ledger.example/boki.git";
 
+  it("まだ送っていないコミットがあれば、同期のボタンに印が出る", async () => {
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      getRemote: () => Promise.resolve(REMOTE),
+      status: () =>
+        Promise.resolve({
+          changes: [],
+          conflicts: [],
+          merging: undefined,
+          tracking: { ahead: 2, behind: 0 },
+        }),
+      pull: () => Promise.resolve({ status: "up-to-date" }),
+      push: () => Promise.resolve({ status: "pushed", oid: "0123456" }),
+    }));
+
+    const button = await screen.findByRole("button", { name: "同期" });
+    await waitFor(() =>
+      expect(button.title).toBe(MESSAGES.ja.git.unpushed(2)),
+    );
+    // 数は吹き出しに書いてあるので、ボタンには点だけを出す
+    expect(button.querySelector(".sync-dot")).toBeTruthy();
+  });
+
   it("送り先が登録済みなら、開いた直後に自分で同期する", async () => {
     // 別の端末で書いたものが、黙って置いていかれないようにするため
     const push = vi.fn().mockResolvedValue({ status: "pushed", oid: "0123456" });
