@@ -375,21 +375,22 @@ function writeHidden(
   return ENTRY_TOGGLES.filter((each) => next.includes(each)).join(",");
 }
 
-/** ボタンに出す名前。`*` と `!` は台帳に書く記号そのもの。 */
+/** ボタンに出す名前。`*` `!` `#` は台帳に書く記号そのもの。 */
 const TOGGLE_LABELS: Record<EntryToggle, string> = {
   open: "Open",
   close: "Close",
   txn: "Txn",
   cleared: "*",
   pending: "!",
+  forecast: "#",
   balance: "Balance",
 };
 
 /**
  * 種別のトグル。押されている (aria-pressed) 種別が仕訳帳に出る。
  *
- * `*` と `!` は `Txn` の下にある。`Txn` を切っているあいだは取引そのものが
- * 出ないので、この二つは効かない。
+ * `*` `!` `#` は `Txn` の下にある。`Txn` を切っているあいだは取引そのものが
+ * 出ないので、この三つは効かない。
  */
 function KindToggles({
   hidden,

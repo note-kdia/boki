@@ -61,7 +61,8 @@ export type JournalEntry = {
 /**
  * 種別のトグル。仕訳帳に何を出すかを種別で選ぶ。
  *
- * `cleared` と `pending` は取引の flag (`*` と `!`) で、`txn` の下にある。
+ * `cleared` と `pending` と `forecast` は取引の flag (`*` `!` `#`) で、`txn` の
+ * 下にある。
  * ここに無い種別 (note, price, pad …) はトグルの対象外で、常に出る。
  */
 export type EntryToggle =
@@ -70,6 +71,7 @@ export type EntryToggle =
   | "txn"
   | "cleared"
   | "pending"
+  | "forecast"
   | "balance";
 
 export const ENTRY_TOGGLES: readonly EntryToggle[] = [
@@ -78,6 +80,7 @@ export const ENTRY_TOGGLES: readonly EntryToggle[] = [
   "txn",
   "cleared",
   "pending",
+  "forecast",
   "balance",
 ];
 
@@ -414,7 +417,7 @@ export function filterEntries(
  * 種別のトグルで出す行かどうか。
  *
  * 取引は `txn` を切ると flag によらず全部消える。`txn` が入ったままなら、
- * flag ごとのトグル (`*` と `!`) で選ぶ。どちらにも当たらない flag の取引は、
+ * flag ごとのトグル (`*` `!` `#`) で選ぶ。どれにも当たらない flag の取引は、
  * それを切る手立てが無いので出したままにする。
  */
 function isShownKind(
@@ -425,6 +428,7 @@ function isShownKind(
     if (hidden.has("txn")) return false;
     if (entry.flag === "*") return !hidden.has("cleared");
     if (entry.flag === "!") return !hidden.has("pending");
+    if (entry.flag === "#") return !hidden.has("forecast");
     return true;
   }
 

@@ -382,6 +382,33 @@ describe("種別で絞る", () => {
     ]);
   });
 
+  it("# を切ると、これから出ていくものだけが消える", () => {
+    const withForecast: FileMap = {
+      "main.beancount": `option "operating_currency" "JPY"
+
+2025-01-01 open Assets:Bank    JPY
+2025-01-01 open Expenses:Rent  JPY
+
+2025-01-27 * "大家" "1月分家賃"
+  Expenses:Rent       85000 JPY
+  Assets:Bank
+
+2025-02-01 # "大家" "2月分家賃"
+  Expenses:Rent       85000 JPY
+  Assets:Bank
+`,
+    };
+    const flags = (...hidden: EntryToggle[]) =>
+      filterEntries(build(withForecast), { hidden }).map(
+        (entry) => entry.kind ?? entry.flag,
+      );
+
+    expect(flags()).toEqual(["#", "*", "open", "open"]);
+    expect(flags("forecast")).toEqual(["*", "open", "open"]);
+    // 予測も取引なので、Txn を切れば一緒に消える
+    expect(flags("txn")).toEqual(["open", "open"]);
+  });
+
   it("Balance と Close も、それぞれ切って消せる", () => {
     expect(shown("balance", "close")).toEqual(["note", "!", "*", "open", "open"]);
   });
