@@ -253,8 +253,8 @@ const en = {
     rule: "Rule",
     rules: "Rules",
     noRules: "No rules yet. Until then the account is taken from the last entry with the same payee.",
-    /** 条件の見出しと、条件が見るもの。 */
-    when: "When every condition holds",
+    /** 条件の見出しと、条件が見るもの。条件はすべて満たしたときに当たる。 */
+    when: "Conditions (AND)",
     condition: "Condition",
     conditionHow: "Match",
     conditionValue: "Value",
@@ -282,8 +282,8 @@ const en = {
     /** 当たる行の数。足しすぎ・広すぎに、押す前に気付けるように。 */
     matching: (count: number) =>
       count === 1 ? "matches 1 row" : `matches ${count} rows`,
-    /** 当たった行に書くもの。空欄は空になる (相手科目だけは「決めない」)。 */
-    writes: "Write",
+    /** 当たった行がどう記入されるか。空欄は空になる (相手科目だけは「決めない」)。 */
+    writes: "Entry",
     ruleAccount: "Account for the other side",
     emptyValue: "(empty)",
     /** 一覧に出す一行。語順が言語で変わるので文言側で組む。 */
@@ -606,7 +606,7 @@ const ja: Messages = {
     rule: "ルール",
     rules: "ルール",
     noRules: "ルールはまだありません。相手科目は、同じ支払先で最後に書いた取引から採ります。",
-    when: "すべて満たすとき",
+    when: "条件（AND）",
     condition: "条件",
     conditionHow: "当て方",
     conditionValue: "値",
@@ -632,7 +632,7 @@ const ja: Messages = {
     addCondition: "条件を足す",
     removeCondition: "この条件を消す",
     matching: (count) => `${count} 行に当たる`,
-    writes: "書くもの",
+    writes: "記入",
     ruleAccount: "相手科目",
     emptyValue: "(空)",
     conditionText: {
