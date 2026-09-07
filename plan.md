@@ -66,7 +66,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
   記憶の層の付け替え
 - [CSV の取り込み](plans/csv_import.md) — 銀行・カードの明細から取引を書き足す
   道と、そのルールの持ち方
-- [未来の支出の見込み](plans/forecast.md) — `#` と forecast プラグイン、
-  見込みと実績の突き合わせ
+- [未来の支出の見込み](plans/forecast.md) — `#` を付けた実体の取引として
+  先の予定を書き、実績との重なりから片付ける
 - [台帳を複数持つ](plans/ledgers.md) — 台帳の登録簿と切り替え、clone で
   台帳を増やす道
