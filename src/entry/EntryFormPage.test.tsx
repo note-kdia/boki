@@ -380,12 +380,19 @@ describe("一件書いて台帳に入れる", () => {
 });
 
 describe("記号を選ぶ", () => {
+  /** 記号のボタンを、その記号になるまで押す。押すたびに * ! # と回る。 */
+  function chooseFlag(flag: string) {
+    const button = screen.getByRole("button", { name: /^(確定|未確定|予測)$/ });
+    for (let pressed = 0; button.textContent !== flag && pressed < 3; pressed += 1) {
+      fireEvent.click(button);
+    }
+    expect(button.textContent).toBe(flag);
+  }
+
   /** 記号を選んで一件書き、台帳のテキストを返す。 */
   async function writeWithFlag(flag: string): Promise<string> {
     await openForm();
-    fireEvent.change(screen.getByLabelText(MESSAGES.ja.entry.flag), {
-      target: { value: flag },
-    });
+    chooseFlag(flag);
 
     fill({
       date: "2025-02-05",

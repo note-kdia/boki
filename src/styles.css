@@ -1344,7 +1344,10 @@ button.row-rest {
 
 /* 入力欄と同じ枠・同じ内寸にして、隣の欄と高さを揃える */
 .entry-flag-toggle {
-  min-width: 6.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
   /* 日付の欄は入力欄の中で行の高さを詰めるので、こちらも上下を薄くして揃える */
   padding: 0.15rem 0.4rem;
   border: 1px solid var(--line);
@@ -1352,6 +1355,7 @@ button.row-rest {
   background: var(--bg);
   /* 記号そのものが状態を示すので、色は分けない */
   color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 1rem;
   line-height: 1.6;
   cursor: pointer;
