@@ -3,7 +3,12 @@ import Decimal from "decimal.js";
 import { isRealDate, type BalanceDraft, type TransactionDraft } from "../entry/draft";
 import type { DirectiveJson } from "../ledger/rustledger";
 import { matchRows, indexLedger, type ImportKey } from "./matches";
-import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
+import type {
+  ImportProfile,
+  ImportRule,
+  RuleCondition,
+  RuleMatch,
+} from "./profile";
 
 /**
  * 明細の表を、台帳に書く形 (`TransactionDraft`) に直す。
@@ -171,7 +176,14 @@ function convertRow(
     .join(" ");
   const payee = cellOf(cells, profile.columns.payee, profile) ?? "";
 
-  const outcome = matchRule(rules, cells, { description, payee, profile });
+  const outcome = matchRule(rules, {
+    cells,
+    description,
+    payee,
+    date,
+    number,
+    profile,
+  });
   const narration = outcome?.narration ?? description;
   const withPayee = outcome?.payee ?? payee;
   const account =
@@ -309,29 +321,76 @@ function cellOf(
   return profile.empty !== "" && text === profile.empty ? undefined : text;
 }
 
+/** 条件を当てるのに要るもの。行から作る。 */
 type RuleSubject = {
+  cells: readonly string[];
+  /** 変換したあとの摘要と支払先。条件もこちらを見る (台帳に入るものと同じ)。 */
   description: string;
   payee: string;
+  /** `YYYY-MM-DD`。 */
+  date: string;
+  /** 口座から見た符号つきの額。 */
+  number: string;
   profile: ImportProfile;
 };
 
 /** 上から見て最初に当たったものが勝つ。条件はすべて満たしたときに当たる。 */
 function matchRule(
   rules: readonly ImportRule[],
-  cells: readonly string[],
   subject: RuleSubject,
 ): ImportRule["then"] | undefined {
-  return rules.find((rule) =>
-    rule.when.every((condition) => matches(condition, cells, subject)),
-  )?.then;
+  return rules.find((rule) => applies(rule, subject))?.then;
 }
 
-function matches(
-  condition: RuleCondition,
-  cells: readonly string[],
-  subject: RuleSubject,
+function applies(rule: ImportRule, subject: RuleSubject): boolean {
+  return rule.when.every((condition) => matches(condition, subject));
+}
+
+/**
+ * その行がこのルールの条件に当たるか。
+ *
+ * 画面が「いま何行に当たるか」を数えるのに使う。条件の見方を画面に写すと必ず
+ * ずれるので、当てるところはここに一つだけ置く。
+ */
+export function ruleApplies(
+  rule: ImportRule,
+  row: ImportedRow,
+  profile: ImportProfile,
 ): boolean {
-  const target = targetOf(condition, cells, subject);
+  if (row.key === undefined || row.draft === undefined) return false;
+  return applies(rule, {
+    cells: row.cells,
+    // 既に当たったルールで書き換わっている場合もあるが、条件が見るのは
+    // 台帳に入るもの (画面に出ているもの) と同じでよい
+    description: row.draft.narration,
+    payee: row.draft.payee,
+    date: row.key.date,
+    number: row.key.number,
+    profile,
+  });
+}
+
+function matches(condition: RuleCondition, subject: RuleSubject): boolean {
+  if (condition.field === "day") {
+    const day = Number(subject.date.slice(8, 10));
+    return day >= condition.from && day <= condition.to;
+  }
+
+  if (condition.field === "amount") {
+    const written = readNumber(condition.value, subject.profile);
+    if (written === undefined) return false;
+    const number = new Decimal(subject.number);
+    switch (condition.how) {
+      case "equals":
+        return number.equals(written);
+      case "at_least":
+        return number.greaterThanOrEqualTo(written);
+      case "at_most":
+        return number.lessThanOrEqualTo(written);
+    }
+  }
+
+  const target = targetOf(condition, subject);
   const value = normalize(condition.value);
 
   switch (condition.how) {
@@ -350,9 +409,8 @@ function matches(
 }
 
 function targetOf(
-  condition: RuleCondition,
-  cells: readonly string[],
-  { description, payee, profile }: RuleSubject,
+  condition: Extract<RuleCondition, { how: RuleMatch }>,
+  { cells, description, payee, profile }: RuleSubject,
 ): string {
   if (condition.field === "column") return cellOf(cells, condition.column, profile) ?? "";
   return condition.field === "description" ? description : payee;

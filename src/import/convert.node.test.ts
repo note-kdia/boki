@@ -242,6 +242,88 @@ describe("相手科目の決め方", () => {
   });
 });
 
+describe("ルールの条件", () => {
+  /** そのルールが当たった行の、日付と額。 */
+  async function hit(when: ImportRule["when"]): Promise<string[]> {
+    const rows = await convert("card.csv", CARD, {
+      rules: [{ when, then: { account: "Expenses:Daily" } }],
+    });
+    return rows
+      .filter((row) => row.draft?.postings[1].account === "Expenses:Daily")
+      .map((row) => `${row.key?.date} ${row.key?.number}`);
+  }
+
+  it("金額が等しい行に当たる", async () => {
+    // 一覧に出ている数をそのまま書ける。カードの利用なので負
+    expect(await hit([{ field: "amount", how: "equals", value: "-1791" }])).toEqual([
+      "2026-07-17 -1791",
+    ]);
+  });
+
+  it("桁区切りを書いても同じ額として当たる", async () => {
+    expect(await hit([{ field: "amount", how: "equals", value: "-1,791" }])).toEqual([
+      "2026-07-17 -1791",
+    ]);
+  });
+
+  it("金額が以下・以上の行に当たる", async () => {
+    expect(await hit([{ field: "amount", how: "at_most", value: "-1000" }])).toEqual([
+      "2026-07-17 -1791",
+      "2026-07-18 -1000",
+      "2026-07-20 -1000",
+    ]);
+    expect(await hit([{ field: "amount", how: "at_least", value: "-200" }])).toEqual([
+      "2026-07-16 -200",
+      "2026-07-16 -200",
+      "2026-07-16 -200",
+    ]);
+  });
+
+  it("月の何日から何日まで、で当たる", async () => {
+    // 給与や家賃のように、月内の決まった時期に来るものを言い当てる
+    expect(await hit([{ field: "day", from: 17, to: 18 }])).toEqual([
+      "2026-07-17 -1791",
+      "2026-07-18 -1000",
+    ]);
+  });
+
+  it("条件はすべて満たしたときに当たる", async () => {
+    const both = await hit([
+      { field: "description", how: "contains", value: "ミホン" },
+      { field: "day", from: 16, to: 16 },
+    ]);
+
+    expect(both).toEqual(["2026-07-16 -200", "2026-07-16 -200", "2026-07-16 -200"]);
+  });
+});
+
+describe("ルールで支払先と摘要を書き換える", () => {
+  const rules: ImportRule[] = [
+    {
+      when: [{ field: "description", how: "contains", value: "ミホンジハンキ" }],
+      then: { account: "Expenses:Food", payee: "ミホンジハンキ", narration: "" },
+    },
+  ];
+
+  it("書いた通りになり、摘要は空にできる", async () => {
+    const [first] = await convert("card.csv", CARD, { rules });
+
+    // 支払先と摘要が同じことを二度言わずに済む
+    expect(first.draft).toMatchObject({ payee: "ミホンジハンキ", narration: "" });
+  });
+
+  it("欄そのものを書かなければ、CSV のまま", async () => {
+    const [first] = await convert("card.csv", CARD, {
+      rules: [{ when: rules[0].when, then: { account: "Expenses:Food" } }],
+    });
+
+    expect(first.draft).toMatchObject({
+      payee: "",
+      narration: "ミホンジハンキ〔飲料自販機",
+    });
+  });
+});
+
 describe("取り込み済みの行", () => {
   it("同じ日に同じ額が三行あって一行書いてあれば、その一行だけが済みになる", async () => {
     const rows = await convert("card.csv", CARD, {

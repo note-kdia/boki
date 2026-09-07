@@ -232,7 +232,7 @@ describe("相手科目の決め方", () => {
 
     // 自販機の行は三つとも同じ店。一つ書けば、残りも同じ科目になる
     fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.rule })[0]);
-    fireEvent.change(screen.getByLabelText(m.csvImport.ruleWhen), {
+    fireEvent.change(screen.getByLabelText(`${m.csvImport.conditionValue} 1`), {
       target: { value: "ミホンジハンキ" },
     });
     fireEvent.change(screen.getByLabelText(m.csvImport.ruleAccount), {
@@ -243,6 +243,54 @@ describe("相手科目の決め方", () => {
     await waitFor(() => {
       expect(screen.getAllByText("Expenses:Food")).toHaveLength(3);
     });
+  });
+
+  it("条件を足すと当たる範囲が狭まり、その行数が出る", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.rule })[0]);
+    // 摘要を店の名前だけにすると、自販機の三行に当たる
+    fireEvent.change(screen.getByLabelText(`${m.csvImport.conditionValue} 1`), {
+      target: { value: "ミホンジハンキ" },
+    });
+    expect(screen.getByText(m.csvImport.matching(3))).toBeTruthy();
+
+    // 日を足して狭める
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.addCondition }));
+    fireEvent.change(screen.getByLabelText(`${m.csvImport.condition} 2`), {
+      target: { value: "day" },
+    });
+    fireEvent.change(screen.getByLabelText(`${m.csvImport.dayFrom} 2`), {
+      target: { value: "20" },
+    });
+
+    expect(screen.getByText(m.csvImport.matching(0))).toBeTruthy();
+  });
+
+  it("摘要を空にして足すと、当たった行の摘要が消える", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.rule })[0]);
+    fireEvent.change(screen.getByLabelText(m.csvImport.ruleAccount), {
+      target: { value: "Expenses:Food" },
+    });
+    fireEvent.change(screen.getByLabelText(m.csvImport.fields.payee), {
+      target: { value: "ミホンジハンキ" },
+    });
+    // 支払先と摘要が同じことを二度言わないように、摘要は空にする
+    fireEvent.change(screen.getByLabelText(m.csvImport.fields.description), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.addRule }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("ミホンジハンキ")).toHaveLength(3);
+    });
+    expect(screen.queryByText("ミホンジハンキ〔飲料自販機")).toBeNull();
   });
 
   it("プロファイルもルールも台帳に残り、開き直しても使える", async () => {
@@ -256,9 +304,16 @@ describe("相手科目の決め方", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: m.csvImport.addRule }));
     const text = m.csvImport.ruleText(
-      "ミホンジハンキ〔飲料自販機",
-      m.csvImport.hows.contains,
-      "Expenses:Food",
+      m.csvImport.conditionText.text(
+        m.csvImport.fields.description,
+        m.csvImport.hows.contains,
+        "ミホンジハンキ〔飲料自販機",
+      ),
+      [
+        "Expenses:Food",
+        `${m.csvImport.fields.payee} ${m.csvImport.emptyValue}`,
+        `${m.csvImport.fields.description} ミホンジハンキ〔飲料自販機`,
+      ].join(" / "),
     );
     await screen.findByText(text);
 

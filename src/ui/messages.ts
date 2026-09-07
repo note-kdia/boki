@@ -249,20 +249,51 @@ const en = {
       date: "The date could not be read.",
       amount: "The amount could not be read.",
     },
-    /** 相手科目の決め方を、その場で一件だけ書き足す。 */
+    /** 相手科目・支払先・摘要の決め方を、その場で一件だけ書き足す。 */
     rule: "Rule",
     rules: "Rules",
     noRules: "No rules yet. Until then the account is taken from the last entry with the same payee.",
-    ruleWhen: "Description",
+    /** 条件の見出しと、条件が見るもの。 */
+    when: "When every condition holds",
+    condition: "Condition",
+    conditionHow: "Match",
+    conditionValue: "Value",
+    fields: {
+      description: "Description",
+      payee: "Payee",
+      column: "Column",
+      amount: "Amount",
+      day: "Day of the month",
+    },
     hows: {
       contains: "contains",
       equals: "is",
       regex: "matches",
     },
+    amountHows: {
+      equals: "is",
+      at_least: "is at least",
+      at_most: "is at most",
+    },
+    dayFrom: "From day",
+    dayTo: "To day",
+    addCondition: "Add a condition",
+    removeCondition: "Remove this condition",
+    /** 当たる行の数。足しすぎ・広すぎに、押す前に気付けるように。 */
+    matching: (count: number) =>
+      count === 1 ? "matches 1 row" : `matches ${count} rows`,
+    /** 当たった行に書くもの。空欄は空になる (相手科目だけは「決めない」)。 */
+    writes: "Write",
     ruleAccount: "Account for the other side",
+    emptyValue: "(empty)",
     /** 一覧に出す一行。語順が言語で変わるので文言側で組む。 */
-    ruleText: (value: string, how: string, account: string) =>
-      `Description ${how} "${value}" → ${account}`,
+    conditionText: {
+      text: (field: string, how: string, value: string) =>
+        `${field} ${how} "${value}"`,
+      amount: (how: string, value: string) => `Amount ${how} ${value}`,
+      day: (from: number, to: number) => `Day ${from}-${to}`,
+    },
+    ruleText: (conditions: string, writes: string) => `${conditions} → ${writes}`,
     addRule: "Add",
     removeRule: "Remove",
     /** imports.json に読めない設定がある。既定で動かし、直してもらう。 */
@@ -575,14 +606,41 @@ const ja: Messages = {
     rule: "ルール",
     rules: "ルール",
     noRules: "ルールはまだありません。相手科目は、同じ支払先で最後に書いた取引から採ります。",
-    ruleWhen: "摘要",
+    when: "すべて満たすとき",
+    condition: "条件",
+    conditionHow: "当て方",
+    conditionValue: "値",
+    fields: {
+      description: "摘要",
+      payee: "支払先",
+      column: "列",
+      amount: "金額",
+      day: "日",
+    },
     hows: {
       contains: "を含む",
       equals: "と等しい",
       regex: "に当てはまる",
     },
+    amountHows: {
+      equals: "と等しい",
+      at_least: "以上",
+      at_most: "以下",
+    },
+    dayFrom: "何日から",
+    dayTo: "何日まで",
+    addCondition: "条件を足す",
+    removeCondition: "この条件を消す",
+    matching: (count) => `${count} 行に当たる`,
+    writes: "書くもの",
     ruleAccount: "相手科目",
-    ruleText: (value, how, account) => `摘要が「${value}」${how} → ${account}`,
+    emptyValue: "(空)",
+    conditionText: {
+      text: (field, how, value) => `${field}が「${value}」${how}`,
+      amount: (how, value) => `金額が ${value} ${how}`,
+      day: (from, to) => `${from}〜${to} 日`,
+    },
+    ruleText: (conditions, writes) => `${conditions} → ${writes}`,
     addRule: "足す",
     removeRule: "消す",
     ignored: (count) => `imports.json に読めない設定が ${count} 件あります。`,

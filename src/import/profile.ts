@@ -99,15 +99,37 @@ export type ImportRule = {
 };
 
 /**
- * 一つの条件。`column` は CSV の列を直に見る。取引の種別 (支払い・チャージ・
- * ポイントの付与) が摘要とは別の列にある明細があるため。
+ * 一つの条件。
+ *
+ * `column` は CSV の列を直に見る。取引の種別 (支払い・チャージ・ポイントの
+ * 付与) が摘要とは別の列にある明細があるため。
+ *
+ * `amount` は口座から見た符号つきの額と比べる。一覧に出ている数をそのまま
+ * 書けるようにするため (カードの利用なら負)。桁の書き方は問わない。
+ *
+ * `day` は月の何日から何日まで。給与や家賃のように、月内の決まった時期に来る
+ * ものを言い当てるのに使う。
  */
 export type RuleCondition =
   | { field: "description" | "payee"; how: RuleMatch; value: string }
-  | { field: "column"; column: number; how: RuleMatch; value: string };
+  | { field: "column"; column: number; how: RuleMatch; value: string }
+  | { field: "amount"; how: AmountMatch; value: string }
+  | { field: "day"; from: number; to: number };
 
 export type RuleMatch = "contains" | "equals" | "regex";
 
+export type AmountMatch = "equals" | "at_least" | "at_most";
+
+/**
+ * 当たった行に書くもの。
+ *
+ * `payee` と `narration` は、書いてあればその文字列になる (空文字なら空)。
+ * 欄そのものが無ければ CSV のまま。画面から作るルールはいつも書き出すので、
+ * 画面で見たとおりに台帳へ入る。手で書くときだけ省ける。
+ *
+ * `account` の空文字は「決めない」。空にする意味が無く、決めないときは過去の
+ * 台帳から引く道を残したいため。
+ */
 export type RuleOutcome = {
   /** 相手科目。 */
   account?: string;
@@ -258,8 +280,21 @@ function readRule(value: unknown): ImportRule | undefined {
 function readCondition(value: unknown): RuleCondition | undefined {
   if (!isRecord(value)) return undefined;
 
+  if (value.field === "day") {
+    const from = asDay(value.from);
+    const to = asDay(value.to);
+    return from === undefined || to === undefined ? undefined : { field: "day", from, to };
+  }
+
   const text = asString(value.value);
   if (text === undefined) return undefined;
+
+  if (value.field === "amount") {
+    const how: AmountMatch =
+      value.how === "at_least" || value.how === "at_most" ? value.how : "equals";
+    return { field: "amount", how, value: text };
+  }
+
   const how: RuleMatch =
     value.how === "equals" || value.how === "regex" ? value.how : "contains";
 
@@ -297,6 +332,12 @@ function asArray(value: unknown): unknown[] {
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+/** 月の日。1 から 31 の外は打ち間違いとして受けない。 */
+function asDay(value: unknown): number | undefined {
+  const day = asIndex(value);
+  return day === undefined || day < 1 || day > 31 ? undefined : day;
 }
 
 /** 列の番号と読み飛ばす行数。負や小数は打ち間違いとして受けない。 */

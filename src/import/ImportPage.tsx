@@ -9,13 +9,15 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
-import { convertRows, type ImportedRow } from "./convert";
+import { convertRows, ruleApplies, type ImportedRow } from "./convert";
 import { decodeCsv, guessEncoding, parseCsv, type CsvEncoding } from "./csv";
 import {
   DEFAULT_PROFILE,
   type AmountColumns,
+  type AmountMatch,
   type ImportProfile,
   type ImportRule,
+  type RuleCondition,
   type RuleMatch,
 } from "./profile";
 import { currentImport, rememberImport } from "./session";
@@ -225,7 +227,11 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
         <>
           <Rows
             rows={rows}
+            header={table[profile.skip] ?? []}
             accounts={accounts}
+            matching={(rule) =>
+              rows.filter((row) => ruleApplies(rule, row, profile)).length
+            }
             hideImported={hideImported}
             onHideImported={setHideImported}
             onWrite={write}
@@ -323,7 +329,9 @@ function FileField({
 /** 明細の行。日付の早い順に出す (台帳に書く順と同じ)。 */
 function Rows({
   rows,
+  header,
   accounts,
+  matching,
   hideImported,
   onHideImported,
   onWrite,
@@ -331,7 +339,9 @@ function Rows({
   m,
 }: {
   rows: ImportedRow[];
+  header: readonly string[];
   accounts: string[];
+  matching: (rule: ImportRule) => number;
   hideImported: boolean;
   onHideImported: (hide: boolean) => void;
   onWrite: (draft: TransactionDraft | BalanceDraft) => void;
@@ -376,7 +386,13 @@ function Rows({
             <tr data-imported={row.match !== undefined && !isForecast(row.match)}>
               <td>{row.draft?.date ?? ""}</td>
               <td>
-                {row.draft?.narration ?? row.cells.join(" ")}
+                {/* 台帳に入るとおりに、支払先と摘要を繋いで出す。ルールで
+                    支払先だけを決めて摘要を空にすることがある */}
+                {row.draft === undefined
+                  ? row.cells.join(" ")
+                  : [row.draft.payee, row.draft.narration]
+                      .filter((part) => part !== "")
+                      .join(" ")}
                 {row.problem !== undefined && (
                   <span className="import-problem">{m.csvImport.problems[row.problem]}</span>
                 )}
@@ -415,9 +431,10 @@ function Rows({
               <tr>
                 <td colSpan={5}>
                   <RuleForm
-                    narration={row.draft.narration}
-                    account={row.draft.postings[1].account}
+                    row={row}
+                    header={header}
                     accounts={accounts}
+                    matching={matching}
                     m={m}
                     onCancel={() => setRuleFor(undefined)}
                     onAdd={async (rule) => {
@@ -437,78 +454,280 @@ function Rows({
 }
 
 /**
- * 相手科目の決め方を一件書き足す。
+ * ルールを一件書き足す。
  *
- * 最初から書くものではなく、当たらなかった行を見ながら足す。摘要は行のものを
- * 初期値にして、店ごとに揺れる部分 (店舗名や伝票番号) を人が削る。
+ * 最初から書くものではなく、当たらなかった行を見ながら足す。開いたときの条件は
+ * 「摘要がこの行の摘要を含む」の一つだけで、そこから店ごとに揺れる部分 (店舗名や
+ * 伝票番号) を削ったり、条件を足して狭めたりする。
+ *
+ * 書くもの (相手科目・支払先・摘要) は、その行がいまどう書かれるかを初期値に
+ * する。当たった行はここに書いた通りになるので、摘要を消せば空になる。
  */
 function RuleForm({
-  narration,
-  account,
+  row,
+  header,
   accounts,
+  matching,
   m,
   onAdd,
   onCancel,
 }: {
-  narration: string;
-  account: string;
+  row: ImportedRow;
+  /** 見出しの列。「列」を見る条件で選ばせる。 */
+  header: readonly string[];
   accounts: string[];
+  /** そのルールがいま何行に当たるか。押す前に行き過ぎに気付けるように。 */
+  matching: (rule: ImportRule) => number;
   m: Messages;
   onAdd: (rule: ImportRule) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [how, setHow] = useState<RuleMatch>("contains");
-  const [value, setValue] = useState(narration);
-  const [chosen, setChosen] = useState(account);
+  const [conditions, setConditions] = useState<RuleCondition[]>(() => [
+    { field: "description", how: "contains", value: row.draft?.narration ?? "" },
+  ]);
+  const [account, setAccount] = useState(row.draft?.postings[1].account ?? "");
+  const [payee, setPayee] = useState(row.draft?.payee ?? "");
+  const [narration, setNarration] = useState(row.draft?.narration ?? "");
+
+  // 支払先と摘要はいつも書き出す。空欄なら空文字として書き、画面で見たとおりに
+  // 台帳へ入る。相手科目の空欄だけは「決めない」なので載せない
+  const rule: ImportRule = {
+    when: conditions,
+    then: { ...(account === "" ? {} : { account }), payee, narration },
+  };
+
+  const change = (index: number, next: RuleCondition) =>
+    setConditions((current) =>
+      current.map((condition, at) => (at === index ? next : condition)),
+    );
 
   return (
     <form
       className="import-rule"
       onSubmit={(event) => {
         event.preventDefault();
-        if (value.trim() === "" || chosen === "") return;
-        void onAdd({
-          when: [{ field: "description", how, value: value.trim() }],
-          then: { account: chosen },
-        });
+        if (conditions.length === 0) return;
+        void onAdd(rule);
       }}
     >
-      <span>{m.csvImport.ruleWhen}</span>
-      <select
-        aria-label={m.csvImport.rule}
-        value={how}
-        onChange={(event) => setHow(event.target.value as RuleMatch)}
-      >
-        {(["contains", "equals", "regex"] as const).map((kind) => (
-          <option key={kind} value={kind}>
-            {m.csvImport.hows[kind]}
-          </option>
+      <fieldset>
+        <legend>{m.csvImport.when}</legend>
+        {conditions.map((condition, index) => (
+          <Condition
+            key={index}
+            condition={condition}
+            at={index}
+            header={header}
+            row={row}
+            m={m}
+            onChange={(next) => change(index, next)}
+            onRemove={
+              conditions.length === 1
+                ? undefined
+                : () =>
+                    setConditions((current) =>
+                      current.filter((_, at) => at !== index),
+                    )
+            }
+          />
         ))}
-      </select>
-      <input
-        aria-label={m.csvImport.ruleWhen}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-      />
-      <span>{m.csvImport.ruleAccount}</span>
-      <select
-        aria-label={m.csvImport.ruleAccount}
-        value={chosen}
-        onChange={(event) => setChosen(event.target.value)}
-      >
-        <option value="" />
-        {accounts.map((entry) => (
-          <option key={entry} value={entry}>
-            {entry}
-          </option>
-        ))}
-      </select>
-      <button type="submit">{m.csvImport.addRule}</button>
-      <button type="button" onClick={onCancel}>
-        {m.csvImport.cancel}
-      </button>
+        <button
+          type="button"
+          onClick={() =>
+            setConditions((current) => [
+              ...current,
+              { field: "description", how: "contains", value: "" },
+            ])
+          }
+        >
+          {m.csvImport.addCondition}
+        </button>
+      </fieldset>
+
+      <fieldset>
+        <legend>{m.csvImport.writes}</legend>
+        <label>
+          {m.csvImport.ruleAccount}
+          <select value={account} onChange={(event) => setAccount(event.target.value)}>
+            <option value="" />
+            {accounts.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {m.csvImport.fields.payee}
+          <input value={payee} onChange={(event) => setPayee(event.target.value)} />
+        </label>
+        <label>
+          {m.csvImport.fields.description}
+          <input
+            value={narration}
+            onChange={(event) => setNarration(event.target.value)}
+          />
+        </label>
+      </fieldset>
+
+      <div className="import-rule-bar">
+        <span className="count">{m.csvImport.matching(matching(rule))}</span>
+        <button type="submit">{m.csvImport.addRule}</button>
+        <button type="button" onClick={onCancel}>
+          {m.csvImport.cancel}
+        </button>
+      </div>
     </form>
   );
+}
+
+/** 条件が見るもの。並びは打つ回数の多い順。 */
+const CONDITION_FIELDS = ["description", "payee", "column", "amount", "day"] as const;
+
+type ConditionField = (typeof CONDITION_FIELDS)[number];
+
+/** 一つの条件。見るものを選ぶと、その先の欄が入れ替わる。 */
+function Condition({
+  condition,
+  at,
+  header,
+  row,
+  m,
+  onChange,
+  onRemove,
+}: {
+  condition: RuleCondition;
+  /** 何番目の条件か。読み上げの名前に使う。 */
+  at: number;
+  header: readonly string[];
+  row: ImportedRow;
+  m: Messages;
+  onChange: (condition: RuleCondition) => void;
+  onRemove: (() => void) | undefined;
+}) {
+  const nth = at + 1;
+  const day = Number((row.key?.date ?? "").slice(8, 10)) || 1;
+
+  return (
+    <div className="import-condition">
+      <select
+        aria-label={`${m.csvImport.condition} ${nth}`}
+        value={condition.field}
+        onChange={(event) =>
+          onChange(startCondition(event.target.value as ConditionField, condition, row, day))
+        }
+      >
+        {CONDITION_FIELDS.map((field) => (
+          <option key={field} value={field}>
+            {m.csvImport.fields[field]}
+          </option>
+        ))}
+      </select>
+
+      {condition.field === "column" && (
+        <select
+          aria-label={`${m.csvImport.column} ${nth}`}
+          value={condition.column}
+          onChange={(event) =>
+            onChange({ ...condition, column: Number(event.target.value) })
+          }
+        >
+          {header.map((title, column) => (
+            <option key={column} value={column}>
+              {title}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {condition.field === "day" ? (
+        <>
+          <input
+            type="number"
+            min={1}
+            max={31}
+            aria-label={`${m.csvImport.dayFrom} ${nth}`}
+            value={condition.from}
+            onChange={(event) => onChange({ ...condition, from: Number(event.target.value) })}
+          />
+          <span>–</span>
+          <input
+            type="number"
+            min={1}
+            max={31}
+            aria-label={`${m.csvImport.dayTo} ${nth}`}
+            value={condition.to}
+            onChange={(event) => onChange({ ...condition, to: Number(event.target.value) })}
+          />
+        </>
+      ) : (
+        <>
+          <select
+            aria-label={`${m.csvImport.conditionHow} ${nth}`}
+            value={condition.how}
+            onChange={(event) =>
+              onChange(
+                condition.field === "amount"
+                  ? { ...condition, how: event.target.value as AmountMatch }
+                  : { ...condition, how: event.target.value as RuleMatch },
+              )
+            }
+          >
+            {(condition.field === "amount"
+              ? (["equals", "at_least", "at_most"] as const)
+              : (["contains", "equals", "regex"] as const)
+            ).map((how) => (
+              <option key={how} value={how}>
+                {condition.field === "amount"
+                  ? m.csvImport.amountHows[how as AmountMatch]
+                  : m.csvImport.hows[how as RuleMatch]}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label={`${m.csvImport.conditionValue} ${nth}`}
+            inputMode={condition.field === "amount" ? "decimal" : undefined}
+            value={condition.value}
+            onChange={(event) => onChange({ ...condition, value: event.target.value })}
+          />
+        </>
+      )}
+
+      {onRemove !== undefined && (
+        <button
+          type="button"
+          className="remove-posting"
+          aria-label={`${m.csvImport.removeCondition} ${nth}`}
+          onClick={onRemove}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 見るものを変えたときの、新しい条件の初期値。打った値は移せるだけ移す。 */
+function startCondition(
+  field: ConditionField,
+  before: RuleCondition,
+  row: ImportedRow,
+  day: number,
+): RuleCondition {
+  const value = "value" in before ? before.value : "";
+
+  switch (field) {
+    case "description":
+    case "payee":
+      return { field, how: "contains", value };
+    case "column":
+      return { field, column: 0, how: "contains", value };
+    case "amount":
+      // その行の額を入れておく。一覧に出ている数と同じものを書けるように
+      return { field, how: "equals", value: row.key?.number ?? value };
+    case "day":
+      return { field, from: day, to: day };
+  }
 }
 
 /** いま効いているルール。上にあるものから当たる。 */
@@ -530,17 +749,7 @@ function Rules({
         <ul>
           {rules.map((rule, index) => (
             <li key={index}>
-              <span>
-                {rule.when
-                  .map((condition) =>
-                    m.csvImport.ruleText(
-                      condition.value,
-                      m.csvImport.hows[condition.how],
-                      rule.then.account ?? "",
-                    ),
-                  )
-                  .join(" / ")}
-              </span>
+              <span>{ruleText(rule, m)}</span>
               <button type="button" onClick={() => void onRemove(index)}>
                 {m.csvImport.removeRule}
               </button>
@@ -549,6 +758,45 @@ function Rules({
         </ul>
       )}
     </section>
+  );
+}
+
+/** ルール一件を一行で。語順は文言側が決める。 */
+function ruleText(rule: ImportRule, m: Messages): string {
+  const conditions = rule.when
+    .map((condition) => conditionText(condition, m))
+    .join(" / ");
+  const writes = [
+    rule.then.account,
+    rule.then.payee === undefined
+      ? undefined
+      : `${m.csvImport.fields.payee} ${rule.then.payee || m.csvImport.emptyValue}`,
+    rule.then.narration === undefined
+      ? undefined
+      : `${m.csvImport.fields.description} ${rule.then.narration || m.csvImport.emptyValue}`,
+  ]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" / ");
+
+  return m.csvImport.ruleText(conditions, writes);
+}
+
+function conditionText(condition: RuleCondition, m: Messages): string {
+  if (condition.field === "day") {
+    return m.csvImport.conditionText.day(condition.from, condition.to);
+  }
+  if (condition.field === "amount") {
+    return m.csvImport.conditionText.amount(
+      m.csvImport.amountHows[condition.how],
+      condition.value,
+    );
+  }
+  return m.csvImport.conditionText.text(
+    condition.field === "column"
+      ? `${m.csvImport.fields.column} ${condition.column + 1}`
+      : m.csvImport.fields[condition.field],
+    m.csvImport.hows[condition.how],
+    condition.value,
   );
 }
 
