@@ -6,12 +6,12 @@ import { collectSuggestions } from "../entry/suggestions";
 import { isForecast } from "../ledger/forecast";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { convertRows, type ImportedRow } from "./convert";
 import { decodeCsv, guessEncoding, parseCsv, type CsvEncoding } from "./csv";
 import {
-  DEFAULT_IMPORT_TAG,
   DEFAULT_PROFILE,
   type AmountColumns,
   type ImportProfile,
@@ -47,6 +47,7 @@ export function ImportPage() {
 
 function Import({ ledger }: { ledger: ReadyLedger }) {
   const { settings, ignored, save } = useImportSettings();
+  const { options } = useBokiOptions();
   const m = useMessages();
   const navigate = useNavigate();
   const [session, setSession] = useState(currentImport());
@@ -75,10 +76,10 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
         profile,
         rules: settings.rules,
         directives: snapshot.directives,
-        tag: DEFAULT_IMPORT_TAG,
+        tag: options.importTag,
       }),
     );
-  }, [table, profile, settings.rules, snapshot]);
+  }, [table, profile, settings.rules, snapshot, options.importTag]);
 
   const start = async (file: File) => {
     const bytes = new Uint8Array(await file.arrayBuffer());

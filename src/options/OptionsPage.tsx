@@ -30,6 +30,7 @@ export function OptionsPage() {
     date_sample_with_year: m.options.dateSampleWithYear,
     unknown_language: m.options.unknownLanguage,
     not_a_column: m.options.notAColumn,
+    not_a_label: m.options.notALabel,
     unknown_key: m.options.unknownKey,
   };
 

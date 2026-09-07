@@ -14,6 +14,7 @@
  */
 
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
+import { isLabelName } from "../ledger/labels";
 
 export type EntryDraft =
   | TransactionDraft
@@ -156,9 +157,6 @@ function isAccountName(account: string, roots: AccountRoots): boolean {
 /** 通貨コード。beancount の綴りに合わせる。 */
 const CURRENCY = /^[A-Z][A-Z0-9'._-]{0,22}[A-Z0-9]$/;
 
-/** タグとリンクの名前。非 ASCII は rustledger が P0012 で撥ねる。 */
-const LABEL = /^[A-Za-z0-9\-_/.]+$/;
-
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
@@ -258,10 +256,10 @@ function checkTransaction(
     problems.push({ field: "narration", reason: "quote_or_newline" });
 
   for (const tag of draft.tags) {
-    if (!LABEL.test(tag)) problems.push({ field: "tags", reason: "label_name" });
+    if (!isLabelName(tag)) problems.push({ field: "tags", reason: "label_name" });
   }
   for (const link of draft.links) {
-    if (!LABEL.test(link))
+    if (!isLabelName(link))
       problems.push({ field: "links", reason: "label_name" });
   }
 

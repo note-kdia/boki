@@ -241,7 +241,8 @@ const en = {
      * 記入は押せるままにする。書いたら見込みの側を消す。
      */
     inForecast: "Forecast in the ledger",
-    hideImported: "Hide rows already in the ledger",
+    /** 隠すのは実績と重なった行だけ。見込みと重なった行はこれから書く。 */
+    hideImported: "Hide rows already written",
     rows: (shown: number, total: number) => `${shown} of ${total} rows`,
     empty: "No rows in this statement.",
     problems: {
@@ -371,6 +372,7 @@ const en = {
       "Write 1987-06-24 without its year (6/24 / 06.24. / 06-24).",
     unknownLanguage: "boki speaks en and ja.",
     notAColumn: "Write a column between 1 and 200.",
+    notALabel: "A tag can only use A-Z a-z 0-9 - _ / . (Beancount rejects the rest).",
     unknownKey: "boki does not know this setting.",
     ledgersHeading: "Ledgers",
     ledgersHint:
@@ -563,7 +565,7 @@ const ja: Messages = {
     balance: "残高",
     inLedger: "台帳にあり",
     inForecast: "予測にあり",
-    hideImported: "台帳にある行を隠す",
+    hideImported: "実績が台帳にある行を隠す",
     rows: (shown, total) => `${total} 行のうち ${shown} 行`,
     empty: "この明細には行がありません。",
     problems: {
@@ -672,6 +674,8 @@ const ja: Messages = {
       "1987-06-24 から年を省いた形を書いてください (6/24 / 06.24. / 6月24日)。",
     unknownLanguage: "boki が話せるのは en と ja です。",
     notAColumn: "1 から 200 のあいだの桁を書いてください。",
+    notALabel:
+      "タグに使えるのは A-Z a-z 0-9 - _ / . だけです (beancount がそれ以外を受けません)。",
     unknownKey: "boki が知らない設定です。",
     ledgersHeading: "台帳",
     ledgersHint:

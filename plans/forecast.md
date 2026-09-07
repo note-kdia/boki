@@ -62,7 +62,7 @@ original`)。実測でも、`plugin "forecast"` を書いた台帳で綴りの�
 
 ## 見込みも重複として挙げる
 
-取り込み済みの判定 (`src/import/imported.ts`) と重複の候補
+重なりの判定 (`src/import/matches.ts`) と重複の候補
 (`src/ledger/duplicates.ts`) は、`#` の取引も数える。除かない。
 
 家賃の見込みが 10/01 に 85,000 で、実際の引き落としも 10/01 に 85,000 なら、

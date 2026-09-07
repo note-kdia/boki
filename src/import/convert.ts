@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 import { isRealDate, type BalanceDraft, type TransactionDraft } from "../entry/draft";
 import type { DirectiveJson } from "../ledger/rustledger";
-import { matchRows, tallyLedger, type ImportKey } from "./imported";
+import { matchRows, indexLedger, type ImportKey } from "./matches";
 import type { ImportProfile, ImportRule, RuleCondition } from "./profile";
 
 /**
@@ -89,7 +89,7 @@ export function convertRows(
 
   const matches = matchRows(
     rows.map((row) => row.key),
-    tallyLedger(directives, profile.account),
+    indexLedger(directives, profile.account),
   );
   const closing = closingRows(rows, profile);
   return rows.map((row, index) => ({

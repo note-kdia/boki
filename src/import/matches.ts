@@ -37,20 +37,20 @@ export type ImportKey = {
   currency: string;
 };
 
-/** 台帳にある取引。鍵ごとに、その日その額でその口座を動かしたもの。 */
-export type ImportTally = ReadonlyMap<string, DirectiveJson[]>;
+/** 台帳にある取引を、突き合わせの鍵で引けるようにしたもの。 */
+export type LedgerMatches = ReadonlyMap<string, DirectiveJson[]>;
 
 /**
- * 台帳から、その口座の posting を数える。
+ * 台帳から、その口座を動かした取引を鍵ごとに集める。
  *
  * 取引以外の directive (balance、pad) は数えない。明細の一行として書いたもの
  * ではないため。
  */
-export function tallyLedger(
+export function indexLedger(
   directives: readonly DirectiveJson[],
   account: string,
-): ImportTally {
-  const tally = new Map<string, DirectiveJson[]>();
+): LedgerMatches {
+  const found = new Map<string, DirectiveJson[]>();
 
   for (const directive of directives) {
     if (directive.type !== "transaction") continue;
@@ -61,11 +61,11 @@ export function tallyLedger(
         number: posting.units.number,
         currency: posting.units.currency,
       });
-      tally.set(key, [...(tally.get(key) ?? []), directive]);
+      found.set(key, [...(found.get(key) ?? []), directive]);
     }
   }
 
-  return tally;
+  return found;
 }
 
 /**
@@ -80,9 +80,9 @@ export function tallyLedger(
  */
 export function matchRows(
   rows: readonly (ImportKey | undefined)[],
-  tally: ImportTally,
+  ledger: LedgerMatches,
 ): (DirectiveJson | undefined)[] {
-  const remaining = new Map([...tally].map(([key, found]) => [key, [...found]]));
+  const remaining = new Map([...ledger].map(([key, found]) => [key, [...found]]));
 
   return rows.map((row) => {
     if (row === undefined) return undefined;

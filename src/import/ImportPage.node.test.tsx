@@ -105,6 +105,27 @@ async function makeBankProfile() {
 
 beforeEach(() => rememberImport(undefined));
 
+describe("取り込んだ取引に付けるタグ", () => {
+  it("台帳に書いた import_tag が、記入フォームに渡る", async () => {
+    const tagged: FileMap = {
+      ...LEDGER,
+      "main.beancount": LEDGER["main.beancount"].replace(
+        '1999-01-01 custom "boki-option" "language" "ja"',
+        `1999-01-01 custom "boki-option" "language" "ja"
+1999-01-01 custom "boki-option" "import_tag" "csv"`,
+      ),
+    };
+    await openImport(undefined, tagged);
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.write })[0]);
+
+    await screen.findByLabelText(m.entry.date);
+    expect(screen.getByLabelText(m.entry.tags)).toHaveProperty("value", "csv");
+  });
+});
+
 describe("見込みと重なった行", () => {
   it("予測にありと出て、実績はこれから書ける", async () => {
     // 自販機の 200 円を、先に見込みとして書いてある台帳
