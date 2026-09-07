@@ -1,11 +1,9 @@
 import {
-  useLayoutEffect,
   useMemo,
   useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useSearchParams } from "react-router-dom";
 
 import { SuggestInput } from "../entry/SuggestInput";
 import { EntryDialog } from "./EntryDialog";
@@ -14,9 +12,9 @@ import { showDate, textColumns } from "../ledger/dateFormat";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useComposingText } from "../ui/composingText";
-import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
+import { useRememberedParams } from "../ui/useRememberedParams";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import { groupDigits } from "./amounts";
 import {
@@ -44,9 +42,9 @@ import {
  * 見え方になり、条件をそのまま人に渡せる。
  *
  * そのうえで、前回の条件を localStorage に覚えておき、条件の付いていない
- * URL で開いたときだけ戻す。覚えているのは閲覧者の都合なので台帳には書かず、
- * URL が条件を持っていればそちらが勝つ (残高からの絞り込みや、人からもらった
- * URL を、覚えているもので上書きしない)。
+ * URL で開いたときだけ戻す (`useRememberedParams`)。覚えているのは閲覧者の
+ * 都合なので台帳には書かず、URL が条件を持っていればそちらが勝つ (残高からの
+ * 絞り込みや、人からもらった URL を、覚えているもので上書きしない)。
  */
 
 /** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
@@ -69,36 +67,11 @@ export function JournalPage() {
   const { state } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
-  const [params, setParams] = useSearchParams();
+  const [effective, remember] = useRememberedParams(CRITERIA_KEY);
   /** 台帳の該当箇所を開いている記入。閉じているあいだは undefined。 */
   const [opened, setOpened] = useState<JournalEntry | undefined>(undefined);
 
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
-
-  /**
-   * 条件の付いていない URL で開いたときに戻す、前回の条件。
-   *
-   * URL に入れるのを待たず、最初の描画からこれを条件として使う。react-router の
-   * `setParams` は transition なので、描く前には流し込まれない (useLayoutEffect
-   * から呼んでも同じ)。効果を待つと、条件なしの一覧が一度描かれてちらつく。
-   */
-  const [restored, setRestored] = useState(() =>
-    params.toString() === "" ? (readLocal(CRITERIA_KEY) ?? "") : "",
-  );
-  // URL にも入れる。条件をそのまま人に渡せる状態は保つ。履歴には積まない
-  useLayoutEffect(() => {
-    if (restored === "") return;
-    setParams(new URLSearchParams(restored), { replace: true });
-  }, [restored, setParams]);
-
-  // 戻した条件が URL に入るまでのあいだだけ、覚えているほうを見る
-  const effective = useMemo(
-    () =>
-      restored !== "" && params.toString() === ""
-        ? new URLSearchParams(restored)
-        : params,
-    [params, restored],
-  );
 
   const criteria = useMemo<JournalCriteria>(
     () => ({
@@ -157,15 +130,6 @@ export function JournalPage() {
   if (state.status === "failed") {
     return <p className="notice error">{state.message}</p>;
   }
-
-  // 覚えるのは人が条件を触ったときだけ。URL の移り変わりを見て覚えると、
-  // 他の画面から渡された条件や、戻した条件そのものまで覚えてしまう。
-  const remember = (next: URLSearchParams) => {
-    // 人が触ったからには、戻すものはもう無い (消したときに戻ってこないように)
-    setRestored("");
-    writeLocal(CRITERIA_KEY, next.toString());
-    setParams(next, { replace: true });
-  };
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(effective);
