@@ -239,11 +239,9 @@ describe("開いたときの同期", () => {
     }));
 
     const button = await screen.findByRole("button", { name: "同期" });
-    await waitFor(() =>
-      expect(button.title).toBe(MESSAGES.ja.git.unpushed(2)),
-    );
-    // 数は吹き出しに書いてあるので、ボタンには点だけを出す
-    expect(button.querySelector(".sync-dot")).toBeTruthy();
+
+    // 出すのは点だけ。数は左の柱の Git に ↑↓ で出ている
+    await waitFor(() => expect(button.querySelector(".sync-dot")).toBeTruthy());
   });
 
   it("送り先が登録済みなら、開いた直後に自分で同期する", async () => {

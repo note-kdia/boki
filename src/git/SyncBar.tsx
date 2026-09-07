@@ -92,19 +92,14 @@ export function SyncBar() {
         type="button"
         className="sync-button"
         // リモートが無いうちは押せない。何が足りないかは吹き出しで伝える
-        title={
-          !linked
-            ? m.git.noRemote
-            : unpushed > 0
-              ? m.git.unpushed(unpushed)
-              : m.git.sync
-        }
+        title={linked ? m.git.sync : m.git.noRemote}
         aria-label={busy ? m.git.syncing : m.git.sync}
         onClick={run}
         disabled={!ready || !linked || busy}
       >
         🔄
-        {/* 送っていないものがあることは点で出す。数は吹き出しに書いてある */}
+        {/* 送っていないものがあることだけを点で出す。数は左の柱の Git に ↑↓ で
+            出ているので、ここでは競わせない */}
         {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
       </button>
     </div>
