@@ -105,6 +105,32 @@ async function makeBankProfile() {
 
 beforeEach(() => rememberImport(undefined));
 
+describe("書いた直後の取り消し", () => {
+  it("取り込み画面で取り消すと、書いた一件が台帳から消える", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.write })[0]);
+
+    await screen.findByLabelText(m.entry.date);
+    fireEvent.change(screen.getByLabelText(`${m.entry.account} 2`), {
+      target: { value: "Expenses:Food" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.entry.save }));
+    await screen.findByText(m.entry.savedTo("main.beancount"));
+    await waitFor(() => {
+      expect(screen.getAllByText(m.csvImport.inLedger)).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: m.entry.cancelSaved }));
+
+    // 台帳が保存の直前に戻るので、印も消える
+    await waitFor(() => {
+      expect(screen.queryByText(m.csvImport.inLedger)).toBeNull();
+    });
+  });
+});
+
 describe("取り込んだ取引に付けるタグ", () => {
   it("台帳に書いた import_tag が、記入フォームに渡る", async () => {
     const tagged: FileMap = {
@@ -283,7 +309,7 @@ describe("カードの明細を取り込む", () => {
     expect(screen.getByLabelText(`${m.entry.account} 2`)).toHaveProperty("value", "");
   });
 
-  it("書いた行は、取り込み画面に戻ると台帳にありになる", async () => {
+  it("保存すると取り込み画面に戻り、書いた行が台帳にありになる", async () => {
     await openImport();
     await drop("card.csv");
     await makeCardProfile();
@@ -294,9 +320,9 @@ describe("カードの明細を取り込む", () => {
       target: { value: "Expenses:Food" },
     });
     fireEvent.click(screen.getByRole("button", { name: m.entry.save }));
-    await screen.findByText(m.entry.savedTo("main.beancount"));
 
-    fireEvent.click(screen.getByRole("link", { name: m.nav.csvImport }));
+    // 次にすることは次の行なので、書いたら取り込みの一覧へ返る
+    await screen.findByText(m.entry.savedTo("main.beancount"));
 
     // 同じ日に同じ額の行が三つあるうち、書いた一件だけに印が付く
     await waitFor(() => {

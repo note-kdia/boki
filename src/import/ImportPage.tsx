@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import type { BalanceDraft, TransactionDraft } from "../entry/draft";
 import { collectSuggestions } from "../entry/suggestions";
@@ -48,8 +48,12 @@ export function ImportPage() {
 function Import({ ledger }: { ledger: ReadyLedger }) {
   const { settings, ignored, save } = useImportSettings();
   const { options } = useBokiOptions();
+  const { save: saveLedger } = useLedger();
   const m = useMessages();
   const navigate = useNavigate();
+  // 記入フォームから戻ってきた直後だけ、書いたことと取り消す道を出す
+  const carried = useLocation().state;
+  const [written, setWritten] = useState(() => writtenFrom(carried));
   const [session, setSession] = useState(currentImport());
   // プロファイルを作っている / 直している最中か。閉じているときは undefined
   const [editing, setEditing] = useState<"new" | "edit" | undefined>(undefined);
@@ -138,6 +142,23 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     <section className="import">
       <FileField fileName={session?.fileName} onFile={start} m={m} />
 
+      {written !== undefined && (
+        <Written
+          written={written}
+          // 書いたものがそのまま残っているときだけ取り消せる。誰かがその
+          // ファイルを触ったあとに戻すと、その編集まで消してしまう
+          onUndo={
+            ledger.files[written.file] === written.after
+              ? async () => {
+                  await saveLedger(written.file, written.before);
+                  setWritten(undefined);
+                }
+              : undefined
+          }
+          m={m}
+        />
+      )}
+
       {ignored.length > 0 && <p className="notice error">{m.csvImport.ignored(ignored.length)}</p>}
 
       {session !== undefined && (
@@ -215,6 +236,55 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
         </>
       )}
     </section>
+  );
+}
+
+/** 書き足した記入。取り消すときは、本文ごと保存の直前に戻す。 */
+type WrittenEntry = { file: string; before: string; after: string };
+
+/**
+ * 記入フォームから渡ってきた、いま書いた一件。
+ *
+ * 履歴に残る値なので (リロードでも戻ってくる) 素性を確かめてから使う。
+ */
+function writtenFrom(state: unknown): WrittenEntry | undefined {
+  if (typeof state !== "object" || state === null) return undefined;
+  const saved = (state as { saved?: unknown }).saved;
+  if (typeof saved !== "object" || saved === null) return undefined;
+  const { file, before, after } = saved as Record<string, unknown>;
+  if (typeof file !== "string") return undefined;
+  if (typeof before !== "string" || typeof after !== "string") return undefined;
+  return { file, before, after };
+}
+
+function Written({
+  written,
+  onUndo,
+  m,
+}: {
+  written: WrittenEntry;
+  onUndo: (() => Promise<void>) | undefined;
+  m: Messages;
+}) {
+  const [undoing, setUndoing] = useState(false);
+
+  return (
+    <div className="notice entry-saved" role="status">
+      <p>{m.entry.savedTo(written.file)}</p>
+      {onUndo !== undefined && (
+        <button
+          type="button"
+          className="link-button"
+          disabled={undoing}
+          onClick={() => {
+            setUndoing(true);
+            void onUndo().finally(() => setUndoing(false));
+          }}
+        >
+          {m.entry.cancelSaved}
+        </button>
+      )}
+    </div>
   );
 }
 

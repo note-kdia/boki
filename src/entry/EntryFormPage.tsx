@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { duplicatesOf, signatureOfPostings } from "../ledger/duplicates";
@@ -393,6 +393,7 @@ export function EntryFormPage() {
 
 function EntryForm({ ledger }: { ledger: ReadyLedger }) {
   const { check, save } = useLedger();
+  const navigate = useNavigate();
   const { options } = useBokiOptions();
   const m = useMessages();
 
@@ -593,6 +594,17 @@ function EntryForm({ ledger }: { ledger: ReadyLedger }) {
       });
       setBubble(undefined);
       if (outcome.status === "saved") {
+        // 取り込みから来た一件は、書いたら取り込み画面へ返す。次にすることは
+        // 次の行なので、ここに留まっても打つものがない。取り消しは向こうで
+        // できるよう、戻す材料を持たせる
+        if (fromImport !== undefined) {
+          navigate("/import", {
+            state: {
+              saved: { file: target, before: outcome.before, after: outcome.after },
+            },
+          });
+          return;
+        }
         setSaved(form);
         if (keep) {
           // 打ったものはそのまま残す。直すのは日付か、金額のような一部だけ
