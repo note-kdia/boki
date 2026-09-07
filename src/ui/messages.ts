@@ -280,12 +280,12 @@ const en = {
     none: "No errors.",
     /** 台帳の誤りではなく、二度書いたかもしれない記入。 */
     duplicates: "Possible duplicates",
+    /**
+     * 片方が見込み (`#`) の組もここに出る。どちらの組でも人がすることは
+     * 「片方を消す」で、どちらを消すかは記号を見れば分かる。
+     */
     duplicatesHint:
-      "Two entries on the same day move the same amount through the same accounts. Check whether one of them was written twice.",
-    /** 片方が見込み (`#`) の組。二度書いたのではなく、見込みが実績になった。 */
-    forecastDuplicates: "Forecasts that have happened",
-    forecastDuplicatesHint:
-      "An entry matches a forecast on the same day for the same amount. The forecast has happened, so delete it once the actual entry is in the ledger.",
+      "Two entries on the same day move the same amount through the same accounts. Check whether one of them was written twice. If one is a forecast (#), it has happened, so delete the forecast.",
   },
   git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
@@ -595,10 +595,7 @@ const ja: Messages = {
     none: "誤りはありません。",
     duplicates: "重複の候補",
     duplicatesHint:
-      "同じ日に、同じ勘定科目へ同じ額の記入が二件あります。二度書いていないか確かめてください。",
-    forecastDuplicates: "実績になった予測",
-    forecastDuplicatesHint:
-      "同じ日に同じ額の予測と実績が並んでいます。予測が実績になったということなので、実績が台帳にあることを確かめて、予測の側を消してください。",
+      "同じ日に、同じ勘定科目へ同じ額の記入が二件あります。二度書いていないか確かめてください。片方が予測 (#) なら、それが実績になったということなので、予測の側を消します。",
   },
   git: {
     current: "HEAD",

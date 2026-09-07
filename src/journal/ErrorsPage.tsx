@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 
-import { findDuplicates, type DuplicateCandidate } from "../ledger/duplicates";
-import { isForecast } from "../ledger/forecast";
+import { findDuplicates } from "../ledger/duplicates";
 import { useLedger } from "../ledger/ledgerContext";
 import type { BeancountError, DirectiveJson } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
@@ -76,8 +75,9 @@ function ErrorList({
  * 台帳を丸ごと見るが、突き合わせるのは日付の窓に入るものだけなので、開くたびに
  * 数え直しても軽い。手で押すボタンは置かない。
  *
- * 片方が見込み (`#`) の組は別の節にする。二度書いたのではなく、見込みが実績に
- * なったということで、人がすることも違う (消すのは見込みの側と決まっている)。
+ * 片方が見込み (`#`) の組も同じ一覧に出す。どちらの組でも人がすることは「片方を
+ * 消す」で、どちらを消すかは記号を見れば分かる。だから節を分けず、台帳に書いて
+ * ある記号をそのまま添える。
  */
 function Duplicates({
   directives,
@@ -87,47 +87,12 @@ function Duplicates({
   m: Messages;
 }) {
   const candidates = useMemo(() => findDuplicates(directives), [directives]);
-  const happened = candidates.filter(involvesForecast);
-  const written = candidates.filter((candidate) => !involvesForecast(candidate));
+  if (candidates.length === 0) return null;
 
-  return (
-    <>
-      {written.length > 0 && (
-        <DuplicateList
-          title={m.errors.duplicates}
-          hint={m.errors.duplicatesHint}
-          candidates={written}
-        />
-      )}
-      {happened.length > 0 && (
-        <DuplicateList
-          title={m.errors.forecastDuplicates}
-          hint={m.errors.forecastDuplicatesHint}
-          candidates={happened}
-        />
-      )}
-    </>
-  );
-}
-
-/** 見込みが片方にある組か。 */
-function involvesForecast(candidate: DuplicateCandidate): boolean {
-  return isForecast(candidate.earlier) || isForecast(candidate.entry);
-}
-
-function DuplicateList({
-  title,
-  hint,
-  candidates,
-}: {
-  title: string;
-  hint: string;
-  candidates: readonly DuplicateCandidate[];
-}) {
   return (
     <section className="duplicates">
-      <h2>{title}</h2>
-      <p className="hint">{hint}</p>
+      <h2>{m.errors.duplicates}</h2>
+      <p className="hint">{m.errors.duplicatesHint}</p>
       <ul className="errors">
         {candidates.map((candidate, index) => (
           <li key={index} className="error-item severity-warning">
@@ -140,11 +105,16 @@ function DuplicateList({
   );
 }
 
-/** 候補の一件。何を書いたものかと、台帳のどこに書いてあるか。 */
+/**
+ * 候補の一件。何を書いたものかと、台帳のどこに書いてあるか。
+ *
+ * 記号 (`*` `!` `#`) も台帳に書いてあるとおりに添える。どちらを消すかは、
+ * 片方が見込みかどうかで決まるため。
+ */
 function Written({ directive }: { directive: DirectiveJson }) {
   return (
     <p className="message">
-      {directive.date} {titleOf(directive)}
+      {directive.date} {flagOf(directive)} {titleOf(directive)}
       {directive.location && (
         <span className="where">
           {`${directive.location.file}:${directive.location.line}`}
@@ -152,6 +122,11 @@ function Written({ directive }: { directive: DirectiveJson }) {
       )}
     </p>
   );
+}
+
+/** 台帳に書いてある記号そのもの。 */
+function flagOf(directive: DirectiveJson): string {
+  return directive.type === "transaction" ? directive.flag : "";
 }
 
 /** 候補は取引だけなので、支払先と摘要をつないだものを見出しにする。 */

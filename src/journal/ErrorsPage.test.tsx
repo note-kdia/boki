@@ -11,9 +11,9 @@ import { MESSAGES } from "../ui/messages";
 /**
  * 誤り一覧。台帳の誤りのほかに、重なっている記入の候補もここに出る。
  *
- * 重なりは二種類あり、人がすることが違う。実績どうしなら二度書いたかもしれない
- * ので、どちらかを消す。片方が見込み (`#`) なら、見込みが実績になったという
- * ことなので、消すのは見込みの側と決まっている。
+ * 重なりは一覧に混ぜて出す。どちらの組でも人がすることは「片方を消す」で、
+ * どちらを消すかは記号を見れば分かる。実績どうしなら二度書いたかもしれない
+ * ので確かめて消し、片方が見込み (`#`) なら見込みの側を消す。
  */
 
 const m = MESSAGES.ja;
@@ -57,7 +57,7 @@ async function openErrors() {
   await screen.findByRole("link", { name: "仕訳帳" });
 }
 
-/** その見出しの節に並んでいる記入を、日付と摘要で読み取る。 */
+/** その見出しの節に並んでいる記入を、日付・記号・摘要で読み取る (場所は除く)。 */
 function listedUnder(title: string): string[] {
   const heading = screen.getByRole("heading", { name: title });
   const section = heading.closest("section");
@@ -65,27 +65,36 @@ function listedUnder(title: string): string[] {
   return within(section)
     .getAllByRole("listitem")
     .flatMap((item) =>
-      [...item.querySelectorAll(".message")].map((line) => line.textContent ?? ""),
+      [...item.querySelectorAll(".message")].map((line) => {
+        const copy = line.cloneNode(true) as HTMLElement;
+        copy.querySelector(".where")?.remove();
+        return (copy.textContent ?? "").trim();
+      }),
     );
 }
 
 describe("重なっている記入", () => {
-  it("二度書いた実績は、二度書いていないか確かめるものとして並ぶ", async () => {
+  it("二度書いた実績も、見込みと実績の組も、同じ一覧に並ぶ", async () => {
     await openErrors();
 
     expect(await screen.findByText(m.errors.duplicatesHint)).toBeTruthy();
-    expect(listedUnder(m.errors.duplicates).join("\n")).toContain("スーパー 食料品");
+    const listed = listedUnder(m.errors.duplicates).join("\n");
+
+    expect(listed).toContain("スーパー 食料品");
+    expect(listed).toContain("大家 3月分家賃");
   });
 
-  it("見込みと実績の組は、別の節に分かれる", async () => {
+  it("台帳に書いてある記号が添えてあり、どちらを消すか分かる", async () => {
     await openErrors();
-
     await screen.findByText(m.errors.duplicatesHint);
-    const happened = listedUnder(m.errors.forecastDuplicates);
 
-    // 消すのは見込みの側と決まっているので、二度書いたものとは混ぜない
-    expect(happened.join("\n")).toContain("大家 3月分家賃");
-    expect(happened.join("\n")).not.toContain("スーパー");
-    expect(screen.getByText(m.errors.forecastDuplicatesHint)).toBeTruthy();
+    const listed = listedUnder(m.errors.duplicates);
+    const rent = listed.filter((line) => line.includes("3月分家賃"));
+
+    // 片方が見込み (#)。実績になったので、消すのはこちらと決まる
+    expect(rent).toEqual([
+      "2026-03-01 # 大家 3月分家賃",
+      "2026-03-01 * 大家 3月分家賃",
+    ]);
   });
 });
