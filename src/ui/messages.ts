@@ -333,6 +333,8 @@ const en = {
     /** 取り込んでから送る。上のバーはこの一つだけを出す。 */
     sync: "Sync",
     syncing: "Syncing…",
+    /** 取り込んで送るところまで通ったとき。細かい内訳は出さない。 */
+    syncDone: "Synced",
     /** git の画面では、一つずつも押せる。 */
     pull: "Pull",
     pulling: "Pulling…",
@@ -672,6 +674,7 @@ const ja: Messages = {
     registerRemote: "登録",
     sync: "同期",
     syncing: "同期しています…",
+    syncDone: "同期完了",
     pull: "Pull",
     pulling: "Pull しています…",
     push: "Push",

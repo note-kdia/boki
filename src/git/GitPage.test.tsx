@@ -133,7 +133,7 @@ describe("リモートリポジトリに push する", () => {
     await waitFor(() => expect(syncButton().disabled).toBe(false));
 
     fireEvent.click(syncButton());
-    expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.git.syncDone)).toBeTruthy();
   });
 
   it("送れたという知らせは、しばらく出てから消える", async () => {
@@ -145,11 +145,11 @@ describe("リモートリポジトリに push する", () => {
       register(REMOTE);
       await waitFor(() => expect(syncButton().disabled).toBe(false));
       fireEvent.click(syncButton());
-      await screen.findByText(MESSAGES.ja.git.pushed);
+      await screen.findByText(MESSAGES.ja.git.syncDone);
 
       // 読むだけの知らせなので、そのまま置いておかない
       await act(() => vi.advanceTimersByTimeAsync(3000));
-      expect(screen.queryByText(MESSAGES.ja.git.pushed)).toBeNull();
+      expect(screen.queryByText(MESSAGES.ja.git.syncDone)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -277,7 +277,7 @@ describe("開いたときの同期", () => {
       push,
     }));
 
-    expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
+    expect(await screen.findByText(MESSAGES.ja.git.syncDone)).toBeTruthy();
     expect(push).toHaveBeenCalledTimes(1);
   });
 

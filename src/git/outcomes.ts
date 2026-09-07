@@ -4,7 +4,7 @@ import type {
   PushOutcome,
 } from "../storage/repository";
 import type { Messages } from "../ui/messages";
-import type { SyncOutcome } from "./sync";
+import { settledSync, type SyncOutcome } from "./sync";
 
 /**
  * git の操作の結果を、そのまま見せられる一文にする。
@@ -57,12 +57,13 @@ export function pushed(outcome: PushOutcome, m: Messages): string {
 /**
  * 取り込んで送った結果。
  *
- * 送るところまで行ったなら、そちらを見せる。取り込みで何か起きていたら
- * (合わせた・早送りした) その一文も前に置く。取り込みで止まったときは、
- * 止まった理由だけを見せる。
+ * 通ったときは「同期完了」とだけ言う。取り込んだ件数も送った件数も、済んで
+ * しまえば人がすることは無いので、内訳は出さない。止まったときだけ、止まった
+ * ところの理由をそのまま見せる (取り込みで止まったならその理由、送るところで
+ * 止まったならそちら)。
  */
 export function synced(outcome: SyncOutcome, m: Messages): string {
+  if (settledSync(outcome)) return m.git.syncDone;
   if (outcome.push === undefined) return pulled(outcome.pull, m);
-  if (outcome.pull.status === "up-to-date") return pushed(outcome.push, m);
-  return `${pulled(outcome.pull, m)} ${pushed(outcome.push, m)}`;
+  return pushed(outcome.push, m);
 }
