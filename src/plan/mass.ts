@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { plainNumber, scaleOf } from "../journal/amounts";
 import type { DateRange } from "../balances/monthRange";
 import type { AmountValue } from "../ledger/rustledger";
+import { dayCount, daysBetween } from "./days";
 import type { Expectation } from "./expectations";
 
 /**
@@ -40,7 +41,7 @@ export function massIn(
 ): string {
   const total = new Decimal(plainNumber(number));
   const scale = scaleOf(plainNumber(number));
-  const days = dayCount(range.from, range.to);
+  const days = dayCount(range);
 
   /** 範囲の頭から n 日分に乗る額。 */
   const upTo = (n: number) =>
@@ -52,26 +53,6 @@ export function massIn(
   if (through <= before) return new Decimal(0).toFixed(scale);
 
   return new Decimal(upTo(through)).minus(upTo(before)).toFixed(scale);
-}
-
-/** 両端を含む日数。同じ日なら 1。 */
-function dayCount(from: string, to: string): number {
-  return daysBetween(from, to) + 1;
-}
-
-/** `from` から `to` までの日数。同じ日なら 0、`to` が前なら負。 */
-function daysBetween(from: string, to: string): number {
-  return (day(to) - day(from)) / 86_400_000;
-}
-
-/**
- * 日付を数として読む。ここに来るのは台帳が受けた日付だけなので、読めない
- * ものは boki の不具合として例外にする。
- */
-function day(text: string): number {
-  const value = Date.parse(`${text}T00:00:00Z`);
-  if (Number.isNaN(value)) throw new Error(`Not a usable date: ${text}`);
-  return value;
 }
 
 function clamp(value: number, low: number, high: number): number {
