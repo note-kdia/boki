@@ -43,6 +43,11 @@ export function isPositive(number: string): boolean {
   return new Decimal(plainNumber(number)).greaterThan(0);
 }
 
+/** 相殺しきって残らなかった金額か。 */
+export function isZero(number: string): boolean {
+  return new Decimal(plainNumber(number)).isZero();
+}
+
 /**
  * 符号を反転する。桁は `add` と同じく落とさない。
  *

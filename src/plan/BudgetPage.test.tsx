@@ -107,6 +107,25 @@ describe("予算", () => {
     expect(frames.some((frame) => frame.includes("Expenses:Rent"))).toBe(false);
   });
 
+  it("負で立つものは枠として並ばない", async () => {
+    const moved: FileMap = {
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-09-25 # "箱根 追加の交通費"
+  until: 2026-09-27
+  Expenses:Trip:Transport    5000 JPY
+  Expenses:Trip             -5000 JPY
+`,
+    };
+    await openBudget(moved);
+
+    // 金の出どころ (銀行・プラグ勘定) も、付け替えで減った親も枠ではない
+    const frames = await listedFrames();
+    expect(frames.join()).not.toContain("Assets:Bank:Yucho");
+    expect(frames.join()).not.toContain("Equity:Budget");
+    // 旅行の親は 30,000 から 25,000 に減っただけで、枠としては残る
+    expect(frames).toContain("Expenses:Trip 25000 0 25000 25000");
+  });
+
   it("経過より使っていれば、超えそうだと分かる", async () => {
     await openBudget();
     await listedFrames();

@@ -5,7 +5,7 @@ import {
   readAccountAmounts,
   type AccountAmounts,
 } from "../balances/balanceQuery";
-import { sumByCurrency } from "../journal/amounts";
+import { isPositive, sumByCurrency } from "../journal/amounts";
 import { isUnder } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import type { AmountValue, BeancountError } from "../ledger/rustledger";
@@ -53,14 +53,16 @@ export function useBudgetRows(
 ): BudgetRows {
   const { query } = useLedger();
 
-  // 並べるのは期間のある費用の枠だけ。日付の決まった見込みは仕訳帳で見る
+  // 並べるのは期間のある費用の枠だけ。日付の決まった見込みは仕訳帳で見る。
+  // 負で立つもの (収入の見込み、親を書き忘れた付け替え) は枠にしない
   const { frames, ignored } = useMemo(() => {
     const view = readExpectations(snapshot.directives);
     return {
       frames: view.expectations.filter(
         (each) =>
           each.from !== each.to &&
-          isUnder(each.account, snapshot.accountRoots.expenses),
+          isUnder(each.account, snapshot.accountRoots.expenses) &&
+          each.amounts.some((amount) => isPositive(amount.number)),
       ),
       ignored: view.ignored,
     };

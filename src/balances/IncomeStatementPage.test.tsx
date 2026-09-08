@@ -110,25 +110,76 @@ const WITH_FORECAST: FileMap = {
 
 const FEBRUARY = "/income-statement?from=2025-02-01&to=2025-02-28";
 
+/** 二月の食費に 3 万の枠を置き、そのうち 1 万を使った台帳。 */
+const WITH_BUDGET: FileMap = {
+  "main.beancount": `${LEDGER["main.beancount"]}
+2025-02-01 # "2月の食費"
+  until: 2025-02-28
+  Expenses:Food     30000 JPY
+  Assets:Bank:Yucho
+
+2025-02-05 * "スーパー" "食料品"
+  Expenses:Food     10000 JPY
+  Assets:Cash
+`,
+};
+
 describe("これから出ていくもの (予測)", () => {
+  /** 今日を決めて開く。まだ来ていない見込みだけが予測に立つ。 */
+  const openOn = async (today: string, route: string, files: FileMap) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T00:00:00`));
+    await openIncomeStatement(route, files);
+  };
+
+  const includeForecast = () =>
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: MESSAGES.ja.statement.includeForecast,
+      }),
+    );
+
   it("既定では、その月の費用に入らない", async () => {
-    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
+    await openOn("2025-01-15", FEBRUARY, WITH_FORECAST);
 
     // 二月はまだ何も起きていない
     expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
   });
 
   it("含めると、その月に出ていく予定が費用として並ぶ", async () => {
-    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
+    await openOn("2025-01-15", FEBRUARY, WITH_FORECAST);
     await screen.findByText(MESSAGES.ja.statement.empty);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: MESSAGES.ja.statement.includeForecast }),
-    );
+    includeForecast();
 
     await waitFor(async () => {
       expect(await listedRows()).toContain("Rent 85000");
     });
+  });
+
+  it("枠を使った分は、予測に二重に立たない", async () => {
+    // 3 万の枠のうち 1 万を使っている。予測は 4 万ではなく 3 万
+    await openOn("2025-02-10", FEBRUARY, WITH_BUDGET);
+
+    expect(await listedRows()).toContain("Food 10000");
+
+    includeForecast();
+
+    await waitFor(async () => {
+      expect(await listedRows()).toContain("Food 30000");
+    });
+  });
+
+  it("過ぎた見込みは予測に立たない", async () => {
+    // 二月を過ぎてから見ると、出ていく予定はもう出ていったか、消えたか
+    await openOn("2025-03-01", FEBRUARY, WITH_FORECAST);
+    await screen.findByText(MESSAGES.ja.statement.empty);
+
+    includeForecast();
+
+    // 数字が変わらないことを見るので、少し待ってから確かめる
+    await new Promise((done) => setTimeout(done, 0));
+    expect(screen.getByText(MESSAGES.ja.statement.empty)).toBeTruthy();
   });
 });
 

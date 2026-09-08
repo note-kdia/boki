@@ -117,7 +117,7 @@ describe("期待への射影", () => {
     );
   });
 
-  it("金の出どころは期待にならない", () => {
+  it("金の出どころは、負の期待として返る", () => {
     const view = expectationsOf(`
 2026-09-12 # "箱根の旅行"
   until: 2026-09-14
@@ -130,15 +130,19 @@ describe("期待への射影", () => {
   Equity:Budget
 `);
 
-    // 相手が銀行でもプラグ勘定でも、枠になるのは費用の側だけ
-    expect(frame(view, "Assets:Bank:Yucho")).toEqual([]);
-    expect(frame(view, "Equity:Budget")).toEqual([]);
+    // 符号はそのまま返し、枠として並べるかどうかは読む側が決める
+    expect(frame(view, "Assets:Bank:Yucho")).toEqual([
+      { from: "2026-09-12", to: "2026-09-14", amount: "-50000" },
+    ]);
+    expect(frame(view, "Equity:Budget")).toEqual([
+      { from: "2026-09-01", to: "2026-09-30", amount: "-50000" },
+    ]);
     expect(frame(view, "Expenses:Food")).toEqual([
       { from: "2026-09-01", to: "2026-09-30", amount: "50000" },
     ]);
   });
 
-  it("付け替えだけを書いて親の枠が無ければ、親は枠にならない", () => {
+  it("付け替えだけを書いて親の枠が無ければ、親は負のまま残る", () => {
     const view = expectationsOf(`
 2026-09-12 # "箱根 交通費"
   until: 2026-09-14
@@ -146,10 +150,28 @@ describe("期待への射影", () => {
   Expenses:Trip            -20000 JPY
 `);
 
-    expect(frame(view, "Expenses:Trip")).toEqual([]);
+    expect(frame(view, "Expenses:Trip")).toEqual([
+      { from: "2026-09-12", to: "2026-09-14", amount: "-20000" },
+    ]);
     expect(frame(view, "Expenses:Trip:Transport")).toEqual([
       { from: "2026-09-12", to: "2026-09-14", amount: "20000" },
     ]);
+  });
+
+  it("相殺しきった勘定科目は、期待として残らない", () => {
+    const view = expectationsOf(`
+2026-09-12 # "箱根の旅行"
+  until: 2026-09-14
+  Expenses:Trip        50000 JPY
+  Assets:Bank:Yucho
+
+2026-09-12 # "やめた"
+  until: 2026-09-14
+  Expenses:Trip       -50000 JPY
+  Assets:Bank:Yucho
+`);
+
+    expect(frame(view, "Expenses:Trip")).toEqual([]);
   });
 
   it("期間の違う枠は、足し合わさらずに別々の期待になる", () => {

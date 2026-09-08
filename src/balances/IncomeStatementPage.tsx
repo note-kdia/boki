@@ -1,10 +1,14 @@
+import { useMemo } from "react";
+
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import { readExpectations } from "../plan/expectations";
+import { projectedRows } from "../plan/projection";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
-import { monthRange } from "./monthRange";
+import { isoDate, monthRange } from "./monthRange";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
@@ -19,6 +23,10 @@ import { useStatementRows } from "./useStatementRows";
  * 行って戻っても、見ていた期間のままになる。
  *
  * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用。
+ *
+ * 予測を含めるときは、見込みをただ足すのではなく、実績に使い残しを足す
+ * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、
+ * 出るのは 4 万ではなく 3 万。
  */
 
 /** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
@@ -49,17 +57,35 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
   const to = params.get("to") ?? "";
   // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
   const includeForecast = params.get("forecast") === "1";
+  // 実績はいつも実績だけ。予測はそこに使い残しを足して作る
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
     from: from === "" ? undefined : from,
     to: to === "" ? undefined : to,
-    includeForecast,
   });
   // 金額の桁はメイン通貨とその他に分ける。書かれていない台帳では全部がその他に入る
   const mainCurrency = ledger.snapshot.options.operating_currencies[0];
+
+  const expectations = useMemo(
+    () => readExpectations(ledger.snapshot.directives).expectations,
+    [ledger.snapshot],
+  );
+  // 期間を空にしたときは台帳の端まで。枠は自分の範囲の外には乗らない
+  const shown =
+    rows === undefined || !includeForecast
+      ? rows
+      : projectedRows(
+          expectations,
+          rows,
+          {
+            from: from === "" ? "0001-01-01" : from,
+            to: to === "" ? "9999-12-31" : to,
+          },
+          isoDate(new Date()),
+        );
   const statement =
-    rows === undefined
+    shown === undefined
       ? undefined
-      : incomeStatement(rows, ledger.snapshot.accountRoots);
+      : incomeStatement(shown, ledger.snapshot.accountRoots);
 
   const update = (key: "from" | "to", value: string) => {
     const next = new URLSearchParams(params);
