@@ -26,10 +26,21 @@ export function sumByCurrency(amounts: readonly AmountValue[]): AmountValue[] {
 
 /** 十進数の文字列どうしを、桁を落とさずに足す。 */
 export function add(left: string, right: string): string {
-  const a = clean(left);
-  const b = clean(right);
-  const scale = Math.max(decimals(a), decimals(b));
+  const a = plainNumber(left);
+  const b = plainNumber(right);
+  const scale = Math.max(scaleOf(a), scaleOf(b));
   return new Decimal(a).plus(b).toFixed(scale);
+}
+
+/**
+ * 正の金額か。
+ *
+ * 0 と負を落とすところで使う。予算の枠は、勘定科目ごとに posting を足し上げた
+ * 合計で決まるので、内訳の付け替えだけが書かれていると合計が負になる
+ * (`src/plan/expectations.ts`)。
+ */
+export function isPositive(number: string): boolean {
+  return new Decimal(plainNumber(number)).greaterThan(0);
 }
 
 /**
@@ -39,17 +50,17 @@ export function add(left: string, right: string): string {
  * (`src/balances/statement.ts`)。台帳の数字そのものは動かさない。
  */
 export function negate(number: string): string {
-  const value = clean(number);
-  return new Decimal(value).negated().toFixed(decimals(value));
+  const value = plainNumber(number);
+  return new Decimal(value).negated().toFixed(scaleOf(value));
 }
 
-/** 台帳には桁区切り付きの `1,000.00` も書ける。 */
-function clean(text: string): string {
+/** 台帳には桁区切り付きの `1,000.00` も書ける。計算に回す前に外す。 */
+export function plainNumber(text: string): string {
   return text.replace(/[,\s]/g, "");
 }
 
 /** 小数点以下の桁数。decimal.js は末尾の 0 を落とすので、文字列から数える。 */
-function decimals(text: string): number {
+export function scaleOf(text: string): number {
   const point = text.indexOf(".");
   return point < 0 ? 0 : text.length - point - 1;
 }
