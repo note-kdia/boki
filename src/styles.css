@@ -141,6 +141,34 @@ body {
   border-top: 1px solid var(--line);
 }
 
+/* 行き先と、その脇のボタンを一行に。行き先だけが幅いっぱいを取る */
+.nav-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+}
+
+.nav-row a {
+  flex: 1;
+}
+
+/* 記入の窓を開くボタン。行き先そのものより控えめに、記号だけ置く */
+.nav-add {
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.nav-add:hover {
+  border-color: var(--muted);
+  color: var(--fg);
+}
+
 .app-side a {
   /* 押せる場所を文字の周りまで広げる。左端は文字で揃えたいので余白の分だけ戻す */
   display: flex;
@@ -1846,6 +1874,75 @@ button.row-rest {
 
 .modal::backdrop {
   background: rgb(0 0 0 / 35%);
+}
+
+/*
+ * どの画面からでも開く記入の窓。
+ *
+ * <dialog> そのものは画面いっぱいの、たぐれるだけの入れ物にして、見える箱は
+ * 中の .entry-window にする。切る役を外側に持たせておけば、勘定科目の候補が
+ * 箱を突き抜けて下まで出せる (箱の側で切ると、候補が窓の中に押し込められる)。
+ */
+.entry-modal {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.entry-modal[open] {
+  display: flex;
+  align-items: start;
+  justify-content: center;
+}
+
+.entry-modal::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+/*
+ * 見える箱。上端は決め打ちで、種別を選び替えて欄の数が変わっても動かない。
+ * 画面に入り切らない分は、外側の <dialog> をたぐって読む。
+ */
+.entry-window {
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, calc(100vw - 1rem));
+  padding: 1rem;
+  margin: 4rem 0.5rem 2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.9rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 25%);
+}
+
+.entry-window header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 窓の見出し。フォームが主なので、行き先の名前を小さく添えるだけ */
+.entry-window header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 窓の中では、フォームは幅いっぱいに広がる */
+.entry-window .entry-form {
+  max-width: none;
 }
 
 /* 台帳の該当箇所を出す窓。テキストは台帳のまま、等幅で見せる */

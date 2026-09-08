@@ -1,0 +1,61 @@
+import { useEffect, useRef } from "react";
+
+import { useMessages } from "../ui/useMessages";
+import { EntryForm } from "./EntryForm";
+
+/**
+ * どの画面からでも開く、記入の窓。
+ *
+ * 出すのは記入の画面と同じフォームで、違うのは書けたあとだけ。連続入力に
+ * してあれば開いたままにして続けて打てるようにし、そうでなければ閉じて元の
+ * 画面に戻す (一件書くために開いた窓なので、用が済めば退く)。
+ *
+ * 窓は上端を決め打ちにして、下へ伸び縮みさせる。種別を選び替えると欄の数が
+ * 変わるので、真ん中に置くと打っている欄まで上下に動いてしまう。
+ *
+ * たぐる役は <dialog> が持ち、見える箱 (`.entry-window`) は切らない。勘定科目の
+ * 候補が箱の下端を越えても、押し込められずにそのまま出せるようにするため。
+ */
+
+export function EntryFormDialog({ onClose }: { onClose(): void }) {
+  const m = useMessages();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="entry-modal"
+      aria-label={m.entry.add}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) onClose();
+      }}
+    >
+      <div className="entry-window">
+        <header>
+          <p>{m.entry.add}</p>
+          <button
+            type="button"
+            className="entry-source-close"
+            aria-label={m.entry.close}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </header>
+        <EntryForm
+          onSaved={(_saved, { keep }) => {
+            if (!keep) onClose();
+          }}
+        />
+      </div>
+    </dialog>
+  );
+}

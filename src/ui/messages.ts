@@ -141,6 +141,9 @@ const en = {
     currencies: "Currencies",
     source: "Padded from",
     removePosting: "Remove this posting",
+    /** どの画面からでも記入を開く、行き先の脇のボタン。 */
+    add: "Add an entry",
+    close: "Close",
     file: "Write to",
     save: "Save",
     saving: "Saving…",
@@ -534,6 +537,8 @@ const ja: Messages = {
     currencies: "通貨",
     source: "補填元",
     removePosting: "この明細を消す",
+    add: "記入を追加",
+    close: "閉じる",
     file: "書き込み先",
     save: "保存",
     saving: "保存中…",

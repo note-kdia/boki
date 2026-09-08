@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { useLedger } from "./ledger/ledgerContext";
@@ -8,6 +8,7 @@ import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
 import { EditorPage } from "./editor/EditorPage";
+import { EntryFormDialog } from "./entry/EntryFormDialog";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ImportPage } from "./import/ImportPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
@@ -22,12 +23,17 @@ import { OptionsPage } from "./options/OptionsPage";
  * 上のバーに台帳の題名と同期 (pull / push) を置き、その下を柱と中身に分ける。
  * 行き先は左の柱に縦に並べる。数が増えても横に溢れず、どの画面にいても同じ
  * 場所にある。狭い画面では柱を上に畳んで横並びに戻す。
+ *
+ * 記入だけは行き先の脇に「+」を添える。記入は他の画面を見ている途中で挟まる
+ * ことが多いので、いま見ているものを置き去りにせず、窓で書けるようにする。
  */
 
 export function App() {
   const { state, git } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
+  /** 記入の窓を開いているか。どの画面の上にも開く。 */
+  const [adding, setAdding] = useState(false);
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
 
   // 台帳が言語を決めるので、文書の言語もそれに従わせる
@@ -49,7 +55,19 @@ export function App() {
           <NavLink to="/journal">{m.nav.journal}</NavLink>
         </div>
         <div className="nav-group">
-          <NavLink to="/new">{m.nav.newEntry}</NavLink>
+          <div className="nav-row">
+            <NavLink to="/new">{m.nav.newEntry}</NavLink>
+            {/* 記入の画面へ移らずに、いまの画面のまま一件書く */}
+            <button
+              type="button"
+              className="nav-add"
+              aria-label={m.entry.add}
+              title={m.entry.add}
+              onClick={() => setAdding(true)}
+            >
+              +
+            </button>
+          </div>
           <NavLink to="/import">{m.nav.csvImport}</NavLink>
           <NavLink to="/editor">{m.nav.editor}</NavLink>
           <NavLink to="/errors">
@@ -96,6 +114,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/journal" replace />} />
         </Routes>
       </main>
+      {adding && <EntryFormDialog onClose={() => setAdding(false)} />}
     </div>
   );
 }
