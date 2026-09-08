@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { EntryForm } from "../entry/EntryForm";
 import { SuggestInput } from "../entry/SuggestInput";
 import { EntryDialog } from "./EntryDialog";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
@@ -45,6 +46,9 @@ import {
  * URL で開いたときだけ戻す (`useRememberedParams`)。覚えているのは閲覧者の
  * 都合なので台帳には書かず、URL が条件を持っていればそちらが勝つ (残高からの
  * 絞り込みや、人からもらった URL を、覚えているもので上書きしない)。
+ *
+ * 頭には記入のフォームを出せる。書いた一件がその場で一覧に増えるので、打った
+ * ものを確かめながら続けて記入できる。
  */
 
 /** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
@@ -55,6 +59,15 @@ const CRITERIA_KEY = "boki.journal.criteria";
  * 残す。種別は見え方の設定で、絞り込みとは別に扱う。
  */
 const FILTER_KEYS = ["account", "from", "to", "q"] as const;
+
+/**
+ * 頭に記入のフォームを出しているか。
+ *
+ * 絞り込みの条件ではないので URL には置かず、覚えてもおかない (次に開いたときは
+ * 閉じているのが素の姿)。ただし他の画面へ寄って戻るまでのあいだは開いたままに
+ * したいので、この場かぎりの状態としてモジュールに持つ。
+ */
+let addingForm = false;
 
 /**
  * 並べ方。いまは日付でまとめるかどうかだけ。絞り込みではなく見え方の設定なので、
@@ -83,6 +96,7 @@ export function JournalPage() {
     }),
     [effective],
   );
+  const [adding, setAdding] = useState(addingForm);
   const grouping = useMemo<Grouping | undefined>(
     () => GROUPINGS.find((each) => each === effective.get("group")),
     [effective],
@@ -156,6 +170,21 @@ export function JournalPage() {
 
   return (
     <>
+      {/* 記入は一覧の中身を増やすものなので、絞り込みより上、一覧の頭に置く */}
+      <div className="journal-add">
+        <button
+          type="button"
+          className="toggle"
+          aria-pressed={adding}
+          onClick={() => {
+            addingForm = !adding;
+            setAdding(addingForm);
+          }}
+        >
+          + {m.journal.add}
+        </button>
+      </div>
+      {adding && <EntryForm />}
       <FilterBar
         m={m}
         criteria={criteria}

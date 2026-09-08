@@ -347,6 +347,17 @@ body {
 }
 
 /* 種別のトグル。押されているものが仕訳帳に出る */
+/* 一覧の頭の「+ 追加」。押すと記入のフォームがこの下に開く */
+.journal-add {
+  display: flex;
+}
+
+/* フォームは一覧の頭に居候するので、上下に余白を置いて一覧から切り離す */
+.journal-add + .entry-form {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
 .toggles {
   display: flex;
   flex-wrap: wrap;
