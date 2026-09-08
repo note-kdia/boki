@@ -37,10 +37,6 @@ export type Statement = {
 };
 
 /** 台帳の符号を、計算書の符号に直すための向き。 */
-export function signOf(type: AccountType): 1 | -1 {
-  return SIGN[type];
-}
-
 const SIGN: Record<AccountType, 1 | -1> = {
   assets: 1,
   liabilities: -1,

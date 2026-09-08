@@ -1680,15 +1680,6 @@ button.row-rest {
   margin-top: 1rem;
 }
 
-/* 損益計算書に足す消費率の桁。数字より狭くてよい */
-.cell-ratio {
-  flex: 0 0 3.5rem;
-  color: var(--muted);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* メイン通貨以外は、通貨単位を添えてここに積む */
 .cell-other {
   flex: 0 0 var(--col-other);
@@ -1722,11 +1713,6 @@ button.row-rest {
    */
   .statement .cell-number,
   .statement-net .cell-number {
-    flex: 0 1 auto;
-  }
-
-  /* 消費率は計画の隣にあってこそ読めるので、計画ごと残す */
-  .cell-ratio {
     flex: 0 1 auto;
   }
 }

@@ -113,9 +113,6 @@ const en = {
     otherCurrencies: "Other",
     /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
     includeForecast: "Forecasts",
-    /** 損益計算書に足す桁。実績 + 使い残しと、実績 / 期待。 */
-    plan: "Plan",
-    used: "Used",
   },
   budget: {
     /** 枠の一覧に出す桁の名前。 */
@@ -539,8 +536,6 @@ const ja: Messages = {
     lastMonth: "先月",
     otherCurrencies: "その他",
     includeForecast: "予測取引",
-    plan: "計画",
-    used: "消費率",
   },
   budget: {
     columns: {

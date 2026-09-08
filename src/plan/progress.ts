@@ -23,11 +23,7 @@ export type Pace =
   | "over";
 
 export type Progress = {
-  /**
-   * 実績 / 枠。枠が 0 なら undefined (割れないので比を出さない)。
-   *
-   * 収入の見込みのように枠が負で立つものでも、実績が同じ向きなら正の比になる。
-   */
+  /** 実績 / 枠。枠が 0 なら undefined (割れないので比を出さない)。 */
   spentRatio?: number;
   /** その期間のうち、今日までが占める割合。 */
   elapsedRatio: number;
@@ -43,11 +39,11 @@ export function progressOf(
   const spent = Number(plainNumber(measured.actual));
   const elapsed = elapsedRatio(range, today);
 
-  if (frame === 0) {
+  if (frame <= 0) {
     // 枠が無いのに使っている。比は出せないが、超えていることは言える
     return {
       elapsedRatio: elapsed,
-      pace: spent === 0 ? "under" : "over",
+      pace: spent > 0 ? "over" : "under",
     };
   }
 

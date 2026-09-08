@@ -19,9 +19,6 @@ import { massIn } from "./mass";
  * 使っていれば、予測は 50,000 のまま (残りの 20,000 も使う前提)。42,000 を使って
  * 旅行が終わっていれば、予測は 42,000。詳しくは `plans/budget_forecast.md`。
  *
- * 符号は台帳のまま。費用の期待は正、収入の期待は負で立ち、使い残しはその向きに
- * 残る。計算書の向きに直すのは読む側の仕事。
- *
  * どの期間で測るかは呼ぶ側が決める。予算の画面は枠自身の期間を渡し、損益計算書は
  * 表示している期間を渡す。期間が枠を割るときは、期待の側が日割りで切られる。
  *
@@ -78,9 +75,7 @@ export function measure(
         frame === undefined ? zero(spent) : massIn(range, frame, window);
       const unspent = add(expected, negate(spent));
       const remaining =
-        alive !== undefined && frame !== undefined && toCome(unspent, frame)
-          ? unspent
-          : zero(unspent);
+        alive !== undefined && isPositive(unspent) ? unspent : zero(unspent);
 
       return {
         currency,
@@ -92,15 +87,6 @@ export function measure(
       };
     }),
   };
-}
-
-/**
- * まだ来ていない分か。
- *
- * 費用の枠は正で立ち、収入の見込みは負で立つ。使い残しは枠と同じ向きに残る。
- */
-function toCome(unspent: string, frame: string): boolean {
-  return isPositive(frame) ? isPositive(unspent) : isPositive(negate(unspent));
 }
 
 /** 期待と実績に出てくる通貨。並びは期待が先で、最初に現れた順。 */
