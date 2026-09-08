@@ -1,5 +1,12 @@
-import { add, isPositive, negate, scaleOf } from "../journal/amounts";
+import {
+  add,
+  isPositive,
+  negate,
+  scaleOf,
+  sumByCurrency,
+} from "../journal/amounts";
 import type { DateRange } from "../balances/monthRange";
+import { isUnder } from "../ledger/accountRoots";
 import type { AmountValue } from "../ledger/rustledger";
 import { overlap } from "./days";
 import type { Expectation } from "./expectations";
@@ -97,4 +104,60 @@ function currenciesOf(
 /** 見本と同じ桁の 0。台帳に書いた桁を、引き算の前後で落とさない。 */
 function zero(like: string): string {
   return (0).toFixed(scaleOf(like));
+}
+
+/**
+ * 同じ期間の期待どうしで、実績を分け合う。
+ *
+ * 枠は部分木に及ぶので、`Expenses:Trip` の枠は `Expenses:Trip:Food` の実績も
+ * 食う。ただし `Expenses:Trip:Transport` にも枠が書いてあれば、そちらの実績は
+ * そちらのもの。親には残りが当たる。枠を 50,000 と 20,000 に分けて書いたのに、
+ * 交通費が両方を食ってしまわないようにするため。
+ *
+ * 分け合うのは期間が同じ枠どうしだけ。期間の違う枠は別の計画なので、勘定科目が
+ * 重なっていても互いの実績を取らない。
+ */
+export function shareActuals(
+  expectations: readonly Expectation[],
+  subtreeOf: (account: string) => readonly AmountValue[],
+): Map<Expectation, AmountValue[]> {
+  const shared = new Map<Expectation, AmountValue[]>();
+
+  for (const expectation of expectations) {
+    // 自分の下にある枠のうち、あいだに別の枠が挟まっていないものだけを引く。
+    // 孫まで引くと、子が引いた分をもう一度引くことになる
+    const inner = expectations.filter(
+      (other) =>
+        isInside(other, expectation) &&
+        !expectations.some(
+          (middle) =>
+            isInside(middle, expectation) && isInside(other, middle),
+        ),
+    );
+
+    shared.set(
+      expectation,
+      sumByCurrency([
+        ...subtreeOf(expectation.account),
+        ...inner
+          .flatMap((each) => subtreeOf(each.account))
+          .map(({ number, currency }) => ({
+            number: negate(number),
+            currency,
+          })),
+      ]),
+    );
+  }
+
+  return shared;
+}
+
+/** 同じ期間で、より深いところに書かれた枠か。 */
+function isInside(inner: Expectation, outer: Expectation): boolean {
+  return (
+    inner.from === outer.from &&
+    inner.to === outer.to &&
+    inner.account !== outer.account &&
+    isUnder(inner.account, outer.account)
+  );
 }

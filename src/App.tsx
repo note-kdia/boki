@@ -7,6 +7,7 @@ import { useBokiOptions } from "./ledger/useBokiOptions";
 import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
+import { BudgetPage } from "./plan/BudgetPage";
 import { EditorPage } from "./editor/EditorPage";
 import { EntryFormDialog } from "./entry/EntryFormDialog";
 import { EntryFormPage } from "./entry/EntryFormPage";
@@ -52,6 +53,7 @@ export function App() {
         <div className="nav-group">
           <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
           <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
+          <NavLink to="/budget">{m.nav.budget}</NavLink>
           <NavLink to="/journal">{m.nav.journal}</NavLink>
         </div>
         <div className="nav-group">
@@ -105,6 +107,7 @@ export function App() {
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/balance-sheet" element={<BalanceSheetPage />} />
           <Route path="/income-statement" element={<IncomeStatementPage />} />
+          <Route path="/budget" element={<BudgetPage />} />
           <Route path="/new" element={<EntryFormPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/editor" element={<EditorPage />} />

@@ -1,0 +1,217 @@
+import { Link } from "react-router-dom";
+
+import { isoDate } from "../balances/monthRange";
+import { StatementNotices } from "../balances/statementView";
+import { groupDigits } from "../journal/amounts";
+import { useLedger, type LedgerState } from "../ledger/ledgerContext";
+import { useBokiOptions } from "../ledger/useBokiOptions";
+import { useMessages } from "../ui/useMessages";
+import { useRememberedParams } from "../ui/useRememberedParams";
+import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
+
+/**
+ * 予算。枠をどれだけ使ったかと、期間がどれだけ経ったかを並べる。
+ *
+ * 並ぶのは `until:` を書いた見込みの取引 (`plans/budget_forecast.md`)。日付の
+ * 決まった見込みは経過割合に意味がないので、ここには出さない。
+ *
+ * 消費率だけでは、超えそうなのか超えなさそうなのかが分からない。バーの塗りが
+ * 消費率、縦の線が経過割合で、線より塗りが手前なら間に合っている。
+ *
+ * 既定では今日を含む枠とこれからの枠だけを出す。終わった枠は数が増える一方で、
+ * いま気にするものではないため。
+ */
+
+/** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
+const FILTER_KEY = "boki.budget.filter";
+
+type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
+
+export function BudgetPage() {
+  const { state } = useLedger();
+  const m = useMessages();
+
+  if (state.status === "loading") {
+    return <p className="notice">{m.status.loading}</p>;
+  }
+  if (state.status === "failed") {
+    return <p className="notice error">{state.message}</p>;
+  }
+
+  return <Budget ledger={state} />;
+}
+
+function Budget({ ledger }: { ledger: ReadyLedger }) {
+  const { options } = useBokiOptions();
+  const m = useMessages();
+  const [params, setParams] = useRememberedParams(FILTER_KEY);
+
+  const today = isoDate(new Date());
+  const showPast = params.get("past") === "1";
+  const { rows, ignored, errors, failure } = useBudgetRows(
+    ledger.snapshot,
+    today,
+  );
+
+  const shown = (rows ?? [])
+    .filter((row) => showPast || row.expectation.to >= today)
+    // 近い期間から。同じ期間なら勘定科目の順
+    .sort(
+      (left, right) =>
+        left.expectation.from.localeCompare(right.expectation.from) ||
+        left.expectation.account.localeCompare(right.expectation.account),
+    );
+
+  const toggle = () => {
+    const next = new URLSearchParams(params);
+    if (showPast) next.delete("past");
+    else next.set("past", "1");
+    setParams(next);
+  };
+
+  return (
+    <>
+      <div className="toggles">
+        <button
+          type="button"
+          className="toggle"
+          aria-pressed={showPast}
+          onClick={toggle}
+        >
+          {m.budget.showPast}
+        </button>
+      </div>
+
+      <StatementNotices errors={errors} failure={failure} />
+
+      {ignored.length > 0 && (
+        <ul className="notice">
+          {ignored.map((each, index) => (
+            <li key={index}>
+              {each.reason === "not_a_date"
+                ? m.budget.ignoredUntil(each.value)
+                : m.budget.ignoredUntilBefore(each.value)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {rows === undefined ? (
+        <p className="notice">{m.status.loading}</p>
+      ) : shown.length === 0 ? (
+        <>
+          <p className="notice">{m.budget.empty}</p>
+          <pre className="sample">{m.budget.example}</pre>
+        </>
+      ) : (
+        <div className="budget">
+          <div className="row budget-head">
+            <span className="cell-main">{m.budget.columns.account}</span>
+            <span className="cell-period">{m.budget.columns.period}</span>
+            <span className="cell-number">{m.budget.columns.frame}</span>
+            <span className="cell-number">{m.budget.columns.actual}</span>
+            <span className="cell-number">{m.budget.columns.remaining}</span>
+            <span className="cell-number">{m.budget.columns.projected}</span>
+          </div>
+          <ol>
+            {shown.map((row) => (
+              <BudgetLine
+                key={
+                  `${row.expectation.account}/${row.expectation.from}` +
+                  `/${row.expectation.to}/${row.measured.currency}`
+                }
+                row={row}
+                separator={options.thousandsSeparator}
+                mainCurrency={ledger.snapshot.options.operating_currencies[0]}
+              />
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}
+
+function BudgetLine({
+  row,
+  separator,
+  mainCurrency,
+}: {
+  row: BudgetRow;
+  separator: string;
+  mainCurrency?: string;
+}) {
+  const m = useMessages();
+  const { expectation, measured, progress } = row;
+
+  const amount = (number: string) =>
+    groupDigits(number, separator) +
+    (measured.currency === mainCurrency ? "" : ` ${measured.currency}`);
+
+  return (
+    <li className="row budget-row" data-pace={progress.pace}>
+      <span className="cell-main">
+        {/* 枠から、その期間のその科目の明細へ降りる */}
+        <Link
+          to={
+            `/journal?account=${encodeURIComponent(expectation.account)}` +
+            `&from=${expectation.from}&to=${expectation.to}`
+          }
+        >
+          {expectation.account}
+        </Link>
+      </span>
+      <span className="cell-period">
+        {expectation.from} – {expectation.to}
+      </span>
+      <span className="cell-number">{amount(measured.frame)}</span>
+      <span className="cell-number">{amount(measured.actual)}</span>
+      <span className="cell-number">{amount(measured.remaining)}</span>
+      <span className="cell-number">{amount(measured.projected)}</span>
+      <Bar progress={progress} label={m.budget.pace} />
+    </li>
+  );
+}
+
+/**
+ * 進み具合の一本。塗りが消費率、縦の線が経過割合。
+ *
+ * 100% を超えた分は色を変えてはみ出させる。数字だけでは、超えたことに気づくのに
+ * 二つの桁を見比べる必要がある。
+ */
+function Bar({
+  progress,
+  label,
+}: {
+  progress: BudgetRow["progress"];
+  label: (spent: string, elapsed: string) => string;
+}) {
+  const spent = progress.spentRatio ?? 0;
+  const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+
+  return (
+    <span
+      className="budget-bar"
+      role="img"
+      aria-label={label(
+        progress.spentRatio === undefined ? "–" : percent(spent),
+        percent(progress.elapsedRatio),
+      )}
+    >
+      <span
+        className="budget-fill"
+        style={{ width: `${Math.min(spent, 1) * 100}%` }}
+      />
+      {spent > 1 && (
+        <span
+          className="budget-over"
+          style={{ width: `${Math.min(spent - 1, 1) * 100}%` }}
+        />
+      )}
+      <span
+        className="budget-elapsed"
+        style={{ left: `${progress.elapsedRatio * 100}%` }}
+      />
+    </span>
+  );
+}

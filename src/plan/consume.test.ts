@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { measure } from "./consume";
+import { measure, shareActuals } from "./consume";
 import type { Expectation } from "./expectations";
 
 /**
@@ -107,5 +107,51 @@ describe("期待と実績の突き合わせ", () => {
       remaining: "0",
       projected: "80",
     });
+  });
+});
+
+describe("同じ期間の枠どうしで実績を分け合う", () => {
+  /** 旅行の枠 50,000 のうち、20,000 を交通費の内訳として書いてある。 */
+  const parent: Expectation = {
+    ...TRIP,
+    amounts: [{ number: "30000", currency: "JPY" }],
+  };
+  const child: Expectation = {
+    ...TRIP,
+    account: "Expenses:Trip:Transport",
+    amounts: [{ number: "20000", currency: "JPY" }],
+  };
+
+  /** 部分木の実績。交通費に 18,000、宿に 25,000。 */
+  const subtreeOf = (account: string) => {
+    const spent: Record<string, string> = {
+      "Expenses:Trip": "43000",
+      "Expenses:Trip:Transport": "18000",
+      "Expenses:Trip:Lodging": "25000",
+    };
+    return spent[account] === undefined
+      ? []
+      : [{ number: spent[account], currency: "JPY" }];
+  };
+
+  it("枠のある子の実績は子のもので、親には残りが当たる", () => {
+    const shared = shareActuals([parent, child], subtreeOf);
+
+    // 交通費に枠があるので、親が見るのは宿の 25,000 だけ
+    expect(shared.get(parent)).toEqual([{ number: "25000", currency: "JPY" }]);
+    expect(shared.get(child)).toEqual([{ number: "18000", currency: "JPY" }]);
+  });
+
+  it("子に枠が無ければ、親が部分木ぜんぶを見る", () => {
+    const shared = shareActuals([parent], subtreeOf);
+
+    expect(shared.get(parent)).toEqual([{ number: "43000", currency: "JPY" }]);
+  });
+
+  it("期間が違う枠とは分け合わない", () => {
+    const otherWeek = { ...child, from: "2026-09-20", to: "2026-09-21" };
+    const shared = shareActuals([parent, otherWeek], subtreeOf);
+
+    expect(shared.get(parent)).toEqual([{ number: "43000", currency: "JPY" }]);
   });
 });

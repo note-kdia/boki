@@ -21,6 +21,7 @@ const en = {
     journal: "Journal",
     balanceSheet: "B/S",
     incomeStatement: "I/S",
+    budget: "Budget",
     newEntry: "New entry",
     csvImport: "Import",
     editor: "Editor",
@@ -112,6 +113,36 @@ const en = {
     otherCurrencies: "Other",
     /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
     includeForecast: "Forecasts",
+  },
+  budget: {
+    /** 枠の一覧に出す桁の名前。 */
+    columns: {
+      account: "Account",
+      period: "Period",
+      /** 台帳に書いた枠そのもの。 */
+      frame: "Budget",
+      actual: "Spent",
+      remaining: "Left",
+      /** 実績 + 残り。枠は使い切る前提で読む。 */
+      projected: "Projected",
+    },
+    /** 終わった枠も並べる。既定は今日を含む枠とこれからの枠だけ。 */
+    showPast: "Past budgets",
+    /** バーの読み上げ。塗りが消費率、縦の線が経過割合。 */
+    pace: (spent: string, elapsed: string) =>
+      `${spent} spent, ${elapsed} of the period elapsed`,
+    empty: "No budgets in this ledger.",
+    /** 枠の書き方。一件も無い台帳に出す。 */
+    example: `2026-09-12 # "Trip to Hakone"
+  until: 2026-09-14
+  Expenses:Trip        50000 JPY
+  Assets:Bank:Yucho`,
+    /** 日付として読めなかった until:。その日だけの見込みとして扱っている。 */
+    ignoredUntil: (value: string) =>
+      `until: ${value} is not a date, so it covers one day only.`,
+    /** 始まりより前の until:。 */
+    ignoredUntilBefore: (value: string) =>
+      `until: ${value} is before the entry date, so it covers one day only.`,
   },
   entry: {
     kind: "Kind",
@@ -440,6 +471,7 @@ const ja: Messages = {
     journal: "仕訳帳",
     balanceSheet: "貸借対照表",
     incomeStatement: "損益計算書",
+    budget: "予算",
     newEntry: "記入",
     csvImport: "取り込み",
     editor: "エディタ",
@@ -510,6 +542,28 @@ const ja: Messages = {
     lastMonth: "先月",
     otherCurrencies: "その他",
     includeForecast: "予測取引",
+  },
+  budget: {
+    columns: {
+      account: "勘定科目",
+      period: "期間",
+      frame: "枠",
+      actual: "実績",
+      remaining: "残り",
+      projected: "予測",
+    },
+    showPast: "終わった枠も",
+    pace: (spent: string, elapsed: string) =>
+      `${spent} 使用、期間は ${elapsed} 経過`,
+    empty: "この台帳に枠はありません。",
+    example: `2026-09-12 # "箱根の旅行"
+  until: 2026-09-14
+  Expenses:Trip        50000 JPY
+  Assets:Bank:Yucho`,
+    ignoredUntil: (value: string) =>
+      `until: ${value} は日付として読めないので、その日だけとして扱いました。`,
+    ignoredUntilBefore: (value: string) =>
+      `until: ${value} は書いた日より前なので、その日だけとして扱いました。`,
   },
   entry: {
     kind: "種別",

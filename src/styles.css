@@ -2419,3 +2419,116 @@ button.row-rest {
   align-items: center;
   gap: 0.75rem;
 }
+
+/*
+ * 予算の一覧。桁は 勘定科目・期間・枠・実績・残り・予測 と、右端のバー。
+ * 数字だけでは超えそうかどうかが読めないので、同じ行にバーを置く。
+ */
+.budget {
+  --col-number: 6.5rem;
+  --col-period: 11rem;
+  --col-gap: 0.5rem;
+}
+
+.budget .row {
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.budget ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row.budget-head {
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.cell-period {
+  flex: 0 0 var(--col-period);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/*
+ * 進み具合の一本。塗りが消費率、縦の線が経過割合。線より塗りが手前なら
+ * 間に合っている、追い越していれば超えそう、が並べただけで読める。
+ */
+.budget-bar {
+  position: relative;
+  flex: 0 0 8rem;
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+}
+
+.budget-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* 経過を追い越したら、そのままの色で置かない。まだ超えてはいないので警告の色 */
+.budget-row[data-pace="over_pace"] .budget-fill {
+  background: var(--warn);
+}
+
+.budget-row[data-pace="over"] .budget-fill {
+  background: var(--error);
+}
+
+/* 100% を超えた分。塗りの上に重ねて、はみ出したことを見せる */
+.budget-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--error),
+    var(--error) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+/* 今日の位置。塗りとは別の意味なので、色ではなく線で出す */
+.budget-elapsed {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  background: var(--fg);
+}
+
+/* 枠の書き方の見本。台帳に一件も無いときだけ出す */
+.sample {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  font-size: 0.85rem;
+}
+
+/*
+ * 手のひらの幅では期間の桁を畳む。勘定科目と数字とバーで幅を使い切るので、
+ * 期間は行を開かなくても枠の名前から見当がつく。
+ */
+@media (max-width: 40rem) {
+  .cell-period {
+    display: none;
+  }
+
+  .budget .cell-number {
+    flex: 0 1 auto;
+  }
+}
