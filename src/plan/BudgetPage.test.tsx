@@ -154,6 +154,5 @@ describe("予算", () => {
     await openBudget(plain);
 
     expect(await screen.findByText(MESSAGES.ja.budget.empty)).toBeTruthy();
-    expect(screen.getByText(/until: 2026-09-14/)).toBeTruthy();
   });
 });

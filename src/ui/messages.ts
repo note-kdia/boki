@@ -131,11 +131,6 @@ const en = {
     pace: (spent: string, elapsed: string) =>
       `${spent} spent, ${elapsed} of the period elapsed`,
     empty: "No budget plans.",
-    /** 枠の書き方。一件も無い台帳に出す。 */
-    example: `2026-09-12 # "Trip to Hakone"
-  until: 2026-09-14
-  Expenses:Trip        50000 JPY
-  Assets:Bank:Yucho`,
     /** 日付として読めなかった until:。その日だけの見込みとして扱っている。 */
     ignoredUntil: (value: string) =>
       `until: ${value} is not a date, so it covers one day only.`,
@@ -554,10 +549,6 @@ const ja: Messages = {
     pace: (spent: string, elapsed: string) =>
       `${spent} 使用、期間は ${elapsed} 経過`,
     empty: "予算計画がありません。",
-    example: `2026-09-12 # "箱根の旅行"
-  until: 2026-09-14
-  Expenses:Trip        50000 JPY
-  Assets:Bank:Yucho`,
     ignoredUntil: (value: string) =>
       `until: ${value} は日付として読めないので、その日だけとして扱いました。`,
     ignoredUntilBefore: (value: string) =>

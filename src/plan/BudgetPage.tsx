@@ -101,10 +101,7 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
       {rows === undefined ? (
         <p className="notice">{m.status.loading}</p>
       ) : shown.length === 0 ? (
-        <>
-          <p className="notice">{m.budget.empty}</p>
-          <pre className="sample">{m.budget.example}</pre>
-        </>
+        <p className="notice">{m.budget.empty}</p>
       ) : (
         <div className="budget">
           <div className="row budget-head">

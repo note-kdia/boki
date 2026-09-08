@@ -2524,17 +2524,6 @@ button.row-rest {
   background: var(--fg);
 }
 
-/* 枠の書き方の見本。台帳に一件も無いときだけ出す */
-.sample {
-  margin: 0.5rem 0;
-  padding: 0.6rem 0.8rem;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
-  font-size: 0.85rem;
-}
-
 /*
  * 手のひらの幅では、金額の桁を中身の幅にする。5.5rem を固定で取ると、桁数の
  * 少ない台帳では左が空いたままなのに勘定科目のほうが切られる。
