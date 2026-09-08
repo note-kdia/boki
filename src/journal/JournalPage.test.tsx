@@ -253,7 +253,7 @@ describe("予算の枠を仕訳帳で見る", () => {
   it("until を書いた枠は、摘要の右に期間の終わりが出る", async () => {
     await openJournal(WITH_FRAME);
 
-    expect(untilOf("箱根の旅行")).toBe("until 2026-09-14");
+    expect(untilOf("箱根の旅行")).toBe("until: 2026-09-14");
   });
 
   it("until の無い見込みには何も添わない", async () => {
