@@ -49,6 +49,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
 
 - CSV の取り込み — 済 (plans/csv_import.md)
 - 未来の支出の見込み (forecast)
+- 予算 (plans/budget_forecast.md)
 - ディレクティブの編集フォーム、エントリの並び替え
 - BQL クエリ画面
 - 台帳の履歴 (保存ごとのコミット) と、その先の同期
@@ -68,5 +69,7 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
   道と、そのルールの持ち方
 - [未来の支出の見込み](plans/forecast.md) — `#` を付けた実体の取引として
   先の予定を書き、実績との重なりから片付ける
+- [予算と見込み](plans/budget_forecast.md) — 見込みの取引に `until:` を足して
+  期間の枠にし、実績がそれを食う一本の規則で消費率と予測を出す
 - [台帳を複数持つ](plans/ledgers.md) — 台帳の登録簿と切り替え、clone で
   台帳を増やす道
