@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { AmountValue } from "../ledger/rustledger";
@@ -19,13 +20,24 @@ import type { StatementSection } from "./statement";
  *
  * 行から明細へ降りる先は画面ごとに違う (期間を持つ画面と、時点だけの画面が
  * ある) ので、リンクの組み立ては呼ぶ側から渡してもらう。
+ *
+ * 桁を足したい画面 (損益計算書の計画と消費率) は `columns` で渡す。表の組みは
+ * ここが持ったまま、中身だけを外から差し込めるようにする。
  */
+
+export type StatementColumns = {
+  /** 足す桁の見出し。 */
+  heads: ReactNode[];
+  /** その勘定科目の行に足す桁。`heads` と同じ数だけ返す。 */
+  cells(account: string): ReactNode[];
+};
 
 export function StatementTable({
   sections,
   mainCurrency,
   separator,
   journalLink,
+  columns,
 }: {
   sections: readonly StatementSection[];
   /** `operating_currency` の一つめ。書かれていない台帳では全部が「その他」に入る。 */
@@ -33,6 +45,7 @@ export function StatementTable({
   /** 桁区切り。台帳の `commodity_format` から決まる。 */
   separator: string;
   journalLink(account: string): string;
+  columns?: StatementColumns;
 }) {
   const m = useMessages();
 
@@ -44,6 +57,9 @@ export function StatementTable({
             <span className="cell-main" />
             <span className="cell-number">{mainCurrency}</span>
             <span className="cell-other">{m.statement.otherCurrencies}</span>
+            {columns?.heads.map((head, index) => (
+              <Fragment key={index}>{head}</Fragment>
+            ))}
           </div>
           <ol className="tree">
             {flatten(section.nodes).map((node) => (
@@ -67,6 +83,9 @@ export function StatementTable({
                   mainCurrency={mainCurrency}
                   separator={separator}
                 />
+                {columns?.cells(node.account).map((cell, index) => (
+                  <Fragment key={index}>{cell}</Fragment>
+                ))}
               </li>
             ))}
           </ol>
@@ -85,11 +104,14 @@ export function NetRow({
   units,
   mainCurrency,
   separator,
+  extra,
 }: {
   label: string;
   units: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
+  /** ツリーに足した桁と同じ数だけ、締めの行にも置く。 */
+  extra?: ReactNode[];
 }) {
   return (
     <div className="row statement-net">
@@ -99,6 +121,9 @@ export function NetRow({
         mainCurrency={mainCurrency}
         separator={separator}
       />
+      {extra?.map((cell, index) => (
+        <Fragment key={index}>{cell}</Fragment>
+      ))}
     </div>
   );
 }

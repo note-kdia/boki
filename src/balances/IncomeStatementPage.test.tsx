@@ -79,6 +79,24 @@ async function listedRows(): Promise<string[]> {
     });
 }
 
+/** その口座の計画 (実績の隣の桁)。 */
+function planOf(account: string): string {
+  const row = [...document.querySelectorAll(".tree-row")].find(
+    (each) => each.querySelector(".cell-main")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return row.querySelectorAll(".cell-number")[1]?.textContent ?? "";
+}
+
+/** その口座の消費率。 */
+function usedOf(account: string): string {
+  const row = [...document.querySelectorAll(".tree-row")].find(
+    (each) => each.querySelector(".cell-main")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return row.querySelector(".cell-ratio")?.textContent ?? "";
+}
+
 /** 科目の区切りに置かれた、桁の名前の行を上から順に。 */
 function columnHeads(): { main: string; other: string }[] {
   return [...document.querySelectorAll(".statement-head")].map((head) => ({
@@ -110,25 +128,86 @@ const WITH_FORECAST: FileMap = {
 
 const FEBRUARY = "/income-statement?from=2025-02-01&to=2025-02-28";
 
-describe("これから出ていくもの (予測)", () => {
-  it("既定では、その月の費用に入らない", async () => {
-    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
+describe("これから出ていくもの (計画)", () => {
+  /** 今日を決めて開く。まだ来ていない見込みだけが計画に立つ。 */
+  const openOn = async (today: string, route: string, files: FileMap) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T00:00:00`));
+    await openIncomeStatement(route, files);
+  };
 
-    // 二月はまだ何も起きていない
-    expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
+  it("実績の桁には入らない", async () => {
+    await openOn("2025-01-15", FEBRUARY, WITH_FORECAST);
+
+    // 二月はまだ何も起きていないので、実績は 0 のまま
+    expect(await listedRows()).toContain("Rent 0");
   });
 
-  it("含めると、その月に出ていく予定が費用として並ぶ", async () => {
-    await openIncomeStatement(FEBRUARY, WITH_FORECAST);
-    await screen.findByText(MESSAGES.ja.statement.empty);
+  it("計画の桁に、その月に出ていく予定が出る", async () => {
+    await openOn("2025-01-15", FEBRUARY, WITH_FORECAST);
+    await listedRows();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: MESSAGES.ja.statement.includeForecast }),
+    expect(planOf("Rent")).toBe("85000");
+    // 締めの一行も、実績ではなく計画の当期純利益になる
+    const net = document.querySelector(".statement-net");
+    const cells = net?.querySelectorAll(".cell-number");
+    expect(cells?.[1]?.textContent).toBe("-85000");
+  });
+
+  it("過ぎた見込みは計画に立たない", async () => {
+    // 二月を過ぎてから見ると、出ていく予定はもう出ていったか、消えたかのどちらか
+    await openOn("2025-03-01", FEBRUARY, WITH_FORECAST);
+
+    expect(await screen.findByText(MESSAGES.ja.statement.empty)).toBeTruthy();
+  });
+});
+
+/** 二月の旅行に 3 日で 30,000 の枠を置き、その途中で 12,000 使った台帳。 */
+const WITH_FRAME: FileMap = {
+  "main.beancount": `${LEDGER["main.beancount"]}
+2024-12-01 open Expenses:Trip JPY
+
+2025-02-10 # "旅行"
+  until: 2025-02-12
+  Expenses:Trip      30000 JPY
+  Assets:Bank:Yucho
+
+2025-02-11 * "駅" "特急券"
+  Expenses:Trip      12000 JPY
+  Assets:Cash
+`,
+};
+
+describe("期間が枠を割るとき", () => {
+  const openOn = async (today: string, route: string, files: FileMap) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T00:00:00`));
+    await openIncomeStatement(route, files);
+  };
+
+  it("計画は日割りで切られ、消費率はその期間で出る", async () => {
+    // 3 日の枠のうち 2 日分だけを見る。30,000 × 2/3 = 20,000
+    await openOn(
+      "2025-02-11",
+      "/income-statement?from=2025-02-01&to=2025-02-11",
+      WITH_FRAME,
     );
 
-    await waitFor(async () => {
-      expect(await listedRows()).toContain("Rent 85000");
-    });
+    expect(await listedRows()).toContain("Trip 12000");
+    expect(planOf("Trip")).toBe("20000");
+    expect(usedOf("Trip")).toBe("60%");
+  });
+
+  it("枠をすべて含む期間では、枠そのものが計画になる", async () => {
+    await openOn(
+      "2025-02-11",
+      "/income-statement?from=2025-02-01&to=2025-02-28",
+      WITH_FRAME,
+    );
+    await listedRows();
+
+    expect(planOf("Trip")).toBe("30000");
+    expect(usedOf("Trip")).toBe("40%");
   });
 });
 

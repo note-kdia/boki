@@ -1,4 +1,4 @@
-import { isPositive, sumByCurrency } from "../journal/amounts";
+import { isZero, sumByCurrency } from "../journal/amounts";
 import { isForecast } from "../ledger/forecast";
 import type {
   AmountValue,
@@ -24,6 +24,9 @@ import type {
  *
  * 読めない `until:` は台帳の誤りにしない。編集中には当たり前に起きるので、
  * 点の見込みとして扱い、無視した記録として返す。
+ *
+ * 符号はそのまま。費用の枠は正、収入の見込みは負で立つ。予算の画面は正のものを
+ * 枠として並べ、損益計算書は両方を計画として読む。
  */
 
 /** posting のメタデータではなく、取引に書く。範囲は取引ぜんたいのもの。 */
@@ -84,11 +87,13 @@ export function readExpectations(
 
   const expectations: Expectation[] = [];
   for (const { key, amounts } of grouped.values()) {
-    // 内訳の付け替えだけが書かれていると合計が負になる。枠にはしない
-    const positive = sumByCurrency(amounts).filter((amount) =>
-      isPositive(amount.number),
+    // 相殺しきった勘定科目 (内訳をそっくり付け替えた親など) は、言うことが無い。
+    // 負のまま残るもの (収入の見込み、親を書き忘れた付け替え) はそのまま返し、
+    // 枠として出すかどうかは呼ぶ側が決める
+    const totals = sumByCurrency(amounts).filter(
+      (amount) => !isZero(amount.number),
     );
-    if (positive.length > 0) expectations.push({ ...key, amounts: positive });
+    if (totals.length > 0) expectations.push({ ...key, amounts: totals });
   }
 
   return { expectations, ignored };
