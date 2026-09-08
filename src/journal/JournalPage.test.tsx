@@ -223,6 +223,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("予算の枠を仕訳帳で見る", () => {
+  /** 期間を持つ枠と、日付だけの見込みを書いた台帳。 */
+  const WITH_FRAME: FileMap = {
+    ...LEDGER,
+    "main.beancount": `${LEDGER["main.beancount"]}
+2026-09-12 # "箱根の旅行"
+  until: 2026-09-14
+  Expenses:Trip        50000 JPY
+  Assets:Bank:Yucho
+
+2026-10-01 # "家賃"
+  Expenses:Rent      85000 JPY
+  Assets:Bank:Yucho
+
+2024-12-01 open Expenses:Trip JPY
+`,
+  };
+
+  /** その見出しの行に添えられた、期間の終わり。 */
+  const untilOf = (title: string) => {
+    const row = screen
+      .getAllByRole("listitem")
+      .find((item) => item.querySelector(".narration")?.textContent === title);
+    if (row === undefined) throw new Error(`${title} の行が無い`);
+    return row.querySelector(".until")?.textContent;
+  };
+
+  it("until を書いた枠は、摘要の右に期間の終わりが出る", async () => {
+    await openJournal(WITH_FRAME);
+
+    expect(untilOf("箱根の旅行")).toBe("until 2026-09-14");
+  });
+
+  it("until の無い見込みには何も添わない", async () => {
+    await openJournal(WITH_FRAME);
+
+    expect(untilOf("家賃")).toBeUndefined();
+  });
+});
+
 describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("日付を押すと、その記入のテキストが出る", async () => {
     await openJournal();

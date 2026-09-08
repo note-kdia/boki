@@ -1063,9 +1063,17 @@ button.row-rest {
   font-size: 0.75rem;
 }
 
+/* 期間の終わり。台帳が書いたものではなく日付なので、タグとは色で分ける */
+.until {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 摘要とタグの間だけ広く取る。タグ同士は詰めたまま並べる */
 .title + .tag,
-.title + .link {
+.title + .link,
+.title + .until {
   margin-left: 0.6rem;
 }
 

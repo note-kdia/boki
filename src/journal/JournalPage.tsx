@@ -154,11 +154,24 @@ export function JournalPage() {
 
   const dateText = (date: string) => showDate(date, options.dates, thisYear);
 
+  /**
+   * 期間の終わり (`until:`)。日付として読めるものだけ書き方を直し、読めない
+   * ものは書いてあるまま出す。仕訳帳は台帳を写す場所なので、直せないものを
+   * 隠さない。
+   */
+  const untilText = (until: string | undefined) =>
+    until === undefined
+      ? undefined
+      : /^\d{4}-\d{2}-\d{2}$/.test(until)
+        ? dateText(until)
+        : until;
+
   const row = (entry: JournalEntry) => (
     <EntryRow
       key={entry.id}
       entry={entry}
       date={dateText(entry.date)}
+      until={untilText(entry.until)}
       separator={options.thousandsSeparator}
       m={m}
       account={criteria.account}
@@ -495,6 +508,7 @@ function DayGroup({
 function EntryRow({
   entry,
   date,
+  until,
   separator,
   m,
   account,
@@ -504,6 +518,8 @@ function EntryRow({
   entry: JournalEntry;
   /** 行に出す日付。台帳の日付を設定の書き方に直したもの。 */
   date: string;
+  /** 期間の終わり (`until:`)。書いてある行にだけ渡ってくる。 */
+  until?: string;
   separator: string;
   m: Messages;
   /** いま絞り込んでいる口座。展開した明細のうち、当たったものに印を付ける。 */
@@ -528,6 +544,10 @@ function EntryRow({
       {!grouped && <span className="cell-flag">{flag}</span>}
       <span className="cell-main">
         <Title entry={entry} />
+        {/* 予算の枠は期間を持つ。終わりはタグと同じ並びで、摘要の右に出す */}
+        {until !== undefined && (
+          <span className="until">{m.journal.until(until)}</span>
+        )}
         {entry.tags.map((tag) => (
           <span key={tag} className="tag">
             #{tag}

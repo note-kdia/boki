@@ -59,6 +59,8 @@ const en = {
       postings: "Postings",
     },
     account: "Account",
+    /** 予算の枠の、期間の終わり (`until:`)。摘要の右にタグと並べて出す。 */
+    until: (date: string) => `until ${date}`,
     from: "From",
     to: "To",
     search: "Search",
@@ -500,6 +502,7 @@ const ja: Messages = {
       postings: "明細",
     },
     account: "口座",
+    until: (date: string) => `${date} まで`,
     from: "開始",
     to: "終了",
     search: "検索",

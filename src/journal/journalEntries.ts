@@ -1,6 +1,7 @@
 import { isUnder, type AccountRoots } from "../ledger/accountRoots";
 import { isBokiOption } from "../ledger/bokiOptions";
 import { FORECAST_FLAG } from "../ledger/forecast";
+import { UNTIL_KEY } from "../plan/expectations";
 import { sumByCurrency } from "./amounts";
 import type {
   AmountValue,
@@ -46,6 +47,11 @@ export type JournalEntry = {
   units: AmountValue[];
   tags: readonly string[];
   links: readonly string[];
+  /**
+   * 期間の終わり (`until:`)。予算の枠に書くもの (`plans/budget_forecast.md`)。
+   * 台帳に書いてあれば、意味の分かる形かどうかに関わらずそのまま持つ。
+   */
+  until?: string;
   /** 展開して見せる posting。transaction 以外は空。 */
   postings: readonly PostingJson[];
   /** この行が触れている口座。絞り込みに使う。 */
@@ -142,6 +148,7 @@ function toEntry(
     directive.type === "transaction" ? directive.narration : undefined;
   const tags = "tags" in directive ? (directive.tags ?? []) : [];
   const links = "links" in directive ? (directive.links ?? []) : [];
+  const until = "meta" in directive ? directive.meta?.[UNTIL_KEY] : undefined;
 
   return {
     id: `${directive.date}-${directive.type}-${index}`,
@@ -155,6 +162,7 @@ function toEntry(
     units,
     tags,
     links,
+    until: typeof until === "string" ? until : undefined,
     postings,
     accounts,
     haystack: [
