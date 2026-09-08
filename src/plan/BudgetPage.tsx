@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 
 import { isoDate } from "../balances/monthRange";
+import { showDate } from "../ledger/dateFormat";
 import { StatementNotices } from "../balances/statementView";
 import { groupDigits } from "../journal/amounts";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
+import type { DateFormats } from "../ledger/dateFormat";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
 
@@ -107,11 +109,12 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
         <div className="budget">
           <div className="row budget-head">
             <span className="cell-main">{m.budget.columns.account}</span>
-            <span className="cell-period">{m.budget.columns.period}</span>
             <span className="cell-number">{m.budget.columns.frame}</span>
             <span className="cell-number">{m.budget.columns.actual}</span>
             <span className="cell-number">{m.budget.columns.remaining}</span>
             <span className="cell-number">{m.budget.columns.projected}</span>
+            {/* バーのぶんを空ける。見出しと行で桁の位置がずれないように */}
+            <span className="budget-spacer" />
           </div>
           <ol>
             {shown.map((row) => (
@@ -121,6 +124,7 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
                   `/${row.expectation.to}/${row.measured.currency}`
                 }
                 row={row}
+                dates={options.dates}
                 separator={options.thousandsSeparator}
                 mainCurrency={ledger.snapshot.options.operating_currencies[0]}
               />
@@ -134,15 +138,20 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
 
 function BudgetLine({
   row,
+  dates,
   separator,
   mainCurrency,
 }: {
   row: BudgetRow;
+  /** 日付の書き方。仕訳帳と同じものを使う。 */
+  dates: DateFormats;
   separator: string;
   mainCurrency?: string;
 }) {
   const m = useMessages();
   const { expectation, measured, progress } = row;
+  // 今年の日付なら年を省く形がある。何年として描くかは仕訳帳と同じ決め方
+  const thisYear = new Date().getFullYear();
 
   const amount = (number: string) =>
     groupDigits(number, separator) +
@@ -160,9 +169,12 @@ function BudgetLine({
         >
           {expectation.account}
         </Link>
-      </span>
-      <span className="cell-period">
-        {expectation.from} – {expectation.to}
+        {/* 期間は桁を立てず、勘定科目の下に添える。桁にすると、枠の名前と
+            数字の両方が入らなくなる */}
+        <span className="budget-period">
+          {showDate(expectation.from, dates, thisYear)} –{" "}
+          {showDate(expectation.to, dates, thisYear)}
+        </span>
       </span>
       <span className="cell-number">{amount(measured.frame)}</span>
       <span className="cell-number">{amount(measured.actual)}</span>

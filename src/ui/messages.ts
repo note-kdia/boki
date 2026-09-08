@@ -118,7 +118,6 @@ const en = {
     /** 枠の一覧に出す桁の名前。 */
     columns: {
       account: "Account",
-      period: "Period",
       /** 台帳に書いた枠そのもの。 */
       frame: "Budget",
       actual: "Spent",
@@ -127,11 +126,11 @@ const en = {
       projected: "Projected",
     },
     /** 終わった枠も並べる。既定は今日を含む枠とこれからの枠だけ。 */
-    showPast: "Past budgets",
+    showPast: "Include completed budgets",
     /** バーの読み上げ。塗りが消費率、縦の線が経過割合。 */
     pace: (spent: string, elapsed: string) =>
       `${spent} spent, ${elapsed} of the period elapsed`,
-    empty: "No budgets in this ledger.",
+    empty: "No budget plans.",
     /** 枠の書き方。一件も無い台帳に出す。 */
     example: `2026-09-12 # "Trip to Hakone"
   until: 2026-09-14
@@ -546,16 +545,15 @@ const ja: Messages = {
   budget: {
     columns: {
       account: "勘定科目",
-      period: "期間",
       frame: "枠",
       actual: "実績",
       remaining: "残り",
       projected: "予測",
     },
-    showPast: "終わった枠も",
+    showPast: "完了した予算を含める",
     pace: (spent: string, elapsed: string) =>
       `${spent} 使用、期間は ${elapsed} 経過`,
-    empty: "この台帳に枠はありません。",
+    empty: "予算計画がありません。",
     example: `2026-09-12 # "箱根の旅行"
   until: 2026-09-14
   Expenses:Trip        50000 JPY

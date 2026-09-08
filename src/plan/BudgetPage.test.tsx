@@ -74,7 +74,7 @@ async function listedFrames(): Promise<string[]> {
   await screen.findByText(MESSAGES.ja.budget.columns.frame);
   return [...document.querySelectorAll(".budget-row")].map((row) =>
     [
-      row.querySelector(".cell-main")?.textContent,
+      row.querySelector(".cell-main a")?.textContent,
       ...[...row.querySelectorAll(".cell-number")].map(
         (cell) => cell.textContent,
       ),
@@ -92,6 +92,11 @@ describe("予算", () => {
       "Expenses:Trip 30000 0 30000 30000",
       "Expenses:Trip:Transport 20000 0 20000 20000",
     ]);
+
+    // 期間は桁を立てず、勘定科目の下に添える
+    expect(document.querySelector(".budget-period")?.textContent).toBe(
+      "2026-09-01 – 2026-09-30",
+    );
   });
 
   it("日付の決まった見込みは並ばない", async () => {
@@ -131,7 +136,7 @@ describe("予算", () => {
 
     expect((await listedFrames()).join()).not.toContain("40000");
 
-    fireEvent.click(screen.getByRole("button", { name: "終わった枠も" }));
+    fireEvent.click(screen.getByRole("button", { name: "完了した予算を含める" }));
 
     // 終わった枠に残りは立たない。予測は使った分そのもの
     expect((await listedFrames())[0]).toBe("Expenses:Trip 40000 42000 0 42000");

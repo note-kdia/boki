@@ -2421,17 +2421,16 @@ button.row-rest {
 }
 
 /*
- * 予算の一覧。桁は 勘定科目・期間・枠・実績・残り・予測 と、右端のバー。
- * 数字だけでは超えそうかどうかが読めないので、同じ行にバーを置く。
+ * 予算の一覧。桁は 勘定科目・枠・実績・残り・予測 と、右端のバー。期間は桁を
+ * 立てず、勘定科目の下に添える。桁にすると、枠の名前と数字の両方が入らない。
  */
 .budget {
-  --col-number: 6.5rem;
-  --col-period: 11rem;
+  --col-number: 5.5rem;
   --col-gap: 0.5rem;
 }
 
 .budget .row {
-  padding: 0.2rem 0.4rem;
+  padding: 0.3rem 0.4rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -2447,20 +2446,37 @@ button.row-rest {
   font-size: 0.75rem;
 }
 
-.cell-period {
-  flex: 0 0 var(--col-period);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+/* 勘定科目と期間を縦に積む。長い勘定科目は数字を押し出さずに切る */
+.budget-row .cell-main {
+  display: block;
+  min-width: 0;
+}
+
+.budget-row .cell-main a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.budget-period {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /*
  * 進み具合の一本。塗りが消費率、縦の線が経過割合。線より塗りが手前なら
  * 間に合っている、追い越していれば超えそう、が並べただけで読める。
  */
+.budget-bar,
+.budget-spacer {
+  flex: 0 1 6rem;
+}
+
 .budget-bar {
   position: relative;
-  flex: 0 0 8rem;
   height: 0.7rem;
   overflow: hidden;
   border-radius: 0.35rem;
@@ -2520,15 +2536,16 @@ button.row-rest {
 }
 
 /*
- * 手のひらの幅では期間の桁を畳む。勘定科目と数字とバーで幅を使い切るので、
- * 期間は行を開かなくても枠の名前から見当がつく。
+ * 手のひらの幅では、金額の桁を中身の幅にする。5.5rem を固定で取ると、桁数の
+ * 少ない台帳では左が空いたままなのに勘定科目のほうが切られる。
  */
 @media (max-width: 40rem) {
-  .cell-period {
-    display: none;
-  }
-
   .budget .cell-number {
     flex: 0 1 auto;
+  }
+
+  .budget-bar,
+  .budget-spacer {
+    flex: 0 1 4rem;
   }
 }
