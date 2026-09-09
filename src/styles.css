@@ -26,6 +26,22 @@
   --syntax-tag: var(--accent);
   --syntax-meta-key: #7a6a2f;
   --syntax-punctuation: var(--muted);
+  /*
+   * 重なりの順。上に行くほど手前。数字は直に書かず、ここから採る。
+   *
+   * 貼り付くもの (行 → 段の見出し → 画面の頭 → 上のバー) は、下から上へ順に
+   * 手前になる。上に来るものほど画面に残り続けるので、残るものが隠れない。
+   * 窓 (<dialog>) はブラウザの top layer に出るので、ここには要らない。
+   */
+  --z-sticky-row: 1;
+  --z-sticky-head: 10;
+  --z-screen-head: 20;
+  /* 候補の一覧や吹き出し。開いているあいだは貼り付くものより手前 */
+  --z-popover: 25;
+  /* 上のバーと、画面の下に貼り付く帯 */
+  --z-bar: 30;
+  --z-scrim: 40;
+  --z-drawer: 50;
   color-scheme: light dark;
 }
 
@@ -96,7 +112,7 @@ body {
   position: sticky;
   top: 0;
   /* 柱より手前。たぐったとき行き先が透けて重ならない */
-  z-index: 2;
+  z-index: var(--z-bar);
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -245,8 +261,8 @@ body {
        `align-self: start` が効いて中身の高さに縮むので、高さで書く。
        dvh にするのは、ブラウザのバーが出入りしても画面の高さに合うため */
     height: 100dvh;
-    /* 幕より手前。上のバーにも重ねる */
-    z-index: 4;
+    /* 幕より手前。上のバーにも、記入の画面の貼り付きにも重ねる */
+    z-index: var(--z-drawer);
     width: min(10.6rem, 53vw);
     padding: 1rem 1rem 1rem var(--side-indent);
     overflow-y: auto;
@@ -303,8 +319,8 @@ body {
     right: 0;
     bottom: 0;
     left: 0;
-    /* 上のバーと同じ高さ。引き出した柱 (4) より下 */
-    z-index: 2;
+    /* 上のバーと同じ高さ。引き出した柱より下 */
+    z-index: var(--z-bar);
     margin: 0;
     padding: 0.6rem 0.8rem;
     background: var(--bg);
@@ -323,7 +339,7 @@ body {
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 3;
+    z-index: var(--z-scrim);
     border: 0;
     background: color-mix(in srgb, #000 35%, transparent);
   }
@@ -1721,8 +1737,8 @@ button.row-rest {
 .step-head {
   position: sticky;
   top: var(--top-height);
-  /* 一覧の見出しより手前。見出しはこの下をくぐって流れる */
-  z-index: 3;
+  /* 見出しも行も、この下をくぐって流れる */
+  z-index: var(--z-screen-head);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -1755,10 +1771,15 @@ button.row-rest {
 .account-picker h3 {
   position: sticky;
   top: calc(var(--top-height) + var(--step-head));
-  z-index: 1;
+  /* 勘定科目の行より手前。行はこの下をくぐって流れる */
+  z-index: var(--z-sticky-head);
+  display: flex;
+  align-items: center;
+  /* 段が違っても同じ高さ。貼り付く位置の計算もこの高さで積む */
+  min-height: var(--picker-heading);
   margin: 0;
   /* 頭は下の行と揃える。根の下の一段目は字下げしない */
-  padding: 0.4rem;
+  padding: 0 0.4rem;
   /* 地色を敷いて、下に並ぶ勘定科目と読み分ける。貼り付くので透けない色にする */
   background: color-mix(in srgb, var(--fg) 7%, var(--bg));
   color: var(--muted);
@@ -1766,11 +1787,20 @@ button.row-rest {
   font-weight: 400;
 }
 
-/* 二段の切れ目。一覧の行の区切りより上に、線一本だけ引く */
-.account-picker section + section {
-  margin-top: 1.2rem;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--line);
+/*
+ * 段のあいだの余白は、前の段の内側に持つ (padding)。あいだに空きを置くと、
+ * たぐったときにその隙間から中身が透ける。前の段の見出しが押し出されてから、
+ * 次の段の見出しが貼り付くまでのあいだ、覆うものが無くなるため。内側に持てば、
+ * 前の見出しはその余白の終わりまで貼り付いたままになる。
+ */
+.account-picker {
+  /* 見出しと行の高さ。段をまたいで同じにし、貼り付く位置もこれで積む */
+  --picker-heading: 2.08rem;
+  --picker-row: calc(2.6rem + 1px);
+}
+
+.account-picker section {
+  padding-bottom: 1.6rem;
 }
 
 /* まだ何も書いていないとき。並ぶものが無いことだけを薄く出す */
@@ -1785,15 +1815,37 @@ button.row-rest {
   list-style: none;
 }
 
-.account-picker li + li {
+.account-picker li > button,
+.account-picker li > .branch {
+  /* 最近使ったも一覧も、行の高さは同じ */
+  min-height: var(--picker-row);
+  /* 境目は一行ずつ、その行の頭から。字下げのぶん線も右へずれるので、どこが
+     どの下にあるのかが線だけでも分かる */
   border-top: 1px solid var(--line);
 }
 
 /*
  * 一覧は親子のまま、字下げで並べる。字下げの幅はここで決める。
+ *
+ * たぐっているあいだ、いま見ている科目の親は上に貼り付ける。深いところまで
+ * 下りても、どこの下を見ているのかが分かるようにするため。貼り付く高さは
+ * 「段の見出しの下」から、深さのぶんだけ一行ずつ下げる。
  */
 .account-tree {
   --tree-indent: 1.6rem;
+}
+
+.account-tree .has-children > button,
+.account-tree .has-children > .branch {
+  position: sticky;
+  top: calc(
+    var(--top-height) + var(--step-head) + var(--picker-heading) + var(--depth) *
+      var(--picker-row)
+  );
+  /* 浅い行ほど手前。深い行が上って来ても、親の上には出ない。いちばん浅い行でも
+     段の見出しより後ろ */
+  z-index: calc(var(--z-sticky-head) - 1 - var(--depth));
+  background: var(--bg);
 }
 
 .account-tree ul {
@@ -1802,39 +1854,20 @@ button.row-rest {
   list-style: none;
 }
 
-/*
- * 境目は一行ずつ、その行の頭から引く。字下げのぶん線も右へずれるので、どこが
- * どの下にあるのかが線だけでも分かる。
- *
- *     ----------------------------
- *     費用
- *       +-------------------------
- *       | 食費
- *       |   +---------------------
- *       |   | コンビニ等
- */
-.account-tree li + li {
-  border-top: none;
+/* 選べないものは斜体にする。字の色は同じにして、形だけで読み分ける */
+.account-tree .branch {
+  font-style: italic;
 }
 
-.account-tree li > button,
-.account-tree li > .branch {
-  border-top: 1px solid var(--line);
-}
-
-/* 選べるものは下線で出す。選べない中継ぎの節と、字の色では分けない */
-.account-tree button {
-  text-decoration: underline;
-}
-
-/* 台帳に無い中継ぎの節。字は同じで、下線が無いことだけが違う */
+/* 台帳に無い中継ぎの節。通り道として置くだけで、押しても何も起きない */
 .account-tree .branch {
   margin: 0;
   padding: 0.6rem 0.4rem;
 }
 
 .account-picker button {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
   padding: 0.6rem 0.4rem;
   border: none;
@@ -2037,7 +2070,7 @@ button.row-rest {
   position: absolute;
   top: calc(100% + 0.15rem);
   left: 0;
-  z-index: 20;
+  z-index: var(--z-popover);
   min-width: 100%;
   max-height: 24rem;
   margin: 0;
@@ -2161,7 +2194,7 @@ button.row-rest {
  */
 .field-bubble {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-popover);
   max-width: 22rem;
   margin: 0.35rem 0 0;
   padding: 0.35rem 0.6rem;
@@ -2358,7 +2391,8 @@ button.row-rest {
   position: absolute;
   top: calc(100% + 0.3rem);
   left: 0;
-  z-index: 10;
+  /* 上のバーの中での順。バーそのものが `--z-bar` で手前に出ている */
+  z-index: 1;
   min-width: max(100%, 12rem);
   margin: 0;
   padding: 0.25rem;

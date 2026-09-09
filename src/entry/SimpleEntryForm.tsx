@@ -1,4 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 import type { AccountRoots } from "../ledger/accountRoots";
 import { includedFiles } from "../ledger/includedFiles";
@@ -717,39 +722,50 @@ function AccountTree({
   branches,
   value,
   onChoose,
-  nested = false,
+  depth = 0,
 }: {
   branches: readonly AccountBranch[];
   value: string;
   onChoose(account: string): void;
-  /** 入れ子の中か。字下げは CSS が持つので、印は外側の一枚だけに付ける。 */
-  nested?: boolean;
+  /**
+   * 根からの深さ。子を持つ行は、たぐっているあいだ上に貼り付く。どの高さに
+   * 貼り付くかを深さで決めるので、CSS に渡す (`--depth`)。
+   */
+  depth?: number;
 }) {
   return (
-    <ul className={nested ? undefined : "account-tree"}>
-      {branches.map((branch) => (
-        <li key={branch.account}>
-          {branch.selectable ? (
-            <button
-              type="button"
-              aria-current={branch.account === value}
-              onClick={() => onChoose(branch.account)}
-            >
-              {branch.name}
-            </button>
-          ) : (
-            <p className="branch">{branch.name}</p>
-          )}
-          {branch.children.length > 0 && (
-            <AccountTree
-              branches={branch.children}
-              value={value}
-              onChoose={onChoose}
-              nested
-            />
-          )}
-        </li>
-      ))}
+    <ul className={depth === 0 ? "account-tree" : undefined}>
+      {branches.map((branch) => {
+        const parent = branch.children.length > 0;
+        const at = { "--depth": depth } as CSSProperties;
+
+        return (
+          <li key={branch.account} className={parent ? "has-children" : undefined}>
+            {branch.selectable ? (
+              <button
+                type="button"
+                style={at}
+                aria-current={branch.account === value}
+                onClick={() => onChoose(branch.account)}
+              >
+                {branch.name}
+              </button>
+            ) : (
+              <p className="branch" style={at}>
+                {branch.name}
+              </p>
+            )}
+            {parent && (
+              <AccountTree
+                branches={branch.children}
+                value={value}
+                onChoose={onChoose}
+                depth={depth + 1}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
