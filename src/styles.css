@@ -259,6 +259,35 @@ body {
     transform: none;
   }
 
+  /*
+   * 金額の段は画面いっぱいに使う。テンキーは指の届く下端まで伸ばし、下に
+   * 余白を残さない (打つ場所が端末の高さで動かないようにするため)。
+   */
+  .app:has(.simple-entry[data-step="amount"]) {
+    padding-bottom: 0;
+  }
+
+  .simple-entry[data-step="amount"] {
+    display: flex;
+    flex-direction: column;
+    /* 上のバーと、中身の頭の余白を除いた残り */
+    min-height: calc(100dvh - var(--top-height) - 1rem);
+    /* 画面のいちばん下に指を当てることになるので、少し浮かせる */
+    padding-bottom: 3.2rem;
+  }
+
+  .simple-entry[data-step="amount"] .simple-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  /* 余った高さはテンキーが取る。四つの段は同じ高さに割る */
+  .simple-entry[data-step="amount"] .keypad {
+    flex: 1;
+    grid-template-rows: repeat(4, minmax(3.6rem, 1fr));
+  }
+
   .nav-scrim {
     display: block;
     position: fixed;
@@ -1446,6 +1475,8 @@ button.row-rest {
 .simple-entry {
   /* 広い画面で `?form=simple` を開いたときに、間延びさせない */
   max-width: 24rem;
+  /* 上のバーから離す。記入は一枚の紙として、他の画面より頭を下げる */
+  padding-top: 2.2rem;
 }
 
 .simple-direction {
@@ -1469,7 +1500,8 @@ button.row-rest {
   grid-template-columns: auto 1fr 1.25rem;
   align-items: center;
   column-gap: 0.6rem;
-  padding: 1.2rem 0.4rem;
+  /* 上を広く空ける。向きの選びと金額を、続きの一組に見せないため */
+  padding: 2.2rem 0.4rem 1.2rem;
   border-bottom: 1px solid var(--line);
 }
 

@@ -230,7 +230,7 @@ function LoadedSimpleForm({
   };
 
   return (
-    <div className="simple-entry">
+    <div className="simple-entry" data-step={step}>
       {step === "amount" ? (
         <>
           <div className="entry-modes">
