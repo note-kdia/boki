@@ -75,10 +75,10 @@ function choose(label: string, account: string) {
   });
 }
 
-/** 支出の記入で選ぶ二つ。上から勘定科目、支払元。 */
+/** 支出の記入で選ぶ二つ。上から勘定科目、出金元。 */
 function chooseExpense(account: string, funding: string) {
   choose("勘定科目", account);
-  choose("支払元", funding);
+  choose("出金元", funding);
 }
 
 /** エディタで、そのファイルのテキストをそのまま読む。 */
@@ -224,7 +224,7 @@ describe("詳細のフォームに移る", () => {
 });
 
 describe("スマホで一件書く", () => {
-  it("金額を打ち、科目と支払元を選んで保存すると、台帳にその取引が入る", async () => {
+  it("金額を打ち、科目と出金元を選んで保存すると、台帳にその取引が入る", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -264,7 +264,7 @@ describe("スマホで一件書く", () => {
     expect(text).toContain("Income:Salary");
   });
 
-  it("残高では、向きも支払元も訊かれない", async () => {
+  it("残高では、向きも出金元も訊かれない", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -275,8 +275,8 @@ describe("スマホで一件書く", () => {
     press("6", "3", "5", "0", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 選ぶのは口座だけ。支払元の欄は無く、費用の科目も挙がらない
-    expect(screen.queryByLabelText("支払元")).toBeNull();
+    // 選ぶのは口座だけ。出金元の欄は無く、費用の科目も挙がらない
+    expect(screen.queryByLabelText("出金元")).toBeNull();
     expect(
       [...screen.getByLabelText("勘定科目").querySelectorAll("option")].map(
         (option) => option.textContent,
@@ -291,7 +291,7 @@ describe("スマホで一件書く", () => {
     );
   });
 
-  it("続けて打つとき、支払元は選び直さずに済む (金額と科目だけ空く)", async () => {
+  it("続けて打つとき、出金元は選び直さずに済む (金額と科目だけ空く)", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -305,7 +305,7 @@ describe("スマホで一件書く", () => {
     // 二件目。金額を打ち直して、科目を選べばそのまま書ける
     press("8", "0", "0");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(screen.getByLabelText("支払元")).toHaveProperty(
+    expect(screen.getByLabelText("出金元")).toHaveProperty(
       "value",
       "Assets:Cash",
     );
@@ -500,7 +500,7 @@ describe("通貨を打ち替える", () => {
 });
 
 describe("詳細選択の段の並び", () => {
-  it("額・日付・支払先・摘要・勘定科目・支払元が、上から一行ずつ並ぶ", async () => {
+  it("額・日付・支払先・摘要・勘定科目・出金元が、上から一行ずつ並ぶ", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -515,7 +515,7 @@ describe("詳細選択の段の並び", () => {
     expect(shown.textContent).toContain("1200");
     expect(
       rows.map((row) => (row.firstChild?.textContent ?? "").trim()),
-    ).toEqual(["日付", "支払先", "摘要", "勘定科目", "支払元"]);
+    ).toEqual(["日付", "支払先", "摘要", "勘定科目", "出金元"]);
   });
 
   it("摘要と支払先も、ここで書いて台帳に入る", async () => {

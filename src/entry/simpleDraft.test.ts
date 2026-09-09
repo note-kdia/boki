@@ -41,7 +41,7 @@ function written(state: SimpleState): string {
 }
 
 describe("支出を打つ", () => {
-  it("費用の科目に金額が立ち、支払元は空けて帳尻を台帳に任せる", () => {
+  it("費用の科目に金額が立ち、出金元は空けて帳尻を台帳に任せる", () => {
     const text = written(
       typed({
         direction: "expense",

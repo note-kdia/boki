@@ -42,7 +42,7 @@ import { chooseTarget, TARGET_KEY } from "./target";
  * 持っていく (`simpleDraft` が作る draft を seed として渡す)。
  *
  * 保存したら金額の段に戻る。次の一件のために空けるのは金額・科目・支払先で、
- * 日付と向きと支払元は残す。同じ日に同じ財布から続けて打つのが普通で、毎回
+ * 日付と向きと出金元は残す。同じ日に同じ財布から続けて打つのが普通で、毎回
  * 選び直すほうが手数が多いため。
  *
  * 段を跨いでも状態はこの部品が持つ。段は URL (`?step=details`) にあるので、
@@ -99,7 +99,7 @@ function accountRootsFor(
   }
   return {
     account: [form.direction === "expense" ? roots.expenses : roots.income],
-    // 支払元も入金先も、財布か口座かカード
+    // 出金元も入金先も、財布か口座かカード
     funding: [roots.assets, roots.liabilities],
   };
 }
@@ -215,7 +215,7 @@ function LoadedSimpleForm({
       setResult({ ...outcome, file: target });
       if (outcome.status !== "saved") return;
 
-      // 次の一件へ。日付と向きと支払元は残す (同じ日に同じ財布から続く)
+      // 次の一件へ。日付と向きと出金元は残す (同じ日に同じ財布から続く)
       setForm((current) => ({
         ...current,
         amount: "",

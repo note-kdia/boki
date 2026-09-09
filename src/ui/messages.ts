@@ -634,7 +634,7 @@ const ja: Messages = {
       equals: "計算する",
       back: "戻る",
       unset: "未選択",
-      from: "支払元",
+      from: "出金元",
       into: "入金先",
       detailed: "+ 詳細入力",
       simple: "- 簡易入力",

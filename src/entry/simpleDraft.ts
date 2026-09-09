@@ -41,7 +41,7 @@ export type SimpleState = {
   date: string;
   /** 支出なら費用の科目、収入なら収入の科目、残高なら口座。 */
   account: string;
-  /** 支出なら支払元、収入なら入金先。残高では使わない。 */
+  /** 支出なら出金元、収入なら入金先。残高では使わない。 */
   funding: string;
   payee: string;
   narration: string;
