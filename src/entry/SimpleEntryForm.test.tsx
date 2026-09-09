@@ -39,11 +39,14 @@ function CurrentUrl() {
   return <p>{`${location.pathname}${location.search}`}</p>;
 }
 
-async function openEntry(entry: string | { pathname: string; state: unknown } = "/new") {
+async function openEntry(
+  entry: string | { pathname: string; state: unknown } = "/new",
+  files: FileMap = LEDGER,
+) {
   render(
     <MemoryRouter initialEntries={[entry]}>
       <LedgerProvider
-        open={() => openTestLedger({ files: LEDGER, entryPoint: "main.beancount" })}
+        open={() => openTestLedger({ files, entryPoint: "main.beancount" })}
       >
         <App />
         <CurrentUrl />
@@ -396,6 +399,25 @@ describe("簡易と詳細を行き来する", () => {
     // 摘要は落ちるが、金額と勘定科目は持っていける
     expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
     expect(amount()).toContain("1200");
+  });
+});
+
+describe("金額の見え方", () => {
+  /** 桁区切りを `1,000` と決めてある台帳。仕訳帳もこの形で出る。 */
+  const GROUPED: FileMap = {
+    "main.beancount": `${LEDGER["main.beancount"]}
+2026-01-01 custom "boki-option" "commodity_format" "1,000"
+`,
+  };
+
+  it("台帳が桁区切りを決めていれば、打っている金額もその形で出る", async () => {
+    narrowScreen();
+    await openEntry("/new", GROUPED);
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "3", "4", "5", "6");
+
+    expect(amount()).toContain("123,456");
   });
 });
 

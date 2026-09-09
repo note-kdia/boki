@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 
+import { groupDigits } from "../journal/amounts";
 import { stripGrouping } from "./draft";
 
 /**
@@ -40,6 +41,24 @@ type Operator = (typeof OPERATORS)[number];
 
 export function isOperator(key: string): key is Operator {
   return (OPERATORS as readonly string[]).includes(key);
+}
+
+/**
+ * 打った式を、台帳の表示形式で出す。
+ *
+ * 桁区切りは台帳が決める (`custom "boki-option" "commodity_format"`)。仕訳帳や
+ * 計算書と同じ見え方にして、打っている金額をそのまま見比べられるようにする。
+ *
+ * 掛かるのは表示だけで、持っている文字列は打ったままにしておく (桁区切りは
+ * `stripGrouping` で外れるので、テキストに直すときも計算のときも困らない)。
+ * 区切りを入れるのは項ごとで、小数点から後ろは動かさない (打ちかけの `12.` も
+ * `1.50` の末尾の 0 も、打った字のまま残る)。
+ */
+export function showAmount(expression: string, separator: string): string {
+  return expression
+    .split(/([÷×−+])/)
+    .map((part) => (isOperator(part) ? part : groupDigits(part, separator)))
+    .join("");
 }
 
 /** 式が畳まれていないか。畳むまでは金額ではなく式なので、次の段へは進めない。 */

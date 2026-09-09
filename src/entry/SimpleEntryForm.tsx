@@ -11,7 +11,13 @@ import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
 import { BackspaceButton, Keypad } from "./Keypad";
-import { evaluate, hasOperator, pressKey, type KeypadKey } from "./keypad";
+import {
+  evaluate,
+  hasOperator,
+  pressKey,
+  showAmount,
+  type KeypadKey,
+} from "./keypad";
 import {
   emptySimple,
   simpleDraft,
@@ -321,7 +327,9 @@ function LoadedSimpleForm({
                 </button>
               )}
               <span className="number">
-                {form.amount === "" ? "0" : form.amount}
+                {form.amount === ""
+                  ? "0"
+                  : showAmount(form.amount, options.thousandsSeparator)}
               </span>
               {/* 打ち直すときは、一字ずつ消さずにここでまとめて消す */}
               {form.amount !== "" && (
@@ -370,7 +378,9 @@ function LoadedSimpleForm({
           {/* 何を打ってきたかを頭に出しておく。選んでいる途中で戻らずに済む */}
           <p className="simple-recap">
             <span className="currency">{form.currency}</span>
-            <span className="number">{form.amount}</span>
+            <span className="number">
+              {showAmount(form.amount, options.thousandsSeparator)}
+            </span>
             {form.kind === "transaction" && (
               <span className="direction">
                 {m.entry.simple[form.direction]}

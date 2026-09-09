@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { evaluate, pressKey, type KeypadKey } from "./keypad";
+import { evaluate, pressKey, showAmount, type KeypadKey } from "./keypad";
 
 /**
  * テンキーで金額を打つ。押した順に字が並び、消せる。
@@ -82,5 +82,21 @@ describe("式を打つ", () => {
 
   it("小数点は項ごとに一つ", () => {
     expect(type("1", ".", "5", "+", "2", ".", "5")).toBe("1.5+2.5");
+  });
+});
+
+describe("台帳の表示形式で出す", () => {
+  it("桁区切りは台帳の決めたもので入る", () => {
+    expect(showAmount("1200", ",")).toBe("1,200");
+    expect(showAmount("1200", "")).toBe("1200");
+  });
+
+  it("式は項ごとに区切る", () => {
+    expect(showAmount("12000+3400", ",")).toBe("12,000+3,400");
+  });
+
+  it("打ちかけの小数点も、末尾の 0 もそのまま残る", () => {
+    expect(showAmount("1200.", ",")).toBe("1,200.");
+    expect(showAmount("1200.50", ",")).toBe("1,200.50");
   });
 });
