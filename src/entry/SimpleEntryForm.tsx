@@ -375,40 +375,31 @@ function LoadedSimpleForm({
         </>
       ) : (
         <div className="simple-details">
-          {/* 何を打ってきたかを頭に出しておく。選んでいる途中で戻らずに済む */}
-          <p className="simple-recap">
-            <span className="currency">{form.currency}</span>
-            <span className="number">
-              {showAmount(form.amount, options.thousandsSeparator)}
-            </span>
-            {form.kind === "transaction" && (
-              <span className="direction">
-                {m.entry.simple[form.direction]}
-              </span>
-            )}
-          </p>
+          <div className="entry-modes">
+            <button
+              type="button"
+              className="mode-switch"
+              onClick={() => onDetailed(simpleDraft(form))}
+            >
+              {m.entry.simple.detailed}
+            </button>
+          </div>
 
-          <Choices
-            label={m.entry.account}
-            options={under(suggestions.accounts, choices.account)}
-            value={form.account}
-            onChoose={(account) => update({ account })}
-          />
-
-          {form.kind === "transaction" && (
-            <Choices
-              label={
-                form.direction === "expense"
-                  ? m.entry.simple.from
-                  : m.entry.simple.into
-              }
-              options={under(suggestions.accounts, choices.funding)}
-              value={form.funding}
-              onChoose={(funding) => update({ funding })}
-            />
-          )}
-
+          {/* 上から、打ってきたもの (額) と、この段で決めるものを一行ずつ */}
           <div className="simple-fields">
+            <p className="simple-recap">
+              <span className="label">{m.entry.amount}</span>
+              <span className="currency">{form.currency}</span>
+              <span className="number">
+                {showAmount(form.amount, options.thousandsSeparator)}
+              </span>
+              {form.kind === "transaction" && (
+                <span className="direction">
+                  {m.entry.simple[form.direction]}
+                </span>
+              )}
+            </p>
+
             <label>
               {m.entry.date}
               <input
@@ -419,17 +410,52 @@ function LoadedSimpleForm({
             </label>
 
             {form.kind === "transaction" && (
-              <label className="wide">
-                {m.entry.payee}
-                <SuggestInput
-                  options={suggestions.payees}
-                  value={form.payee}
-                  onChange={(payee) => update({ payee })}
-                  label={m.entry.payee}
-                  field="payee"
-                  invalid={false}
-                  // 支払先は空のままでよい。何も打っていないうちは候補を出さない
-                  suggestOnEmpty={false}
+              <>
+                <label>
+                  {m.entry.payee}
+                  <SuggestInput
+                    options={suggestions.payees}
+                    value={form.payee}
+                    onChange={(payee) => update({ payee })}
+                    label={m.entry.payee}
+                    field="payee"
+                    // 支払先は空のままでよい。何も打っていないうちは候補を出さない
+                    suggestOnEmpty={false}
+                  />
+                </label>
+
+                <label>
+                  {m.entry.narration}
+                  <input
+                    value={form.narration}
+                    onChange={(event) =>
+                      update({ narration: event.target.value })
+                    }
+                  />
+                </label>
+              </>
+            )}
+
+            <label>
+              {m.entry.account}
+              <AccountSelect
+                options={under(suggestions.accounts, choices.account)}
+                value={form.account}
+                unset={m.entry.simple.unset}
+                onChoose={(account) => update({ account })}
+              />
+            </label>
+
+            {form.kind === "transaction" && (
+              <label>
+                {form.direction === "expense"
+                  ? m.entry.simple.from
+                  : m.entry.simple.into}
+                <AccountSelect
+                  options={under(suggestions.accounts, choices.funding)}
+                  value={form.funding}
+                  unset={m.entry.simple.unset}
+                  onChoose={(funding) => update({ funding })}
                 />
               </label>
             )}
@@ -462,39 +488,31 @@ function LoadedSimpleForm({
 }
 
 /**
- * 選べる勘定科目を並べる。打たずに押して選ぶ。
+ * 選べる勘定科目のプルダウン。
  *
  * 台帳に無い科目は選べない。簡易は「いつもの記入を速く」ためのものなので、
  * 新しい科目を作るような記入は詳細のフォームに任せる。
  */
-function Choices({
-  label,
+function AccountSelect({
   options,
   value,
+  unset,
   onChoose,
 }: {
-  label: string;
   options: readonly string[];
   value: string;
+  unset: string;
   onChoose(account: string): void;
 }) {
   return (
-    <div className="simple-choices" role="group" aria-label={label}>
-      <p className="simple-choices-label">{label}</p>
-      <div className="simple-choices-list">
-        {options.map((account) => (
-          <button
-            key={account}
-            type="button"
-            className="toggle"
-            aria-pressed={value === account}
-            onClick={() => onChoose(account)}
-          >
-            {account}
-          </button>
-        ))}
-      </div>
-    </div>
+    <select value={value} onChange={(event) => onChoose(event.target.value)}>
+      <option value="">{unset}</option>
+      {options.map((account) => (
+        <option key={account} value={account}>
+          {account}
+        </option>
+      ))}
+    </select>
   );
 }
 

@@ -68,9 +68,17 @@ function amount(): string {
   return screen.getByRole("status").textContent ?? "";
 }
 
-/** 勘定科目や口座を、一覧から押して選ぶ。 */
-function choose(account: string) {
-  fireEvent.click(screen.getByRole("button", { name: account }));
+/** 勘定科目や口座を、プルダウンから選ぶ。 */
+function choose(label: string, account: string) {
+  fireEvent.change(screen.getByLabelText(label), {
+    target: { value: account },
+  });
+}
+
+/** 支出の記入で選ぶ二つ。上から勘定科目、支払元。 */
+function chooseExpense(account: string, funding: string) {
+  choose("勘定科目", account);
+  choose("支払元", funding);
 }
 
 /** エディタで、そのファイルのテキストをそのまま読む。 */
@@ -225,8 +233,7 @@ describe("スマホで一件書く", () => {
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
     expect(screen.getByText("/new?step=details")).toBeTruthy();
-    choose("Expenses:Food");
-    choose("Assets:Cash");
+    chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     // 書けたら金額の段に戻り、どこに書いたかを知らせる
@@ -247,8 +254,8 @@ describe("スマホで一件書く", () => {
     press("2", "5", "0", "0", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    choose("Income:Salary");
-    choose("Assets:Bank");
+    choose("勘定科目", "Income:Salary");
+    choose("入金先", "Assets:Bank");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
@@ -268,9 +275,14 @@ describe("スマホで一件書く", () => {
     press("6", "3", "5", "0", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 選ぶのは口座だけ。費用の科目は出てこない
-    expect(screen.queryByRole("button", { name: "Expenses:Food" })).toBeNull();
-    choose("Assets:Cash");
+    // 選ぶのは口座だけ。支払元の欄は無く、費用の科目も挙がらない
+    expect(screen.queryByLabelText("支払元")).toBeNull();
+    expect(
+      [...screen.getByLabelText("勘定科目").querySelectorAll("option")].map(
+        (option) => option.textContent,
+      ),
+    ).not.toContain("Expenses:Food");
+    choose("勘定科目", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
@@ -286,22 +298,20 @@ describe("スマホで一件書く", () => {
 
     press("1", "2", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    choose("Expenses:Food");
-    choose("Assets:Cash");
+    chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
     // 二件目。金額を打ち直して、科目を選べばそのまま書ける
     press("8", "0", "0");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(
-      screen.getByRole("button", { name: "Assets:Cash" }).getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(
-      screen.getByRole("button", { name: "Expenses:Food" }).getAttribute("aria-pressed"),
-    ).toBe("false");
+    expect(screen.getByLabelText("支払元")).toHaveProperty(
+      "value",
+      "Assets:Cash",
+    );
+    expect(screen.getByLabelText("勘定科目")).toHaveProperty("value", "");
 
-    choose("Expenses:Food");
+    choose("勘定科目", "Expenses:Food");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
@@ -329,7 +339,7 @@ function fillDetailed(entry: {
   account: string;
   amount: string;
   funding: string;
-  narration?: string;
+  tags?: string;
 }) {
   fireEvent.change(screen.getByLabelText("勘定科目 1"), {
     target: { value: entry.account },
@@ -341,9 +351,9 @@ function fillDetailed(entry: {
   fireEvent.change(screen.getByLabelText("勘定科目 2"), {
     target: { value: entry.funding },
   });
-  if (entry.narration !== undefined) {
-    fireEvent.change(screen.getByLabelText("摘要"), {
-      target: { value: entry.narration },
+  if (entry.tags !== undefined) {
+    fireEvent.change(screen.getByLabelText("タグ"), {
+      target: { value: entry.tags },
     });
   }
 }
@@ -367,9 +377,10 @@ describe("簡易と詳細を行き来する", () => {
 
     // 選んでいた勘定科目も引き継がれている
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(
-      screen.getByRole("button", { name: "Expenses:Food" }).getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(screen.getByLabelText("勘定科目")).toHaveProperty(
+      "value",
+      "Expenses:Food",
+    );
   });
 
   it("簡易に置き場所の無い欄が打ってあれば、移る前に確かめる", async () => {
@@ -377,11 +388,12 @@ describe("簡易と詳細を行き来する", () => {
     await openEntry("/new?form=full");
     await screen.findByRole("tab", { name: "口座を開く" });
 
+    // タグは簡易には置き場所が無い (摘要や支払先は持っていける)
     fillDetailed({
       account: "Expenses:Food",
       amount: "1200",
       funding: "Assets:Cash",
-      narration: "食料品",
+      tags: "groceries",
     });
     fireEvent.click(screen.getByRole("button", { name: "- 簡易入力" }));
 
@@ -391,12 +403,12 @@ describe("簡易と詳細を行き来する", () => {
     // 詳細のままでいることもできる
     fireEvent.click(screen.getByRole("button", { name: "やめる" }));
     expect(detailedShown()).toBe(true);
-    expect(screen.getByLabelText("摘要")).toHaveProperty("value", "食料品");
+    expect(screen.getByLabelText("タグ")).toHaveProperty("value", "groceries");
 
     fireEvent.click(screen.getByRole("button", { name: "- 簡易入力" }));
     fireEvent.click(await screen.findByRole("button", { name: "切り替える" }));
 
-    // 摘要は落ちるが、金額と勘定科目は持っていける
+    // タグは落ちるが、金額と勘定科目は持っていける
     expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
     expect(amount()).toContain("1200");
   });
@@ -440,8 +452,7 @@ describe("金額の段でそのまま計算する", () => {
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
     expect(screen.getByText("1500")).toBeTruthy();
-    choose("Expenses:Food");
-    choose("Assets:Cash");
+    chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
@@ -478,13 +489,73 @@ describe("通貨を打ち替える", () => {
 
     press("1", "2");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    choose("Expenses:Food");
-    choose("Assets:Cash");
+    chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
     expect(await readInEditor("main.beancount")).toContain(
       "Expenses:Food                   12 USD",
     );
+  });
+});
+
+describe("詳細選択の段の並び", () => {
+  it("額・日付・支払先・摘要・勘定科目・支払元が、上から一行ずつ並ぶ", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    // 行の見出しを上から読む
+    const rows = [...document.querySelectorAll(".simple-fields > *")].map(
+      (row) => (row.firstChild?.textContent ?? "").trim(),
+    );
+    expect(rows).toEqual([
+      "金額",
+      "日付",
+      "支払先",
+      "摘要",
+      "勘定科目",
+      "支払元",
+    ]);
+    expect(screen.getByText("1200")).toBeTruthy();
+  });
+
+  it("摘要と支払先も、ここで書いて台帳に入る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("4", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    fireEvent.change(screen.getByLabelText("支払先"), {
+      target: { value: "スーパー" },
+    });
+    fireEvent.change(screen.getByLabelText("摘要"), {
+      target: { value: "食料品" },
+    });
+    chooseExpense("Expenses:Food", "Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      '* "スーパー" "食料品"',
+    );
+  });
+
+  it("この段からも詳細入力に移れる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 詳細入力" }));
+
+    expect(detailedShown()).toBe(true);
+    expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "1200");
   });
 });

@@ -186,9 +186,20 @@ describe("詳細から簡易へ戻す", () => {
     ).toBe(false);
   });
 
-  it("摘要・タグ・記号は簡易に置き場所が無いので落ちる", () => {
-    expect(simpleFrom({ ...expense, narration: "食料品" }, "JPY", roots).lost).toBe(true);
+  it("摘要は簡易にも欄があるので、そのまま持っていける", () => {
+    const { state, lost } = simpleFrom(
+      { ...expense, narration: "食料品" },
+      "JPY",
+      roots,
+    );
+
+    expect(lost).toBe(false);
+    expect(state.narration).toBe("食料品");
+  });
+
+  it("タグ・リンク・記号は簡易に置き場所が無いので落ちる", () => {
     expect(simpleFrom({ ...expense, tags: ["groceries"] }, "JPY", roots).lost).toBe(true);
+    expect(simpleFrom({ ...expense, links: ["receipt"] }, "JPY", roots).lost).toBe(true);
     expect(simpleFrom({ ...expense, flag: "#" }, "JPY", roots).lost).toBe(true);
   });
 

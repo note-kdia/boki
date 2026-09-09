@@ -44,6 +44,7 @@ export type SimpleState = {
   /** 支出なら支払元、収入なら入金先。残高では使わない。 */
   funding: string;
   payee: string;
+  narration: string;
 };
 
 export function emptySimple(date: string, currency: string): SimpleState {
@@ -56,6 +57,7 @@ export function emptySimple(date: string, currency: string): SimpleState {
     account: "",
     funding: "",
     payee: "",
+    narration: "",
   };
 }
 
@@ -80,7 +82,7 @@ export function simpleDraft(state: SimpleState): TransactionDraft | BalanceDraft
     date: state.date,
     flag: "*",
     payee: state.payee,
-    narration: "",
+    narration: state.narration,
     tags: [],
     links: [],
     postings: [
@@ -95,8 +97,8 @@ export function simpleDraft(state: SimpleState): TransactionDraft | BalanceDraft
  *
  * 簡易で表せる形は狭い (支出・収入の二明細と、残高の宣言) ので、写せない分が
  * 出る。何が落ちるかを人に訊いてから移れるように、写した状態と「落ちたものが
- * あるか」を一緒に返す。落ちるのは、記号 (`!` `#`)、摘要、タグ、リンク、三つ
- * 以上の明細、両側に打った金額、口座を開く・閉じる・残高調整といった種別。
+ * あるか」を一緒に返す。落ちるのは、記号 (`!` `#`)、タグ、リンク、三つ以上の
+ * 明細、両側に打った金額、口座を開く・閉じる・残高調整といった種別。
  *
  * 渡す通貨は既定で、打ってあればそちらを持っていく。
  *
@@ -141,13 +143,10 @@ function fromTransaction(
   empty: SimpleState,
   roots: AccountRoots,
 ): { state: SimpleState; lost: boolean } {
-  const state = { ...empty, payee: draft.payee };
+  const state = { ...empty, payee: draft.payee, narration: draft.narration };
   // 簡易には置き場所の無い欄。打ってあれば落ちる
   const dropped =
-    draft.flag !== "*" ||
-    draft.narration !== "" ||
-    draft.tags.length > 0 ||
-    draft.links.length > 0;
+    draft.flag !== "*" || draft.tags.length > 0 || draft.links.length > 0;
 
   if (draft.postings.length === 0) return { state, lost: dropped };
 

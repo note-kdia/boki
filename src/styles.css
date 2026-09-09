@@ -1588,56 +1588,14 @@ button.row-rest {
   font-size: 1.1rem;
 }
 
-/* 詳細選択の段。何を打ってきたかを頭に出し、下に選ぶものを並べる */
-.simple-recap {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.simple-recap .currency {
-  color: var(--muted);
-}
-
-.simple-recap .number {
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.simple-recap .direction {
-  margin-left: auto;
-  color: var(--muted);
-}
-
-.simple-choices + .simple-choices {
-  margin-top: 1rem;
-}
-
-.simple-choices-label {
-  margin: 0 0 0.4rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-/* 勘定科目は押して選ぶ。指で押せる大きさで折り返す */
-.simple-choices-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.simple-choices-list .toggle {
-  padding: 0.5rem 0.8rem;
-}
-
+/*
+ * 詳細選択の段。打ってきた額を頭に置き、決めるものを一行ずつ縦に並べる。
+ * 片手で上から順に埋められるように、一行に二つは置かない。
+ */
 .simple-fields {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 1.5rem;
+  flex-direction: column;
+  gap: 0.9rem;
 }
 
 .simple-fields label {
@@ -1648,8 +1606,40 @@ button.row-rest {
   font-size: 0.8rem;
 }
 
-.simple-fields .wide {
-  flex: 1;
+/* 欄そのものは、見出しより大きい字で幅いっぱいに */
+.simple-fields input,
+.simple-fields select,
+.simple-fields .suggest input {
+  width: 100%;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+/* 打ってきた額。ここでは読むだけで、直すのは金額の段に戻ってから */
+.simple-recap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.simple-recap .label,
+.simple-recap .currency {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.simple-recap .number {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.simple-recap .direction {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .simple-actions {

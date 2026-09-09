@@ -191,6 +191,8 @@ const en = {
       equals: "Calculate",
       /** 勘定科目の段から、金額の段へ戻る。 */
       back: "Back",
+      /** 勘定科目や口座を、まだ選んでいないとき。 */
+      unset: "Not chosen",
       /** 支出で金額が出ていく口座。 */
       from: "Paid from",
       /** 収入で金額が入る口座。 */
@@ -631,6 +633,7 @@ const ja: Messages = {
       next: "次へ",
       equals: "計算する",
       back: "戻る",
+      unset: "未選択",
       from: "支払元",
       into: "入金先",
       detailed: "+ 詳細入力",
