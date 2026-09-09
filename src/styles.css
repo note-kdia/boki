@@ -1845,6 +1845,10 @@ button.row-rest {
   /* 浅い行ほど手前。深い行が上って来ても、親の上には出ない。いちばん浅い行でも
      段の見出しより後ろ */
   z-index: calc(var(--z-sticky-head) - 1 - var(--depth));
+}
+
+/* 貼り付くので、地は透けない色で塗る (下を流れる行が透けないように) */
+.account-tree .has-children > button {
   background: var(--bg);
 }
 
@@ -1854,15 +1858,15 @@ button.row-rest {
   list-style: none;
 }
 
-/* 選べないものは斜体にする。字の色は同じにして、形だけで読み分ける */
-.account-tree .branch {
-  font-style: italic;
-}
-
-/* 台帳に無い中継ぎの節。通り道として置くだけで、押しても何も起きない */
+/*
+ * 台帳に無い中継ぎの節。通り道として置くだけで、押しても何も起きない。
+ * 字も地色も選べる行と同じで、違うのは右端の印が無いことだけ。
+ */
 .account-tree .branch {
   margin: 0;
   padding: 0.6rem 0.4rem;
+  /* 貼り付くので、地は透けない色で塗る (下を流れる行が透けないように) */
+  background: var(--bg);
 }
 
 .account-picker button {
@@ -1877,9 +1881,17 @@ button.row-rest {
   text-align: left;
 }
 
-/* いま選んでいるものは太く。押した先で何が変わるかが分かる */
-.account-picker button[aria-current="true"] {
-  font-weight: 600;
+/*
+ * 選べる行の右端に置く印。押すとその科目が決まる、ということをこれで出す。
+ * 中継ぎの節には付かないので、印の有無だけで選べるかどうかが読める。
+ */
+.account-picker button::after {
+  content: "›";
+  margin-left: auto;
+  padding: 0 0.4rem 0 0.5rem;
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
 }
 
 .account-picker button:active {
