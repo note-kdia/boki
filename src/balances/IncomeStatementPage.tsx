@@ -7,13 +7,9 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
-import {
-  amountsOf,
-  ForecastToggle,
-  StatementNotices,
-} from "./statementView";
+import { ForecastToggle, StatementNotices } from "./statementView";
 import { isoDate, monthRange } from "./monthRange";
-import { incomeStatement } from "./statement";
+import { amountsOf, incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
 
 /**
