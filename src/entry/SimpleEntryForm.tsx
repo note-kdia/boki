@@ -375,6 +375,17 @@ function LoadedSimpleForm({
         </>
       ) : (
         <div className="simple-details">
+          {/* 戻り道は画面の左上。並びには入れず、上のバーのすぐ下に浮かせる */}
+          <button
+            type="button"
+            className="simple-back"
+            aria-label={m.entry.simple.back}
+            // 同じところを往復しても履歴が積もらないようにする
+            onClick={() => onStep("amount", { replace: true })}
+          >
+            <BackIcon />
+          </button>
+
           <div className="entry-modes">
             <button
               type="button"
@@ -387,17 +398,13 @@ function LoadedSimpleForm({
 
           {/* 上から、打ってきたもの (額) と、この段で決めるものを一行ずつ */}
           <div className="simple-fields">
-            <p className="simple-recap">
-              <span className="label">{m.entry.amount}</span>
+            {/* 打ってきた額。金額の段と同じ見え方にして、同じものを見ていると
+                分かるようにする。ここでは読むだけで、直すのは戻ってから */}
+            <p className="simple-amount" aria-label={m.entry.amount}>
               <span className="currency">{form.currency}</span>
               <span className="number">
                 {showAmount(form.amount, options.thousandsSeparator)}
               </span>
-              {form.kind === "transaction" && (
-                <span className="direction">
-                  {m.entry.simple[form.direction]}
-                </span>
-              )}
             </p>
 
             <label>
@@ -464,14 +471,6 @@ function LoadedSimpleForm({
           <div className="simple-actions">
             <button
               type="button"
-              className="simple-back"
-              // 同じところを往復しても履歴が積もらないようにする
-              onClick={() => onStep("amount", { replace: true })}
-            >
-              {m.entry.simple.back}
-            </button>
-            <button
-              type="button"
               className="simple-next"
               disabled={!ready || saving}
               onClick={() => void submit()}
@@ -484,6 +483,26 @@ function LoadedSimpleForm({
         </div>
       )}
     </div>
+  );
+}
+
+/** 金額の段へ戻る印。絵文字は環境で絵が変わるので使わない (`SyncBar` と同じ)。 */
+function BackIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M13 8H3" />
+      <path d="M7 3.5 2.5 8 7 12.5" />
+    </svg>
   );
 }
 

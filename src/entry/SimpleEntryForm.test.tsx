@@ -508,19 +508,14 @@ describe("詳細選択の段の並び", () => {
     press("1", "2", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 行の見出しを上から読む
-    const rows = [...document.querySelectorAll(".simple-fields > *")].map(
-      (row) => (row.firstChild?.textContent ?? "").trim(),
-    );
-    expect(rows).toEqual([
-      "金額",
-      "日付",
-      "支払先",
-      "摘要",
-      "勘定科目",
-      "支払元",
-    ]);
-    expect(screen.getByText("1200")).toBeTruthy();
+    // 頭に打ってきた額、その下に決めるものの見出しが上から並ぶ
+    const [shown, ...rows] = [
+      ...document.querySelectorAll(".simple-fields > *"),
+    ];
+    expect(shown.textContent).toContain("1200");
+    expect(
+      rows.map((row) => (row.firstChild?.textContent ?? "").trim()),
+    ).toEqual(["日付", "支払先", "摘要", "勘定科目", "支払元"]);
   });
 
   it("摘要と支払先も、ここで書いて台帳に入る", async () => {
