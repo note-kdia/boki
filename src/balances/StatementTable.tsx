@@ -20,9 +20,9 @@ import type { StatementSection } from "./statement";
  * 行から明細へ降りる先は画面ごとに違う (期間を持つ画面と、時点だけの画面が
  * ある) ので、リンクの組み立ては呼ぶ側から渡してもらう。
  *
- * 見込みを含めて見るときは、実績の数字はそのままに、これから足される分を
- * 括弧書きで下に添える (`(+ 20,000)`)。実績と入れ替えてしまうと、いくら使って
- * いくら残っているのかが読めなくなる。
+ * 見込みを含めて見るときは、上の行が予測 (実績 + これから出ていく分) で、その
+ * うちまだ先の分を括弧書きで下に添える (`(20,000)`)。予測だけでは、いくらが
+ * 済んでいていくらがこれからなのかが読めなくなる。
  */
 
 export function StatementTable({
@@ -38,7 +38,7 @@ export function StatementTable({
   /** 桁区切り。台帳の `commodity_format` から決まる。 */
   separator: string;
   journalLink(account: string): string;
-  /** その勘定科目に、これから足される分。無ければ空。 */
+  /** その勘定科目の予測のうち、これから出ていく分。無ければ空。 */
   forecast?: (account: string) => readonly AmountValue[];
 }) {
   const m = useMessages();
@@ -97,7 +97,7 @@ export function NetRow({
 }: {
   label: string;
   units: readonly AmountValue[];
-  /** 締めの一行に、これから足される分。 */
+  /** 締めの一行の予測のうち、これから動く分。 */
   forecast?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
@@ -126,7 +126,7 @@ export function Units({
   separator,
 }: {
   units: readonly AmountValue[];
-  /** 実績の下に括弧書きで添える、これから足される分。 */
+  /** 上の数字の内訳として括弧書きで添える、これから動く分。 */
   forecast?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
@@ -143,7 +143,7 @@ export function Units({
         ))}
         {forecast.filter(isMain).map((amount) => (
           <span key={amount.currency} className="line forecast">
-            {signed(amount.number, separator)}
+            {bracketed(amount.number, separator)}
           </span>
         ))}
       </span>
@@ -155,7 +155,7 @@ export function Units({
         ))}
         {forecast.filter((amount) => !isMain(amount)).map((amount) => (
           <span key={amount.currency} className="line forecast">
-            {signed(amount.number, separator)} {amount.currency}
+            {bracketed(amount.number, separator)} {amount.currency}
           </span>
         ))}
       </span>
@@ -163,9 +163,7 @@ export function Units({
   );
 }
 
-/** これから足される分。符号を明に出し、実績と見分けられるよう括弧に入れる。 */
-function signed(number: string, separator: string): string {
-  const negative = number.startsWith("-");
-  const size = groupDigits(negative ? number.slice(1) : number, separator);
-  return `(${negative ? "-" : "+"} ${size})`;
+/** 内訳として添える分。上の数字と見分けられるよう括弧に入れる。 */
+function bracketed(number: string, separator: string): string {
+  return `(${groupDigits(number, separator)})`;
 }

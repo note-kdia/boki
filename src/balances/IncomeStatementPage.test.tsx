@@ -89,7 +89,7 @@ function columnHeads(): { main: string; other: string }[] {
   }));
 }
 
-/** その口座の行に添えられた、これから足される分。 */
+/** その口座の行に添えられた、予測のうちこれから動く分。 */
 function forecastOf(account: string): string {
   const row = [...document.querySelectorAll(".tree-row")].find(
     (each) => each.querySelector(".cell-main")?.textContent === account,
@@ -163,11 +163,11 @@ describe("これから出ていくもの (予測)", () => {
 
     includeForecast();
 
-    // 実績は 0 のまま。これから出ていく分を括弧書きで下に添える
+    // 実績はまだ無いので、予測はまるごとこれから出ていく分
     await waitFor(async () => {
-      expect(await listedRows()).toContain("Rent 0");
+      expect(await listedRows()).toContain("Rent 85000");
     });
-    expect(forecastOf("Rent")).toBe("(+ 85000)");
+    expect(forecastOf("Rent")).toBe("(85000)");
   });
 
   it("枠を使った分は、予測に二重に立たない", async () => {
@@ -178,9 +178,9 @@ describe("これから出ていくもの (予測)", () => {
 
     includeForecast();
 
-    // 使った 1 万はそのまま。足されるのは残りの 2 万で、3 万にはならない
-    await waitFor(() => expect(forecastOf("Food")).toBe("(+ 20000)"));
-    expect(await listedRows()).toContain("Food 10000");
+    // 予測は 3 万 (4 万にはならない)。うち、これから出ていくのは残りの 2 万
+    await waitFor(() => expect(forecastOf("Food")).toBe("(20000)"));
+    expect(await listedRows()).toContain("Food 30000");
   });
 
   it("過ぎた見込みは予測に立たない", async () => {

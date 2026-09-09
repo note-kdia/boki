@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { readExpectations } from "../plan/expectations";
-import { plannedAccounts, remainingRows } from "../plan/projection";
+import { projectedRows, remainingRows } from "../plan/projection";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
@@ -32,8 +32,9 @@ import { useStatementRows } from "./useStatementRows";
  * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、これから
  * 出ていくのは残りの 2 万で、予測は 4 万ではなく 3 万。
  *
- * 数字は入れ替えず、実績の下に `(+ 20,000)` と添える。いくら使っていくら残って
- * いるのかを、同じ行で読めるようにするため。
+ * 上の行はその予測そのもの (実績 + 使い残し) で、そのうちこれから出ていく分を
+ * 下に `(20,000)` と添える。いくら見込んでいて、そのうちいくらがまだ先なのかを
+ * 同じ行で読めるようにするため。
  */
 
 /** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
@@ -93,9 +94,9 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
   const statement =
     rows === undefined
       ? undefined
-      : // 計画だけがある勘定科目にも行を立てる。来月の家賃は実績がまだ無い
-        incomeStatement([...rows, ...plannedAccounts(remaining, rows)], roots);
-  // 足される分も同じ計算書として組む。符号も部分木の合計も、実績と同じ扱いになる
+      : // 計画だけがある勘定科目にも行が立つ。来月の家賃は実績がまだ無い
+        incomeStatement(projectedRows(rows, remaining), roots);
+  // 内訳も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
   const forecast =
     remaining.length === 0 ? undefined : incomeStatement(remaining, roots);
 

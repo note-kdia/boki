@@ -164,25 +164,25 @@ function rangeOf(expectation: Expectation): DateRange {
 }
 
 /**
- * 計画だけがあって実績の無い勘定科目を、金額 0 の行として足す。
+ * 実績に、これから足される分を足した行。
  *
- * 計算書の行は実績から作るので、これが無いと来月の家賃を書いてあっても行が
- * 立たず、予測の桁ごと出てこない。実績のある勘定科目には足さない。勘定科目
- * ツリーは同じ勘定科目の行を後から上書きするので、足すと実績が消える。
+ * 計算書の行は勘定科目ごとに一つなので、ここで合算しておく (勘定科目ツリーは
+ * 同じ勘定科目の行を後から上書きするので、並べて渡すと実績が消える)。計画だけ
+ * があって実績の無い勘定科目 — 来月の家賃 — も、これで行が立つ。
  */
-export function plannedAccounts(
-  planned: readonly AccountAmounts[],
+export function projectedRows(
   actuals: readonly AccountAmounts[],
+  remaining: readonly AccountAmounts[],
 ): AccountAmounts[] {
-  return planned
-    .filter((row) => !actuals.some((each) => each.account === row.account))
-    .map(({ account, amounts }) => ({
-      account,
-      amounts: amounts.map(({ number, currency }) => ({
-        number: (0).toFixed(scaleOf(number)),
-        currency,
-      })),
-    }));
+  const rows = new Map<string, AmountValue[]>();
+  for (const row of [...actuals, ...remaining]) {
+    rows.set(row.account, [...(rows.get(row.account) ?? []), ...row.amounts]);
+  }
+
+  return [...rows].map(([account, amounts]) => ({
+    account,
+    amounts: sumByCurrency(amounts),
+  }));
 }
 
 /**
