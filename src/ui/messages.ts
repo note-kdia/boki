@@ -176,6 +176,33 @@ const en = {
     currencies: "Currencies",
     source: "Padded from",
     removePosting: "Remove this posting",
+    /**
+     * 簡易の記入。金額を先に打ち、次にどこからどこへかを選ぶ。狭い画面では
+     * こちらから始まる。
+     */
+    simple: {
+      /** 取引の向き。読み上げのための、二つのボタンをまとめる名前。 */
+      direction: "Direction",
+      expense: "Expense",
+      income: "Income",
+      /** 金額を打ち終えて、勘定科目を選ぶ段へ。 */
+      next: "Next",
+      /** 勘定科目の段から、金額の段へ戻る。 */
+      back: "Back",
+      /** 支出で金額が出ていく口座。 */
+      from: "Paid from",
+      /** 収入で金額が入る口座。 */
+      into: "Received into",
+      /** 詳細のフォームに移る。打ったものは持っていく。 */
+      detailed: "+ Detailed entry",
+      /** 詳細のフォームから簡易に戻る。 */
+      simple: "- Simple entry",
+      /** 簡易では持てない欄が打ってあるとき、移る前に確かめる。 */
+      lost: "Some of what you entered cannot be kept in the simple form. Switch anyway?",
+      switchAnyway: "Switch",
+      keepDetailed: "Cancel",
+      backspace: "Backspace",
+    },
     /** どの画面からでも記入を開く、行き先の脇のボタン。 */
     add: "Add an entry",
     close: "Close",
@@ -593,6 +620,21 @@ const ja: Messages = {
     currencies: "通貨",
     source: "補填元",
     removePosting: "この明細を消す",
+    simple: {
+      direction: "向き",
+      expense: "支出",
+      income: "収入",
+      next: "次へ",
+      back: "戻る",
+      from: "支払元",
+      into: "入金先",
+      detailed: "+ 詳細入力",
+      simple: "- 簡易入力",
+      lost: "簡易モードで失われる項目が入力されています。切り替えますか？",
+      switchAnyway: "切り替える",
+      keepDetailed: "やめる",
+      backspace: "一字消す",
+    },
     add: "記入を追加",
     close: "閉じる",
     file: "書き込み先",

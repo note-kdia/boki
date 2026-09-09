@@ -1439,12 +1439,209 @@ button.row-rest {
 }
 
 /* 種別のタブ。下線でいまの種別を示し、押せる場所は文字の幅より広く取る */
+/*
+ * 簡易の記入 (狭い画面の既定)。金額をいちばん大きく出し、テンキーを下に置く。
+ * 端末を片手で持ったまま、打つところと次に押すところが動かないようにする。
+ */
+.simple-entry {
+  /* 広い画面で `?form=simple` を開いたときに、間延びさせない */
+  max-width: 24rem;
+}
+
+.simple-direction {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.simple-direction .toggle {
+  flex: 1;
+}
+
+/* 打った金額。読みは通貨・数字の順で、消すボタンだけ右端に置く */
+.simple-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.simple-amount .currency {
+  color: var(--muted);
+}
+
+.simple-amount .number {
+  flex: 1;
+  text-align: right;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.keypad-backspace {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.keypad button {
+  /* 指で押す大きさ。字も画面の他より大きくする */
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.25rem;
+}
+
+.keypad button:active {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/* 詳細選択の段。何を打ってきたかを頭に出し、下に選ぶものを並べる */
+.simple-recap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.simple-recap .currency {
+  color: var(--muted);
+}
+
+.simple-recap .number {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.simple-recap .direction {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.simple-choices + .simple-choices {
+  margin-top: 1rem;
+}
+
+.simple-choices-label {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 勘定科目は押して選ぶ。指で押せる大きさで折り返す */
+.simple-choices-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.simple-choices-list .toggle {
+  padding: 0.5rem 0.8rem;
+}
+
+.simple-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.simple-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.simple-fields .wide {
+  flex: 1;
+}
+
+.simple-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* 金額の段には次へしか無い。左端に寄せず、詳細選択の段と同じ位置に置く */
+.simple-actions > :only-child {
+  margin-left: auto;
+}
+
+/* 金額の段に戻る。保存より控えめにして、いつもの道と取り違えないようにする */
+.simple-back {
+  padding: 0.6rem 0.8rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+}
+
+.simple-next {
+  padding: 0.6rem 1.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.simple-next:disabled {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--muted);
+}
+
+/* 簡易と詳細を行き来するリンクの行。種別の上に、右に寄せて詰めて置く */
+.entry-modes {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.2rem;
+}
+
 .entry-kind {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
   margin-bottom: 2rem;
   border-bottom: 1px solid var(--line);
+}
+
+/* 記入の中身ではなく、その見え方を替えるものなので、小さく薄い字だけにする */
+.mode-switch {
+  padding: 0 0.2rem;
+  border: none;
+  background: none;
+  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.mode-switch:hover {
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 .entry-kind [role="tab"] {

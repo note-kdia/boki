@@ -1,0 +1,382 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+
+import { App } from "../App";
+import { LedgerProvider } from "../ledger/LedgerProvider";
+import type { FileMap } from "../ledger/rustledger";
+import { openTestLedger } from "../test/ledgerHarness";
+import { narrowScreen, wideScreen } from "../test/viewport";
+
+/**
+ * スマホの記入。金額を先に打ち、あとで勘定科目を選ぶ。
+ *
+ * 端末を片手で持って店先で打つときに分かっているのは金額なので、それを最初に、
+ * テンキーで打つ。詳細のフォーム (PC と同じもの) にはいつでも移れて、打った
+ * 金額はそのまま持っていく。
+ */
+
+const LEDGER: FileMap = {
+  "main.beancount": `option "title" "家計簿"
+option "operating_currency" "JPY"
+
+1999-01-01 custom "boki-option" "language" "ja"
+
+2026-01-01 open Assets:Cash JPY
+2026-01-01 open Assets:Bank JPY
+2026-01-01 open Expenses:Food JPY
+2026-01-01 open Income:Salary JPY
+
+2026-01-05 * "食堂" "昼食"
+  Expenses:Food   800 JPY
+  Assets:Cash
+`,
+};
+
+/** いまの URL。記入がどちらの方式で開いているかは、ここに出る。 */
+function CurrentUrl() {
+  const location = useLocation();
+  return <p>{`${location.pathname}${location.search}`}</p>;
+}
+
+async function openEntry(entry: string | { pathname: string; state: unknown } = "/new") {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <LedgerProvider
+        open={() => openTestLedger({ files: LEDGER, entryPoint: "main.beancount" })}
+      >
+        <App />
+        <CurrentUrl />
+      </LedgerProvider>
+    </MemoryRouter>,
+  );
+  await screen.findByRole("link", { name: "仕訳帳" });
+}
+
+/** テンキーを順に押す。 */
+function press(...keys: string[]) {
+  for (const key of keys) {
+    fireEvent.click(screen.getByRole("button", { name: key }));
+  }
+}
+
+/** いま出ている金額。 */
+function amount(): string {
+  return screen.getByRole("status").textContent ?? "";
+}
+
+/** 勘定科目や口座を、一覧から押して選ぶ。 */
+function choose(account: string) {
+  fireEvent.click(screen.getByRole("button", { name: account }));
+}
+
+/** エディタで、そのファイルのテキストをそのまま読む。 */
+async function readInEditor(path: string): Promise<string> {
+  fireEvent.click(screen.getByRole("link", { name: "エディタ" }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(path) }));
+  return document.querySelector(".cm-content")?.textContent ?? "";
+}
+
+/** 詳細のフォームが出ているか。簡易には無い種別で見分ける。 */
+function detailedShown(): boolean {
+  return screen.queryByRole("tab", { name: "口座を開く" }) !== null;
+}
+
+describe("どちらの記入で始まるか", () => {
+  it("スマホでは、金額のテンキーから始まる", async () => {
+    narrowScreen();
+    await openEntry();
+
+    expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
+    expect(detailedShown()).toBe(false);
+  });
+
+  it("広い画面では、今までどおり詳細のフォームが出る", async () => {
+    wideScreen();
+    await openEntry();
+
+    expect(await screen.findByRole("tab", { name: "口座を開く" })).toBeTruthy();
+  });
+
+  it("URL で指した方式が、画面の広さより勝つ", async () => {
+    narrowScreen();
+    await openEntry("/new?form=full");
+
+    expect(await screen.findByRole("tab", { name: "口座を開く" })).toBeTruthy();
+  });
+
+  it("取り込みから来た一行は、スマホでも詳細で開く (簡易では表せない)", async () => {
+    narrowScreen();
+    // 取り込み画面が明細一行を持たせて記入へ送るのと同じ道
+    await openEntry({
+      pathname: "/new",
+      state: {
+        draft: {
+          type: "transaction",
+          date: "2026-02-01",
+          flag: "*",
+          payee: "スーパー",
+          narration: "食料品",
+          tags: [],
+          links: [],
+          postings: [
+            { account: "Expenses:Food", amount: "1200", currency: "JPY" },
+            { account: "", amount: "", currency: "" },
+          ],
+        },
+      },
+    });
+
+    expect(await screen.findByRole("tab", { name: "口座を開く" })).toBeTruthy();
+    expect(screen.getByLabelText("支払先")).toHaveProperty("value", "スーパー");
+  });
+});
+
+describe("金額を打つ", () => {
+  it("押した順に金額になる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+
+    expect(amount()).toContain("1200");
+    expect(amount()).toContain("JPY");
+  });
+
+  it("打つまでは次に進めない", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    expect(screen.getByRole("button", { name: "次へ" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    press("5", "0", "0");
+
+    expect(screen.getByRole("button", { name: "次へ" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
+  it("支出と収入を選べる。既定は支出", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    expect(
+      screen.getByRole("button", { name: "支出" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "収入" }));
+
+    expect(
+      screen.getByRole("button", { name: "収入" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+});
+
+describe("詳細のフォームに移る", () => {
+  it("打った金額を持ったまま移り、URL も詳細になる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "+ 詳細入力" }));
+
+    expect(detailedShown()).toBe(true);
+    expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "1200");
+    expect(screen.getByText("/new?form=full")).toBeTruthy();
+  });
+});
+
+describe("スマホで一件書く", () => {
+  it("金額を打ち、科目と支払元を選んで保存すると、台帳にその取引が入る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    expect(screen.getByText("/new?step=details")).toBeTruthy();
+    choose("Expenses:Food");
+    choose("Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    // 書けたら金額の段に戻り、どこに書いたかを知らせる
+    expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "Expenses:Food                 1200 JPY",
+    );
+  });
+
+  it("収入では、選んだ入金先に金額が立つ", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    fireEvent.click(screen.getByRole("button", { name: "収入" }));
+    press("2", "5", "0", "0", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    choose("Income:Salary");
+    choose("Assets:Bank");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    const text = await readInEditor("main.beancount");
+    expect(text).toContain("Assets:Bank                 250000 JPY");
+    expect(text).toContain("Income:Salary");
+  });
+
+  it("残高では、向きも支払元も訊かれない", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    fireEvent.click(screen.getByRole("tab", { name: "残高" }));
+    expect(screen.queryByRole("button", { name: "支出" })).toBeNull();
+
+    press("6", "3", "5", "0", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    // 選ぶのは口座だけ。費用の科目は出てこない
+    expect(screen.queryByRole("button", { name: "Expenses:Food" })).toBeNull();
+    choose("Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "balance Assets:Cash 635000 JPY",
+    );
+  });
+
+  it("続けて打つとき、支払元は選び直さずに済む (金額と科目だけ空く)", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    choose("Expenses:Food");
+    choose("Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    // 二件目。金額を打ち直して、科目を選べばそのまま書ける
+    press("8", "0", "0");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    expect(
+      screen.getByRole("button", { name: "Assets:Cash" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "Expenses:Food" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+
+    choose("Expenses:Food");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "Expenses:Food                  800 JPY",
+    );
+  });
+
+  it("戻ると、打った金額はそのまま残っている", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
+
+    expect(amount()).toContain("1200");
+    expect(screen.getByText("/new")).toBeTruthy();
+  });
+});
+
+/** 詳細のフォームで、取引の欄を埋める。 */
+function fillDetailed(entry: {
+  account: string;
+  amount: string;
+  funding: string;
+  narration?: string;
+}) {
+  fireEvent.change(screen.getByLabelText("勘定科目 1"), {
+    target: { value: entry.account },
+  });
+  fireEvent.change(screen.getByLabelText("金額 1"), {
+    target: { value: entry.amount },
+  });
+  fireEvent.change(screen.getByLabelText("通貨 1"), { target: { value: "JPY" } });
+  fireEvent.change(screen.getByLabelText("勘定科目 2"), {
+    target: { value: entry.funding },
+  });
+  if (entry.narration !== undefined) {
+    fireEvent.change(screen.getByLabelText("摘要"), {
+      target: { value: entry.narration },
+    });
+  }
+}
+
+describe("簡易と詳細を行き来する", () => {
+  it("落ちるものが無ければ、そのまま簡易に戻る", async () => {
+    wideScreen();
+    await openEntry("/new?form=full");
+    await screen.findByRole("tab", { name: "口座を開く" });
+
+    fillDetailed({
+      account: "Expenses:Food",
+      amount: "1200",
+      funding: "Assets:Cash",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "- 簡易入力" }));
+
+    expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
+    expect(amount()).toContain("1200");
+    expect(screen.getByText("/new?form=simple")).toBeTruthy();
+
+    // 選んでいた勘定科目も引き継がれている
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    expect(
+      screen.getByRole("button", { name: "Expenses:Food" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("簡易に置き場所の無い欄が打ってあれば、移る前に確かめる", async () => {
+    wideScreen();
+    await openEntry("/new?form=full");
+    await screen.findByRole("tab", { name: "口座を開く" });
+
+    fillDetailed({
+      account: "Expenses:Food",
+      amount: "1200",
+      funding: "Assets:Cash",
+      narration: "食料品",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "- 簡易入力" }));
+
+    await screen.findByText(
+      "簡易モードで失われる項目が入力されています。切り替えますか？",
+    );
+    // 詳細のままでいることもできる
+    fireEvent.click(screen.getByRole("button", { name: "やめる" }));
+    expect(detailedShown()).toBe(true);
+    expect(screen.getByLabelText("摘要")).toHaveProperty("value", "食料品");
+
+    fireEvent.click(screen.getByRole("button", { name: "- 簡易入力" }));
+    fireEvent.click(await screen.findByRole("button", { name: "切り替える" }));
+
+    // 摘要は落ちるが、金額と勘定科目は持っていける
+    expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
+    expect(amount()).toContain("1200");
+  });
+});

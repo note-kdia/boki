@@ -18,9 +18,11 @@ import {
   type BalanceDraft,
   type TransactionDraft,
 } from "./draft";
+import { simpleFrom, type SimpleState } from "./simpleDraft";
+import { SimpleSwitchDialog } from "./SimpleSwitchDialog";
 import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
-import { chooseTarget } from "./target";
+import { chooseTarget, TARGET_KEY } from "./target";
 
 /**
  * 台帳に一件書き足すフォーム。
@@ -57,9 +59,6 @@ export type EntrySaved = {
   before: string;
   after: string;
 };
-
-/** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
-const TARGET_KEY = "boki.entry.target";
 
 /** 連続入力にしてあるか。書き込み先と同じく、閲覧者の都合として覚えておく。 */
 const KEEP_KEY = "boki.entry.keep";
@@ -353,7 +352,7 @@ type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
  * まま残ってしまう。待つ側と欄を持つ側を分けて、初期値の要る側が台帳の
  * 揃ったあとにだけ現れるようにする。
  */
-export function EntryForm({ seed, onSaved }: EntryFormProps) {
+export function EntryForm({ seed, onSaved, onSimple }: EntryFormProps) {
   const { state } = useLedger();
   const m = useMessages();
 
@@ -364,11 +363,26 @@ export function EntryForm({ seed, onSaved }: EntryFormProps) {
     return <p className="notice error">{state.message}</p>;
   }
 
-  return <LoadedEntryForm ledger={state} seed={seed} onSaved={onSaved} />;
+  return (
+    <LoadedEntryForm
+      ledger={state}
+      seed={seed}
+      onSaved={onSaved}
+      onSimple={onSimple}
+    />
+  );
 }
 
 type EntryFormProps = {
   seed?: EntrySeed;
+  /**
+   * 簡易の記入に戻る。渡されたときだけ、種別の右肩に行き来のリンクを出す
+   * (記入の画面だけ。窓や仕訳帳の頭に置いたフォームには URL が無い)。
+   *
+   * 打ってあるものを写した簡易の状態を渡す。写せない欄があるときは、移る前に
+   * 確かめてから呼ぶ。
+   */
+  onSimple?(state: SimpleState): void;
   /**
    * 一件書けたときの知らせ。フォームはいつもどおり次の一件に備えるので、そこで
    * 終わりにするか (窓を閉じる、別の画面へ移る) は置いた側が決める。連続入力に
@@ -381,6 +395,7 @@ function LoadedEntryForm({
   ledger,
   seed,
   onSaved,
+  onSimple,
 }: EntryFormProps & { ledger: ReadyLedger }) {
   const { check, save } = useLedger();
   const { options } = useBokiOptions();
@@ -427,6 +442,8 @@ function LoadedEntryForm({
   >(undefined);
   // 保存を取り消したときに戻す、保存する直前の欄の内容
   const [saved, setSaved] = useState<FormState | undefined>(undefined);
+  // 簡易に戻ると落ちるものがあるとき、確かめてから渡す状態
+  const [switching, setSwitching] = useState<SimpleState | undefined>(undefined);
 
   const target = chooseTarget(candidates, {
     chosen,
@@ -618,6 +635,27 @@ function LoadedEntryForm({
         void submit();
       }}
     >
+
+      <div className="entry-modes">
+        {onSimple && (
+          <button
+            type="button"
+            className="mode-switch"
+            onClick={() => {
+              const { state, lost } = simpleFrom(
+                toDraft(form),
+                suggestions.currencies[0] ?? "",
+                roots,
+              );
+              // 落ちるものがあるときだけ訊く。無ければそのまま移る
+              if (lost) setSwitching(state);
+              else onSimple(state);
+            }}
+          >
+            {m.entry.simple.simple}
+          </button>
+        )}
+      </div>
 
       <div
         className="entry-kind"
@@ -939,6 +977,16 @@ function LoadedEntryForm({
           m={m}
           onCancel={undo && (() => void cancelSaved(undo))}
           disabled={saving}
+        />
+      )}
+
+      {switching && (
+        <SimpleSwitchDialog
+          onCancel={() => setSwitching(undefined)}
+          onConfirm={() => {
+            setSwitching(undefined);
+            onSimple?.(switching);
+          }}
         />
       )}
     </form>

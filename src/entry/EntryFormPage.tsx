@@ -1,29 +1,91 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { DirectiveJson } from "../ledger/rustledger";
+import { useNarrowScreen } from "../ui/useNarrowScreen";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { EntryForm } from "./EntryForm";
+import { SimpleEntryForm } from "./SimpleEntryForm";
+import type { SimpleState } from "./simpleDraft";
 
 /**
  * 台帳に一件書き足す画面。
  *
- * 欄を並べるのは `EntryForm` の仕事で、この画面は履歴から渡ってきたもの
- * (仕訳帳からの複製、取り込み画面からの一行) をフォームに渡し、書けたあとの
- * 行き先を決めるだけにする。
+ * 欄を並べるのは `EntryForm` (詳細) と `SimpleEntryForm` (簡易) の仕事で、この
+ * 画面はどちらを出すかを決め、履歴から渡ってきたもの (仕訳帳からの複製、取り
+ * 込み画面からの一行) をフォームに渡し、書けたあとの行き先を決めるだけにする。
+ *
+ * どちらで始めるかは URL が決める (`?form=simple` / `?form=full`)。指していない
+ * ときだけ画面の広さで決め、柱が畳まれる狭さなら簡易から始める。判定が外れても
+ * 種別の右肩のリンクで行き来できるし、URL を人に渡したときはその通りに開く。
+ *
+ * 簡易の段 (金額 → 詳細選択) も URL に持つ (`?step=details`)。端末の戻る操作で
+ * 一つ前の段に戻れるようにするため。
+ *
+ * 打ちかけの値は URL に載せない。共有しても意味が無いうえ、打つたびに履歴が
+ * 積もる。値はフォームが持ったままで、段を移っても同じ部品が出続ける。簡易から
+ * 詳細へ移るときだけ、draft にしてこの画面が預かる。
+ *
+ * 複製や取り込みから来たときは、いつも詳細で開く。渡ってくる記入 (明細が三つ、
+ * 残高の宣言) は簡易では表せないため。
  */
 
 export function EntryFormPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const narrow = useNarrowScreen();
 
   const fromImport = carriedDraft(location.state);
+  const duplicate = duplicated(location.state);
+  // 簡易から詳細へ移るときに持っていく、打ちかけの記入
+  const [carried, setCarried] = useState<
+    TransactionDraft | BalanceDraft | undefined
+  >(undefined);
+  // 詳細から簡易へ戻るときに持っていく、写した状態
+  const [carriedSimple, setCarriedSimple] = useState<SimpleState | undefined>(
+    undefined,
+  );
+
+  const chosen = params.get("form");
+  const simple =
+    chosen === "simple" ||
+    (chosen !== "full" &&
+      fromImport === undefined &&
+      duplicate === undefined &&
+      narrow);
+
+  if (simple) {
+    return (
+      <SimpleEntryForm
+        initial={carriedSimple}
+        step={params.get("step") === "details" ? "details" : "amount"}
+        onStep={(step, { replace = false } = {}) => {
+          const next = new URLSearchParams(params);
+          if (step === "details") next.set("step", "details");
+          else next.delete("step");
+          setParams(next, { replace });
+        }}
+        onDetailed={(draft) => {
+          setCarried(draft);
+          // 行き来はリンクでできるので、履歴には積まない
+          setParams({ form: "full" }, { replace: true });
+        }}
+      />
+    );
+  }
 
   return (
     <EntryForm
       seed={{
-        duplicate: duplicated(location.state),
-        draft: fromImport,
+        duplicate,
+        // 簡易から戻ってきた分が新しい。取り込みの一行はその元になっている
+        draft: carried ?? fromImport,
         file: carriedFile(location.state),
+      }}
+      onSimple={(state) => {
+        setCarriedSimple(state);
+        setParams({ form: "simple" }, { replace: true });
       }}
       onSaved={(saved) => {
         // 取り込みから来た一件は、書いたら取り込み画面へ返す。次にすることは

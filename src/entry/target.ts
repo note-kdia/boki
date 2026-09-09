@@ -5,6 +5,9 @@
  * いないファイルに書くと、保存はできるのに仕訳帳に出てこない。
  */
 
+/** 前回選んだ書き込み先。閲覧者の状態なので台帳には書かない。 */
+export const TARGET_KEY = "boki.entry.target";
+
 export type TargetChoice = {
   /** その場で選んだファイル。選んでいなければ空。 */
   chosen?: string;
