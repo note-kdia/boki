@@ -1458,56 +1458,134 @@ button.row-rest {
   flex: 1;
 }
 
-/* 打った金額。読みは通貨・数字の順で、消すボタンだけ右端に置く */
+/*
+ * 打った金額。左に通貨、右に数字を大きく。画面でいちばん大きい字にして、
+ * 打っているものが目の端でも読めるようにする。
+ */
 .simple-amount {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
+  /* 通貨・数字・消す印の三桁。消す印の桁は、印が出ていなくても空けておく
+     (打ち始めた拍子に数字の右端が動かないように) */
+  display: grid;
+  grid-template-columns: auto 1fr 1.25rem;
+  align-items: center;
+  column-gap: 0.6rem;
+  padding: 1.2rem 0.4rem;
   border-bottom: 1px solid var(--line);
 }
 
+/* 通貨は押すと打ち替えられるので、字だけでもボタンだと分かる形にする */
 .simple-amount .currency {
-  color: var(--muted);
-}
-
-.simple-amount .number {
-  flex: 1;
-  text-align: right;
-  font-size: 2rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.keypad-backspace {
-  padding: 0.4rem 0.6rem;
+  padding: 0.2rem 0.4rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--bg);
-  color: var(--fg);
+  color: var(--muted);
   font: inherit;
+  font-size: 0.8rem;
 }
 
-.keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-  margin-top: 1rem;
+.simple-amount .suggest input {
+  width: 5rem;
+  font-size: 0.9rem;
 }
 
-.keypad button {
-  /* 指で押す大きさ。字も画面の他より大きくする */
-  min-height: 3rem;
+.simple-amount .number {
+  grid-column: 2;
+  text-align: right;
+  font-size: 2.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* 打った金額をまとめて消す。数字のすぐ右に、印だけの小さな丸で置く */
+.simple-clear {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 50%;
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 1.25rem;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+/*
+ * テンキー。枠は引かず、字だけを大きく並べる。押す場所は一つ分の升目
+ * そのものなので、線で囲わなくても外さない。
+ */
+.keypad {
+  display: grid;
+  /* 左の三列が数字、右の一列が四則演算 */
+  grid-template-columns: repeat(3, 1fr) 3.5rem;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+}
+
+.keypad button {
+  /* 指で押す大きさ */
+  min-height: 3.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.5rem;
 }
 
 .keypad button:active {
   background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/*
+ * 四則演算。買ったものを足す、割り勘で割る、といった計算を記入の手前で
+ * 済ませる。数字と間違えないよう、丸くして地色を敷く。
+ */
+.keypad .keypad-operator {
+  justify-self: center;
+  width: 2.8rem;
+  min-height: 2.8rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.keypad .keypad-operator:active {
+  background: color-mix(in srgb, var(--fg) 20%, transparent);
+}
+
+/* 打ち終わりの行。真ん中に次へ、右端に一字消す */
+.keypad-actions {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.keypad-actions .simple-next {
+  grid-column: 2;
+  padding: 0.9rem 1rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+}
+
+.keypad-backspace {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 3rem;
+  padding: 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.1rem;
 }
 
 /* 詳細選択の段。何を打ってきたかを頭に出し、下に選ぶものを並べる */
@@ -1582,10 +1660,6 @@ button.row-rest {
   margin-top: 1.5rem;
 }
 
-/* 金額の段には次へしか無い。左端に寄せず、詳細選択の段と同じ位置に置く */
-.simple-actions > :only-child {
-  margin-left: auto;
-}
 
 /* 金額の段に戻る。保存より控えめにして、いつもの道と取り違えないようにする */
 .simple-back {
@@ -1605,6 +1679,13 @@ button.row-rest {
   color: var(--bg);
   font: inherit;
   font-size: 1rem;
+}
+
+/* 式を畳むだけのボタン。進む「次へ」と取り違えないよう、地色を持たせない */
+.simple-equals {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--fg);
 }
 
 .simple-next:disabled {

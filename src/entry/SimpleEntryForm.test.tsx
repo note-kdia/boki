@@ -144,6 +144,24 @@ describe("金額を打つ", () => {
     expect(amount()).toContain("JPY");
   });
 
+  it("打ち直すときは、金額をまとめて消せる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    // 何も打っていないうちは、消すものが無いので出ない
+    expect(screen.queryByRole("button", { name: "金額を消す" })).toBeNull();
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "金額を消す" }));
+
+    expect(amount()).toContain("0");
+    expect(screen.getByRole("button", { name: "次へ" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
   it("打つまでは次に進めない", async () => {
     narrowScreen();
     await openEntry();
@@ -378,5 +396,73 @@ describe("簡易と詳細を行き来する", () => {
     // 摘要は落ちるが、金額と勘定科目は持っていける
     expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
     expect(amount()).toContain("1200");
+  });
+});
+
+describe("金額の段でそのまま計算する", () => {
+  it("足し合わせた式は、= で一つの金額になってから次へ進む", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    // レシート二枚ぶんを、電卓を出さずに足す
+    press("1", "2", "00", "+", "3", "00");
+    expect(amount()).toContain("1200+300");
+
+    // 式を打っているあいだ、次へは = になっている
+    expect(screen.queryByRole("button", { name: "次へ" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "計算する" }));
+
+    // 畳んだ結果を見てから、同じ場所を押して次の段へ
+    expect(amount()).toContain("1500");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    expect(screen.getByText("1500")).toBeTruthy();
+    choose("Expenses:Food");
+    choose("Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "Expenses:Food                 1500 JPY",
+    );
+  });
+
+  it("割り勘は割り算で出せる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00", "÷", "3");
+    fireEvent.click(screen.getByRole("button", { name: "計算する" }));
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    expect(screen.getByText("400")).toBeTruthy();
+  });
+});
+
+describe("通貨を打ち替える", () => {
+  it("金額の脇の通貨を押すと打ち替えられ、その通貨で書かれる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    // 既定は台帳の通貨
+    expect(screen.getByRole("button", { name: "通貨" }).textContent).toBe("JPY");
+
+    fireEvent.click(screen.getByRole("button", { name: "通貨" }));
+    fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
+    fireEvent.blur(screen.getByLabelText("通貨"));
+
+    press("1", "2");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    choose("Expenses:Food");
+    choose("Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "Expenses:Food                   12 USD",
+    );
   });
 });

@@ -17,6 +17,9 @@ import type {
  * 収入が貸方) の話で、打つ人の関心ではない。片側の金額を空けて beancount に
  * 帳尻を任せれば、符号を打たずに済む。
  *
+ * 通貨も状態に持つ。既定は台帳の通貨だが、旅先の記入もここで書けるように、
+ * 金額の脇で打ち替えられる。
+ *
  * 作るのは詳細のフォームと同じ draft なので、下の層 (`validateDraft` →
  * `formatEntry` → `addEntry`) は何も変わらない。詳細へ移るときも、この draft を
  * そのまま `EntryForm` の seed に渡せる。
@@ -32,6 +35,8 @@ export type SimpleState = {
   direction: SimpleDirection;
   /** 打った文字列のまま。 */
   amount: string;
+  /** 既定は台帳の通貨。金額の脇で打ち替えられる。 */
+  currency: string;
   /** `YYYY-MM-DD`。 */
   date: string;
   /** 支出なら費用の科目、収入なら収入の科目、残高なら口座。 */
@@ -41,11 +46,12 @@ export type SimpleState = {
   payee: string;
 };
 
-export function emptySimple(date: string): SimpleState {
+export function emptySimple(date: string, currency: string): SimpleState {
   return {
     kind: "transaction",
     direction: "expense",
     amount: "",
+    currency,
     date,
     account: "",
     funding: "",
@@ -53,17 +59,14 @@ export function emptySimple(date: string): SimpleState {
   };
 }
 
-export function simpleDraft(
-  state: SimpleState,
-  currency: string,
-): TransactionDraft | BalanceDraft {
+export function simpleDraft(state: SimpleState): TransactionDraft | BalanceDraft {
   if (state.kind === "balance") {
     return {
       type: "balance",
       date: state.date,
       account: state.account,
       amount: state.amount,
-      currency,
+      currency: state.currency,
     };
   }
 
@@ -81,7 +84,7 @@ export function simpleDraft(
     tags: [],
     links: [],
     postings: [
-      { account: booked, amount: state.amount, currency },
+      { account: booked, amount: state.amount, currency: state.currency },
       { account: other, amount: "", currency: "" },
     ],
   };
@@ -93,8 +96,9 @@ export function simpleDraft(
  * 簡易で表せる形は狭い (支出・収入の二明細と、残高の宣言) ので、写せない分が
  * 出る。何が落ちるかを人に訊いてから移れるように、写した状態と「落ちたものが
  * あるか」を一緒に返す。落ちるのは、記号 (`!` `#`)、摘要、タグ、リンク、三つ
- * 以上の明細、両側に打った金額、台帳の通貨でない通貨、口座を開く・閉じる・
- * 残高調整といった種別。
+ * 以上の明細、両側に打った金額、口座を開く・閉じる・残高調整といった種別。
+ *
+ * 渡す通貨は既定で、打ってあればそちらを持っていく。
  *
  * 打っていない欄は落ちたことにしない。書き始めた直後に切り替えたときに、何も
  * 失っていないのに訊かれるのを避けるため。
@@ -104,7 +108,7 @@ export function simpleFrom(
   currency: string,
   roots: AccountRoots,
 ): { state: SimpleState; lost: boolean } {
-  const empty = emptySimple(draft.date);
+  const empty = emptySimple(draft.date, currency);
 
   switch (draft.type) {
     case "balance":
@@ -114,11 +118,12 @@ export function simpleFrom(
           kind: "balance",
           account: draft.account,
           amount: draft.amount,
+          currency: written(draft.currency, currency),
         },
-        lost: otherCurrency(draft.currency, currency),
+        lost: false,
       };
     case "transaction":
-      return fromTransaction(draft, empty, currency, roots);
+      return fromTransaction(draft, empty, roots);
     case "open":
       return {
         state: empty,
@@ -134,7 +139,6 @@ export function simpleFrom(
 function fromTransaction(
   draft: TransactionDraft,
   empty: SimpleState,
-  currency: string,
   roots: AccountRoots,
 ): { state: SimpleState; lost: boolean } {
   const state = { ...empty, payee: draft.payee };
@@ -154,8 +158,10 @@ function fromTransaction(
   const shaped =
     draft.postings.length <= 2 &&
     draft.postings.filter((posting) => posting.amount !== "").length <= 1 &&
-    !otherCurrency(booked.currency, currency) &&
     (other === undefined || (other.amount === "" && other.currency === ""));
+
+  // 打ってある通貨はそのまま持っていく。空欄なら台帳の通貨のまま
+  state.currency = written(booked.currency, empty.currency);
 
   // 形が違う。持っていけるのは金額まで
   if (!shaped) return { state: { ...state, amount: booked.amount }, lost: true };
@@ -209,7 +215,7 @@ function isUnder(account: string, roots: readonly string[]): boolean {
   );
 }
 
-/** 台帳の通貨とは別の通貨が打ってあるか。空欄はこれから決まるので数えない。 */
-function otherCurrency(written: string, currency: string): boolean {
-  return written !== "" && written !== currency;
+/** 打ってある通貨。空欄はまだ決めていないだけなので、既定のままにする。 */
+function written(currency: string, fallback: string): string {
+  return currency === "" ? fallback : currency;
 }

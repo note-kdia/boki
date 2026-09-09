@@ -11,7 +11,7 @@ import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
 import { BackspaceButton, Keypad } from "./Keypad";
-import { pressKey, type KeypadKey } from "./keypad";
+import { evaluate, hasOperator, pressKey, type KeypadKey } from "./keypad";
 import {
   emptySimple,
   simpleDraft,
@@ -154,8 +154,10 @@ function LoadedSimpleForm({
   const currency = suggestions.currencies[0] ?? "";
 
   const [form, setForm] = useState<SimpleState>(
-    () => initial ?? emptySimple(today()),
+    () => initial ?? emptySimple(today(), currency),
   );
+  // 通貨を打ち替えているあいだだけ、金額の脇が入力欄になる
+  const [editingCurrency, setEditingCurrency] = useState(false);
   const [saving, setSaving] = useState(false);
   // 保存の結果。次の一件を打ち始めるまで、金額の段に出しておく
   const [result, setResult] = useState<
@@ -176,11 +178,21 @@ function LoadedSimpleForm({
   const press = (key: KeypadKey) =>
     update({ amount: pressKey(form.amount, key) });
 
-  const draft = simpleDraft(form, currency);
+  const draft = simpleDraft(form);
   // 選ぶものは一覧から選ぶので、誤りようがあるのは「まだ選んでいない」だけ。
   // 誤りの文言は出さず、揃うまで保存を押せなくする
   const ready = validateDraft(draft, roots).length === 0;
   const choices = accountRootsFor(form, roots);
+
+  // 式を打っている途中か。畳むまでは金額ではないので、次の段へは進めない
+  const pending = hasOperator(form.amount);
+
+  /** 打った式を一つの数に畳んでから次へ進む。 */
+  const settle = (): SimpleState => {
+    const settled = { ...form, amount: evaluate(form.amount) };
+    setForm(settled);
+    return settled;
+  };
 
   const submit = async () => {
     setSaving(true);
@@ -220,7 +232,7 @@ function LoadedSimpleForm({
             <button
               type="button"
               className="mode-switch"
-              onClick={() => onDetailed(draft)}
+              onClick={() => onDetailed(simpleDraft(settle()))}
             >
               {m.entry.simple.detailed}
             </button>
@@ -284,25 +296,70 @@ function LoadedSimpleForm({
 
             {/* 打つたびに読み上げられるよう <output> にする */}
             <output className="simple-amount" aria-label={m.entry.amount}>
-              <span className="currency">{currency}</span>
+              {/* 通貨は押すと打ち替えられる。旅先の記入もここで書けるように */}
+              {editingCurrency ? (
+                <SuggestInput
+                  options={suggestions.currencies}
+                  value={form.currency}
+                  onChange={(next) => update({ currency: next })}
+                  label={m.entry.currency}
+                  field="currency"
+                  onBlur={() => {
+                    // 空のままにはしない。消したら台帳の通貨に戻す
+                    if (form.currency.trim() === "") update({ currency });
+                    setEditingCurrency(false);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="currency"
+                  aria-label={m.entry.currency}
+                  onClick={() => setEditingCurrency(true)}
+                >
+                  {form.currency}
+                </button>
+              )}
               <span className="number">
                 {form.amount === "" ? "0" : form.amount}
               </span>
-              <BackspaceButton onPress={() => press("backspace")} />
+              {/* 打ち直すときは、一字ずつ消さずにここでまとめて消す */}
+              {form.amount !== "" && (
+                <button
+                  type="button"
+                  className="simple-clear"
+                  aria-label={m.entry.simple.clear}
+                  onClick={() => update({ amount: "" })}
+                >
+                  ×
+                </button>
+              )}
             </output>
 
             <Keypad onPress={press} />
 
-            <div className="simple-actions">
+            {/* 打ち終わりの行。真ん中に次へ、右端に一字消す */}
+            <div className="keypad-actions">
+              {/* 式を打っているあいだは「=」。一度畳んでから次の段へ進む。
+                  押す場所は同じなので、指を動かさずに計算して進める */}
               <button
                 type="button"
-                className="simple-next"
+                className={pending ? "simple-next simple-equals" : "simple-next"}
                 // 金額を打つための段なので、打つまでは次に進めない
                 disabled={form.amount === ""}
-                onClick={() => onStep("details")}
+                aria-label={pending ? m.entry.simple.equals : undefined}
+                onClick={() => {
+                  const settled = settle();
+                  // 畳んだだけ。結果を見てから次へ進んでもらう
+                  if (pending) return;
+                  // 数にならない式 (0 で割ったなど) は畳めない。打ち直してもらう
+                  if (settled.amount === "") return;
+                  onStep("details");
+                }}
               >
-                {m.entry.simple.next}
+                {pending ? "=" : m.entry.simple.next}
               </button>
+              <BackspaceButton onPress={() => press("backspace")} />
             </div>
 
             {result && <Outcome result={result} m={m} />}
@@ -312,7 +369,7 @@ function LoadedSimpleForm({
         <div className="simple-details">
           {/* 何を打ってきたかを頭に出しておく。選んでいる途中で戻らずに済む */}
           <p className="simple-recap">
-            <span className="currency">{currency}</span>
+            <span className="currency">{form.currency}</span>
             <span className="number">{form.amount}</span>
             {form.kind === "transaction" && (
               <span className="direction">

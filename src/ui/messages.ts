@@ -187,6 +187,8 @@ const en = {
       income: "Income",
       /** 金額を打ち終えて、勘定科目を選ぶ段へ。 */
       next: "Next",
+      /** 打った式を一つの数に畳む。押すところは「次へ」と同じ。 */
+      equals: "Calculate",
       /** 勘定科目の段から、金額の段へ戻る。 */
       back: "Back",
       /** 支出で金額が出ていく口座。 */
@@ -202,6 +204,8 @@ const en = {
       switchAnyway: "Switch",
       keepDetailed: "Cancel",
       backspace: "Backspace",
+      /** 打った金額をまとめて消す。一字ずつの `backspace` とは別。 */
+      clear: "Clear the amount",
     },
     /** どの画面からでも記入を開く、行き先の脇のボタン。 */
     add: "Add an entry",
@@ -625,6 +629,7 @@ const ja: Messages = {
       expense: "支出",
       income: "収入",
       next: "次へ",
+      equals: "計算する",
       back: "戻る",
       from: "支払元",
       into: "入金先",
@@ -634,6 +639,7 @@ const ja: Messages = {
       switchAnyway: "切り替える",
       keepDetailed: "やめる",
       backspace: "一字消す",
+      clear: "金額を消す",
     },
     add: "記入を追加",
     close: "閉じる",

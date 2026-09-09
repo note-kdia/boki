@@ -30,12 +30,12 @@ const align = { currencyColumn: DEFAULT_BOKI_OPTIONS.currencyColumn };
 
 /** 簡易で打ったとおりの状態。 */
 function typed(patch: Partial<SimpleState>): SimpleState {
-  return { ...emptySimple("2026-02-01"), ...patch };
+  return { ...emptySimple("2026-02-01", "JPY"), ...patch };
 }
 
 /** 打った内容が台帳に書かれるテキスト。 */
 function written(state: SimpleState): string {
-  const draft = simpleDraft(state, "JPY");
+  const draft = simpleDraft(state);
   expect(validateDraft(draft, roots)).toEqual([]);
   return formatEntry(draft, align);
 }
@@ -225,19 +225,20 @@ describe("詳細から簡易へ戻す", () => {
     expect(lost).toBe(true);
   });
 
-  it("台帳の通貨でない通貨で打ってあれば落ちる", () => {
-    expect(
-      simpleFrom(
-        detailedTransaction({
-          postings: [
-            { account: "Expenses:Food", amount: "12", currency: "USD" },
-            { account: "Assets:Cash", amount: "", currency: "" },
-          ],
-        }),
-        "JPY",
-        roots,
-      ).lost,
-    ).toBe(true);
+  it("台帳の通貨でない通貨も、そのまま持っていける", () => {
+    const { state, lost } = simpleFrom(
+      detailedTransaction({
+        postings: [
+          { account: "Expenses:Food", amount: "12", currency: "USD" },
+          { account: "Assets:Cash", amount: "", currency: "" },
+        ],
+      }),
+      "JPY",
+      roots,
+    );
+
+    expect(lost).toBe(false);
+    expect(state.currency).toBe("USD");
   });
 
   it("口座を開く記入は簡易では書けないので、打ってあれば落ちる", () => {
