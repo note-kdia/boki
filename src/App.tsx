@@ -27,6 +27,11 @@ import { OptionsPage } from "./options/OptionsPage";
  *
  * 記入だけは行き先の脇に「+」を添える。記入は他の画面を見ている途中で挟まる
  * ことが多いので、いま見ているものを置き去りにせず、窓で書けるようにする。
+ *
+ * 柱を置くには狭い画面 (スマホ) では、柱を画面の外に退かせ、上のバーの左端の
+ * ボタンで左から引き出す。行き先の数だけ縦に並ぶものを横に畳むと、画面の上を
+ * 二段三段と占めてしまうため。行き先を押せばそのまま閉じる (見に行くために
+ * 開いた柱なので、用が済めば退く)。
  */
 
 export function App() {
@@ -35,7 +40,19 @@ export function App() {
   const m = useMessages();
   /** 記入の窓を開いているか。どの画面の上にも開く。 */
   const [adding, setAdding] = useState(false);
+  /** 行き先の柱を引き出しているか。狭い画面でだけ意味を持つ。 */
+  const [menuOpen, setMenuOpen] = useState(false);
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
+
+  // 引き出した柱は Escape でも閉じる。開いているあいだだけ見張る
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   // 台帳が言語を決めるので、文書の言語もそれに従わせる
   useEffect(() => {
@@ -45,11 +62,36 @@ export function App() {
   return (
     <div className="app">
       <header className="app-top">
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label={m.nav.menu}
+          aria-expanded={menuOpen}
+          aria-controls="app-side"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <MenuIcon />
+        </button>
         <LedgerSwitcher title={snapshot?.options.title ?? "boki"} />
         <SyncBar />
       </header>
+      {/* 引き出しているあいだ、後ろを覆う。押せば閉じる */}
+      {menuOpen && (
+        <button
+          type="button"
+          className="nav-scrim"
+          aria-label={m.nav.closeMenu}
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
       {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
-      <nav className="app-side">
+      <nav
+        id="app-side"
+        className="app-side"
+        data-open={menuOpen}
+        // 行き先も「+」も、押せば用は済む。引き出したままにしない
+        onClick={() => setMenuOpen(false)}
+      >
         <div className="nav-group">
           <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
           <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
@@ -119,5 +161,27 @@ export function App() {
       </main>
       {adding && <EntryFormDialog onClose={() => setAdding(false)} />}
     </div>
+  );
+}
+
+/**
+ * 三本線。柱を引き出すボタンの印として広く使われている形をそのまま描く。
+ *
+ * 絵文字は環境で絵が変わるので使わない (`SyncBar` の印と同じ理由)。
+ */
+function MenuIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M2 4h12M2 8h12M2 12h12" />
+    </svg>
   );
 }

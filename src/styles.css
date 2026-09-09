@@ -99,7 +99,6 @@ body {
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
   min-height: var(--top-height);
   /* 題名の頭は、下に来る行き先と揃える */
@@ -139,6 +138,19 @@ body {
 /* 組のあいだの区切り。行き先そのものより薄く見えるように線一本だけ */
 .nav-group + .nav-group {
   border-top: 1px solid var(--line);
+}
+
+/*
+ * 柱を引き出すボタン。柱がそのまま置ける画面では要らないので出さない。
+ */
+.nav-toggle {
+  display: none;
+  align-items: center;
+  padding: 0.35rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  line-height: 1;
 }
 
 /* 行き先と、その脇のボタンを一行に。行き先だけが幅いっぱいを取る */
@@ -190,42 +202,76 @@ body {
   font-weight: 600;
 }
 
-/* 柱を置くには狭い画面では、元どおり上に横並びで畳む */
+/* 引き出しているあいだ後ろを覆う幕。狭い画面でだけ出す */
+.nav-scrim {
+  display: none;
+}
+
+/*
+ * 柱を置くには狭い画面 (スマホ) では、柱を画面の外へ退かせ、左から引き出す。
+ * 中身は画面の幅をまるごと使い、行き先はボタンを押したときだけ出す。
+ */
 @media (max-width: 48rem) {
   .app {
     display: block;
     background: none;
   }
 
-  /* 題名と同期のボタンが一行に収まらなければ、折り返して二行にする */
+  /* 題名の左にボタンが並ぶので、頭の余白はボタンの分だけに詰める */
   .app-top {
-    flex-wrap: wrap;
+    padding-left: 0.2rem;
+  }
+
+  .nav-toggle {
+    display: flex;
+  }
+
+  /* 記入は窓ではなく画面で書く。行き先の脇の「+」は同じ行き先を指すだけに
+     なるので出さない */
+  .nav-add {
+    display: none;
   }
 
   .app-side {
-    position: static;
-    padding-left: 0;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    border-bottom: 1px solid var(--line);
+    position: fixed;
+    top: 0;
+    left: 0;
+    /* 上端から下端まで。`bottom` で伸ばそうとすると、格子のための
+       `align-self: start` が効いて中身の高さに縮むので、高さで書く。
+       dvh にするのは、ブラウザのバーが出入りしても画面の高さに合うため */
+    height: 100dvh;
+    /* 幕より手前。上のバーにも重ねる */
+    z-index: 4;
+    width: min(10.6rem, 53vw);
+    padding: 1rem 1rem 1rem var(--side-indent);
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    /* 閉じているあいだは画面の外。焦点も読み上げも届かせない */
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.18s ease-out,
+      visibility 0.18s;
   }
 
-  /* 横に畳んだときは、区切りも縦線に向きを変える */
-  .nav-group {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 1rem;
-    padding: 0 0.9rem;
+  .app-side[data-open="true"] {
+    visibility: visible;
+    transform: none;
   }
 
-  .nav-group:first-child {
-    padding-left: 0;
+  .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    border: 0;
+    background: color-mix(in srgb, #000 35%, transparent);
   }
+}
 
-  .nav-group + .nav-group {
-    border-top: none;
-    border-left: 1px solid var(--line);
+@media (prefers-reduced-motion: reduce) {
+  .app-side {
+    transition: none;
   }
 }
 
@@ -234,6 +280,8 @@ body {
  * 行かずに押せるようにする。
  */
 .sync-bar {
+  /* バーの右端に寄せる。左の題名 (と、狭い画面ではその左のボタン) と離す */
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;

@@ -18,6 +18,9 @@ export const DEFAULT_LOCALE: Locale = "en";
 // 英語の辞書が形を決める。他の言語でキーが欠けると型が通らない。
 const en = {
   nav: {
+    /** 狭い画面で、行き先の柱を出し入れするボタン。 */
+    menu: "Menu",
+    closeMenu: "Close menu",
     journal: "Journal",
     balanceSheet: "B/S",
     incomeStatement: "I/S",
@@ -469,6 +472,8 @@ export type Messages = typeof en;
 
 const ja: Messages = {
   nav: {
+    menu: "メニュー",
+    closeMenu: "メニューを閉じる",
     journal: "仕訳帳",
     balanceSheet: "貸借対照表",
     incomeStatement: "損益計算書",
