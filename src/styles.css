@@ -1748,14 +1748,19 @@ button.row-rest {
 /*
  * 見出しは上に貼り付く。長い一覧をたぐっても、いまどこを見ているのかが
  * 分かるようにするため。貼り付く先は上のバーの下 (バーの高さのぶん下げる)。
+ *
+ * 「最近使った」と「一覧」で同じ形にする。どちらも「この下に並んでいるもの」を
+ * 言う見出しなので。
  */
 .account-picker h3 {
   position: sticky;
   top: calc(var(--top-height) + var(--step-head));
   z-index: 1;
   margin: 0;
-  padding: 0.4rem 0 0.2rem;
-  background: var(--bg);
+  /* 頭は下の行と揃える。根の下の一段目は字下げしない */
+  padding: 0.4rem;
+  /* 地色を敷いて、下に並ぶ勘定科目と読み分ける。貼り付くので透けない色にする */
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg));
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 400;
@@ -1766,46 +1771,6 @@ button.row-rest {
   margin-top: 1.2rem;
   padding-top: 1.2rem;
   border-top: 1px solid var(--line);
-}
-
-/* 一覧の中の、根ごとの区切り。段の見出しより小さく、字だけで出す */
-.account-group + .account-group {
-  margin-top: 1rem;
-}
-
-/*
- * 分類の見出しも同じ場所に貼り付く。段の見出し (一覧) と重なる位置なので、
- * こちらを手前にして置き換わって見えるようにする。
- *
- * 貼り付いているあいだだけ「一覧 > 資産」と出す。並びの中にあるときは、すぐ上に
- * 「一覧」が見えているので「資産」だけでよい。貼り付いたかどうかは、この見出し
- * 自身を scroll-state のコンテナにして CSS から見る。まだ受けないブラウザでは
- * 貼り付いても「資産」のまま (読めなくはならない)。
- */
-.account-group h4 {
-  position: sticky;
-  top: calc(var(--top-height) + var(--step-head));
-  z-index: 2;
-  container-type: scroll-state;
-  margin: 0;
-  padding: 0.4rem 0 0.2rem;
-  background: var(--bg);
-  font-size: 0.8rem;
-  font-weight: 400;
-}
-
-.account-group h4 .crumb {
-  display: none;
-}
-
-@container scroll-state(stuck: top) {
-  .account-group h4 .crumb {
-    display: inline;
-  }
-
-  .account-group h4 .plain {
-    display: none;
-  }
 }
 
 /* まだ何も書いていないとき。並ぶものが無いことだけを薄く出す */
@@ -1824,10 +1789,54 @@ button.row-rest {
   border-top: 1px solid var(--line);
 }
 
+/*
+ * 一覧は親子のまま、字下げで並べる。字下げの幅はここで決める。
+ */
+.account-tree {
+  --tree-indent: 1.6rem;
+}
+
+.account-tree ul {
+  margin: 0;
+  padding-left: var(--tree-indent);
+  list-style: none;
+}
+
+/*
+ * 境目は一行ずつ、その行の頭から引く。字下げのぶん線も右へずれるので、どこが
+ * どの下にあるのかが線だけでも分かる。
+ *
+ *     ----------------------------
+ *     費用
+ *       +-------------------------
+ *       | 食費
+ *       |   +---------------------
+ *       |   | コンビニ等
+ */
+.account-tree li + li {
+  border-top: none;
+}
+
+.account-tree li > button,
+.account-tree li > .branch {
+  border-top: 1px solid var(--line);
+}
+
+/* 選べるものは下線で出す。選べない中継ぎの節と、字の色では分けない */
+.account-tree button {
+  text-decoration: underline;
+}
+
+/* 台帳に無い中継ぎの節。字は同じで、下線が無いことだけが違う */
+.account-tree .branch {
+  margin: 0;
+  padding: 0.6rem 0.4rem;
+}
+
 .account-picker button {
   display: block;
   width: 100%;
-  padding: 0.9rem 0.4rem;
+  padding: 0.6rem 0.4rem;
   border: none;
   background: none;
   color: var(--fg);

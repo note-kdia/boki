@@ -26,6 +26,8 @@ option "operating_currency" "JPY"
 2026-01-01 open Assets:Bank JPY
 2026-01-01 open Liabilities:Card JPY
 2026-01-01 open Expenses:Food JPY
+2026-01-01 open Expenses:Food:Grocery JPY
+2026-01-01 open Expenses:Fixed:Rent JPY
 2026-01-01 open Income:Salary JPY
 
 2026-01-05 * "食堂" "昼食"
@@ -669,80 +671,71 @@ describe("最近使った勘定科目", () => {
   });
 });
 
-describe("一覧の分け方", () => {
-  it("資産・負債といった分類ごとに分かれて並ぶ", async () => {
+describe("一覧の並び", () => {
+  it("根 (資産・負債…) を頭に、その下がぶら下がる", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
 
     press("1", "2", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    // 出金元は財布も口座もカードも選べるので、分類が二つ出る
+    // 出金元は財布も口座もカードも選べるので、根が二つ出る
     fireEvent.click(screen.getByRole("button", { name: /^出金元/ }));
 
-    const groups = [
-      ...document.querySelectorAll(".account-group h4 .plain"),
-    ].map((heading) => heading.textContent);
-    expect(groups).toEqual(["Assets", "Liabilities"]);
+    const list = within(screen.getByRole("region", { name: "一覧" }));
+    const roots = [
+      ...document.querySelectorAll(".account-picker .account-tree > li"),
+    ].map((item) => item.firstElementChild?.textContent);
+    expect(roots).toEqual(["Assets", "Liabilities"]);
 
-    // 上に貼り付いたときは、どこの下かが分かる文言に変わる
+    // 根そのものは台帳に open していないので選べない
+    expect(list.getByText("Assets").tagName).toBe("P");
+    // その下に、口座がぶら下がる
+    const [assets] = document.querySelectorAll(".account-tree > li");
     expect(
-      [...document.querySelectorAll(".account-group h4 .crumb")].map(
-        (heading) => heading.textContent,
-      ),
-    ).toEqual(["一覧 > Assets", "一覧 > Liabilities"]);
-
-    // 分類の中身は、その根の下のものだけ
-    // 分類の中身は、その根の下のものだけ。根は見出しに出ているので繰り返さない
-    const [assets] = document.querySelectorAll(".account-group");
-    expect([...assets.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
-      "Bank",
-      "Cash",
-    ]);
+      [...assets.querySelectorAll("ul button")].map((b) => b.textContent),
+    ).toEqual(["Bank", "Cash"]);
   });
 });
 
-describe("段の頭の行", () => {
-  it("金額の段は、× で記入をやめて仕訳帳に戻る", async () => {
+describe("一覧の親子", () => {
+  it("親の下に子が字下げで並び、末尾の区分だけが出る", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
-
-    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-
-    expect(screen.getByText("/journal")).toBeTruthy();
-  });
-
-  it("段を行き来したあとでも、× は仕訳帳に戻る", async () => {
-    narrowScreen();
-    await openEntry();
-    await screen.findByRole("button", { name: "7" });
-
-    // 次へで段を進め、戻ってから閉じる (履歴が積もっていても迷わない)
-    press("1", "2", "00");
-    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
-    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-
-    expect(screen.getByText("/journal")).toBeTruthy();
-  });
-
-  it("どの段にも同じ頭の行があり、いまの段の名前が出る", async () => {
-    narrowScreen();
-    await openEntry();
-    await screen.findByRole("button", { name: "7" });
-    expect(screen.getByRole("heading", { name: "記入" })).toBeTruthy();
 
     press("1", "2", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(screen.getByRole("heading", { name: "記入" })).toBeTruthy();
-
     fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
-    expect(screen.getByRole("heading", { name: "勘定科目" })).toBeTruthy();
 
-    // 戻る道はどの段でも同じ場所にある
-    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
-    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
-    expect(screen.getByRole("button", { name: "7" })).toBeTruthy();
+    // 費用の下は Fixed (台帳に無いので選べない) と Food
+    const list = within(screen.getByRole("region", { name: "一覧" }));
+    expect(list.getByText("Fixed").tagName).toBe("P");
+    expect(list.getByRole("button", { name: "Rent" })).toBeTruthy();
+    expect(list.getByRole("button", { name: "Grocery" })).toBeTruthy();
+
+    // 子は親の中に入っている (字下げの元になる入れ子)
+    const food = list.getByRole("button", { name: "Food" }).closest("li");
+    expect(
+      [...(food?.querySelectorAll("ul button") ?? [])].map((b) => b.textContent),
+    ).toEqual(["Grocery"]);
+  });
+
+  it("子を選ぶと、台帳には完全な勘定科目が書かれる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("4", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+    fireEvent.click(inSection("一覧", "Grocery"));
+    choose("出金元", "Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    expect(await readInEditor("main.beancount")).toContain(
+      "Expenses:Food:Grocery",
+    );
   });
 });

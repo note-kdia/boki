@@ -196,8 +196,6 @@ const en = {
       /** 選択画面の二段。上がこの端末で最近選んだもの、下が台帳にあるすべて。 */
       recent: "Recently used",
       all: "All",
-      /** 一覧の中の、根ごとの見出し。上に貼り付いたときに、どこの下かが分かる。 */
-      inAll: (root: string) => `All > ${root}`,
       /** その役 (勘定科目・出金元・入金先) でまだ何も書いていないとき。 */
       noRecent: (label: string) => `No recently used ${label}.`,
       /** 支出で金額が出ていく口座。 */
@@ -643,7 +641,6 @@ const ja: Messages = {
       unset: "未選択",
       recent: "最近使った",
       all: "一覧",
-      inAll: (root: string) => `一覧 > ${root}`,
       noRecent: (label: string) => `最近使った${label}はありません。`,
       from: "出金元",
       into: "入金先",

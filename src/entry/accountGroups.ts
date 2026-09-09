@@ -17,35 +17,92 @@ export function under(
   );
 }
 
-export type AccountGroup = {
-  /** 根の名前。台帳に書いてあるとおり。 */
-  root: string;
-  accounts: string[];
+export type AccountBranch = {
+  /** 完全な勘定科目名。選んだときに台帳へ書かれるのはこちら。 */
+  account: string;
+  /** 末尾の区分だけ。親は上に出ているので、表示にはこれだけでよい。 */
+  name: string;
+  /** 台帳にある勘定科目か。中継ぎだけの節 (`費用:食費`) は選べない。 */
+  selectable: boolean;
+  children: AccountBranch[];
 };
 
 /**
- * 根ごとに分ける。並びは台帳の根の順 (資産・負債・純資産・収入・費用)。
+ * その根の下を、親子のまま並べる。
  *
- * 一覧が長くなると、どこを見ているのか分からなくなる。まず大きく分けてから
- * 選べるようにする。一つも無い根は出さない。
+ *     費用            ← 根 (この関数が返すのはその下から)
+ *       食費
+ *         コンビニ等
+ *         食品
+ *       固定費
+ *         家賃
+ *
+ * 台帳に無い節 (`費用:食費` を open していなくても `費用:食費:食品` があれば
+ * 通り道として要る) も節としては出す。選べないだけ。並びは同じ深さの中で
+ * 名前の順。
  */
-export function groupByRoot(
+export function accountBranches(
   accounts: readonly string[],
-  roots: AccountRoots,
-): AccountGroup[] {
-  return rootNames(roots)
-    .map((root) => ({ root, accounts: under(accounts, [root]) }))
-    .filter((group) => group.accounts.length > 0);
+  root: string,
+): AccountBranch[] {
+  const nodes = new Map<string, AccountBranch>();
+  const top: AccountBranch[] = [];
+
+  /** その勘定科目の節を、親をたどって作りながら取り出す。 */
+  const nodeAt = (account: string): AccountBranch => {
+    const known = nodes.get(account);
+    if (known !== undefined) return known;
+
+    const segments = account.split(":");
+    const node: AccountBranch = {
+      account,
+      name: segments[segments.length - 1],
+      selectable: false,
+      children: [],
+    };
+    nodes.set(account, node);
+
+    const parent = segments.slice(0, -1).join(":");
+    if (parent === root || parent === "") top.push(node);
+    else nodeAt(parent).children.push(node);
+
+    return node;
+  };
+
+  for (const account of under(accounts, [root])) {
+    if (account === root) continue;
+    nodeAt(account).selectable = true;
+  }
+
+  return sortBranches(top);
+}
+
+function sortBranches(branches: AccountBranch[]): AccountBranch[] {
+  return branches
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((branch) => ({ ...branch, children: sortBranches(branch.children) }));
 }
 
 /**
- * 根を落とした名前。`資産:銀行:ゆうちょ` なら `銀行:ゆうちょ`。
+ * 根そのものを頭に置いた木。選ぶ画面の一覧に使う。
  *
- * 根が見出しになっているところで使う。どの分類かは見出しが言っているので、
- * 一件ずつ繰り返さない。
+ *     資産            ← 根 (台帳で open していなければ選べない)
+ *       銀行
+ *         ゆうちょ
+ *       現金
+ *
+ * 根の並びは台帳の順 (資産・負債・純資産・収入・費用)。一つも無い根は出さない。
  */
-export function withoutRoot(account: string, root: string): string {
-  return isUnder(account, root) && account !== root
-    ? account.slice(root.length + 1)
-    : account;
+export function rootBranches(
+  accounts: readonly string[],
+  roots: AccountRoots,
+): AccountBranch[] {
+  return rootNames(roots)
+    .map((root) => ({
+      account: root,
+      name: root,
+      selectable: accounts.includes(root),
+      children: accountBranches(accounts, root),
+    }))
+    .filter((branch) => branch.selectable || branch.children.length > 0);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupByRoot, under, withoutRoot } from "./accountGroups";
+import { accountBranches, rootBranches, under } from "./accountGroups";
 
 /**
  * 勘定科目を選ぶときの分け方。
@@ -24,32 +24,39 @@ const JAPANESE = {
   expenses: "費用",
 };
 
-describe("根で分ける", () => {
-  it("台帳の根の順 (資産・負債・純資産・収入・費用) に並ぶ", () => {
-    const grouped = groupByRoot(
+describe("根を頭にした木", () => {
+  it("台帳の根の順 (資産・負債・純資産・収入・費用) に並び、その下がぶら下がる", () => {
+    const branches = rootBranches(
       ["Expenses:Food", "Assets:Cash", "Liabilities:Card", "Income:Salary"],
       ENGLISH,
     );
 
-    expect(grouped).toEqual([
-      { root: "Assets", accounts: ["Assets:Cash"] },
-      { root: "Liabilities", accounts: ["Liabilities:Card"] },
-      { root: "Income", accounts: ["Income:Salary"] },
-      { root: "Expenses", accounts: ["Expenses:Food"] },
+    expect(branches.map((branch) => branch.name)).toEqual([
+      "Assets",
+      "Liabilities",
+      "Income",
+      "Expenses",
     ]);
+    expect(branches[0].children.map((child) => child.name)).toEqual(["Cash"]);
   });
 
   it("一つも無い根は出さない", () => {
-    expect(groupByRoot(["Assets:Cash"], ENGLISH)).toEqual([
-      { root: "Assets", accounts: ["Assets:Cash"] },
+    expect(rootBranches(["Assets:Cash"], ENGLISH).map((b) => b.name)).toEqual([
+      "Assets",
     ]);
   });
 
-  it("根の名前を変えている台帳では、その名前で分かれる", () => {
-    expect(groupByRoot(["費用:食費", "資産:現金"], JAPANESE)).toEqual([
-      { root: "資産", accounts: ["資産:現金"] },
-      { root: "費用", accounts: ["費用:食費"] },
-    ]);
+  it("根そのものは、台帳に open してあるときだけ選べる", () => {
+    expect(rootBranches(["Assets:Cash"], ENGLISH)[0].selectable).toBe(false);
+    expect(rootBranches(["Assets", "Assets:Cash"], ENGLISH)[0].selectable).toBe(
+      true,
+    );
+  });
+
+  it("根の名前を変えている台帳では、その名前で並ぶ", () => {
+    expect(
+      rootBranches(["費用:食費", "資産:現金"], JAPANESE).map((b) => b.name),
+    ).toEqual(["資産", "費用"]);
   });
 });
 
@@ -61,13 +68,43 @@ describe("選べるものに絞る", () => {
   });
 });
 
-describe("分類の見出しの下では、根を繰り返さない", () => {
-  it("根の分だけ短くする", () => {
-    expect(withoutRoot("資産:銀行:ゆうちょ", "資産")).toBe("銀行:ゆうちょ");
-    expect(withoutRoot("Expenses:Food", "Expenses")).toBe("Food");
+describe("根の下を、親子のまま並べる", () => {
+  /** 字下げで書き出す。画面に出る形をそのまま読めるように。 */
+  function outline(branches: ReturnType<typeof accountBranches>, depth = 0): string {
+    return branches
+      .map(
+        (branch) =>
+          `${"  ".repeat(depth)}${branch.name}${branch.selectable ? "" : " (選べない)"}\n` +
+          outline(branch.children, depth + 1),
+      )
+      .join("");
+  }
+
+  it("親の下に子が字下げで並ぶ", () => {
+    const branches = accountBranches(
+      [
+        "費用:食費:食品",
+        "費用:食費:コンビニ等",
+        "費用:固定費:家賃",
+        "費用:食費",
+      ],
+      "費用",
+    );
+
+    expect(outline(branches)).toBe(
+      ["固定費 (選べない)", "  家賃", "食費", "  コンビニ等", "  食品", ""].join("\n"),
+    );
   });
 
-  it("根そのものは、そのまま出す (落とすと何も残らない)", () => {
-    expect(withoutRoot("Assets", "Assets")).toBe("Assets");
+  it("台帳に無い中継ぎの節も、通り道として節にはなる (選べない)", () => {
+    const [food] = accountBranches(["Expenses:Food:Grocery"], "Expenses");
+
+    expect(food).toMatchObject({ account: "Expenses:Food", selectable: false });
+    expect(food.children).toHaveLength(1);
+    expect(food.children[0]).toMatchObject({
+      account: "Expenses:Food:Grocery",
+      name: "Grocery",
+      selectable: true,
+    });
   });
 });

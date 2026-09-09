@@ -7,7 +7,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
-import { groupByRoot, under, withoutRoot } from "./accountGroups";
+import { rootBranches, under, type AccountBranch } from "./accountGroups";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
@@ -670,24 +670,12 @@ function AccountPicker({
 
       <section aria-label={m.entry.simple.all}>
         <h3>{m.entry.simple.all}</h3>
-        {/* まず根 (資産・負債・費用…) で分ける。名前は台帳に書いてあるとおり */}
-        {groupByRoot(options, roots).map((group) => (
-          <div className="account-group" key={group.root}>
-            {/* 貼り付いているあいだは「一覧 > 資産」、並びの中では「資産」。
-                出し分けは CSS (どちらか片方だけを描く) */}
-            <h4>
-              <span className="crumb">{m.entry.simple.inAll(group.root)}</span>
-              <span className="plain">{group.root}</span>
-            </h4>
-            <AccountList
-              options={group.accounts}
-              // 分類は見出しが言っているので、一件ずつ根は繰り返さない
-              strip={group.root}
-              value={value}
-              onChoose={onChoose}
-            />
-          </div>
-        ))}
+        {/* 根 (資産・負債・費用…) を頭にした木。名前は台帳に書いてあるとおり */}
+        <AccountTree
+          branches={rootBranches(options, roots)}
+          value={value}
+          onChoose={onChoose}
+        />
       </section>
     </div>
   );
@@ -695,13 +683,10 @@ function AccountPicker({
 
 function AccountList({
   options,
-  strip,
   value,
   onChoose,
 }: {
   options: readonly string[];
-  /** 見出しになっている根。渡すと、その分だけ短くして出す。 */
-  strip?: string;
   value: string;
   onChoose(account: string): void;
 }) {
@@ -714,8 +699,55 @@ function AccountList({
             aria-current={account === value}
             onClick={() => onChoose(account)}
           >
-            {strip === undefined ? account : withoutRoot(account, strip)}
+            {account}
           </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 一覧の中身。親子のまま、字下げで並べる。
+ *
+ * 出すのは末尾の区分だけ。親はすぐ上に出ているので、繰り返さなくても分かる。
+ * 台帳に無い中継ぎの節は、押せない見出しとして置く。
+ */
+function AccountTree({
+  branches,
+  value,
+  onChoose,
+  nested = false,
+}: {
+  branches: readonly AccountBranch[];
+  value: string;
+  onChoose(account: string): void;
+  /** 入れ子の中か。字下げは CSS が持つので、印は外側の一枚だけに付ける。 */
+  nested?: boolean;
+}) {
+  return (
+    <ul className={nested ? undefined : "account-tree"}>
+      {branches.map((branch) => (
+        <li key={branch.account}>
+          {branch.selectable ? (
+            <button
+              type="button"
+              aria-current={branch.account === value}
+              onClick={() => onChoose(branch.account)}
+            >
+              {branch.name}
+            </button>
+          ) : (
+            <p className="branch">{branch.name}</p>
+          )}
+          {branch.children.length > 0 && (
+            <AccountTree
+              branches={branch.children}
+              value={value}
+              onChoose={onChoose}
+              nested
+            />
+          )}
         </li>
       ))}
     </ul>
