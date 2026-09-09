@@ -2,12 +2,16 @@ import { useMemo } from "react";
 
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { readExpectations } from "../plan/expectations";
-import { projectedRows } from "../plan/projection";
+import { plannedAccounts, remainingRows } from "../plan/projection";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
-import { ForecastToggle, StatementNotices } from "./statementView";
+import {
+  amountsOf,
+  ForecastToggle,
+  StatementNotices,
+} from "./statementView";
 import { isoDate, monthRange } from "./monthRange";
 import { incomeStatement } from "./statement";
 import { useStatementRows } from "./useStatementRows";
@@ -25,8 +29,11 @@ import { useStatementRows } from "./useStatementRows";
  * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用。
  *
  * 予測を含めるときは、見込みをただ足すのではなく、実績に使い残しを足す
- * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、
- * 出るのは 4 万ではなく 3 万。
+ * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、これから
+ * 出ていくのは残りの 2 万で、予測は 4 万ではなく 3 万。
+ *
+ * 数字は入れ替えず、実績の下に `(+ 20,000)` と添える。いくら使っていくら残って
+ * いるのかを、同じ行で読めるようにするため。
  */
 
 /** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
@@ -70,10 +77,10 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     [ledger.snapshot],
   );
   // 期間を空にしたときは台帳の端まで。枠は自分の範囲の外には乗らない
-  const shown =
+  const remaining =
     rows === undefined || !includeForecast
-      ? rows
-      : projectedRows(
+      ? []
+      : remainingRows(
           expectations,
           rows,
           {
@@ -82,10 +89,15 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
           },
           isoDate(new Date()),
         );
+  const roots = ledger.snapshot.accountRoots;
   const statement =
-    shown === undefined
+    rows === undefined
       ? undefined
-      : incomeStatement(shown, ledger.snapshot.accountRoots);
+      : // 計画だけがある勘定科目にも行を立てる。来月の家賃は実績がまだ無い
+        incomeStatement([...rows, ...plannedAccounts(remaining, rows)], roots);
+  // 足される分も同じ計算書として組む。符号も部分木の合計も、実績と同じ扱いになる
+  const forecast =
+    remaining.length === 0 ? undefined : incomeStatement(remaining, roots);
 
   const update = (key: "from" | "to", value: string) => {
     const next = new URLSearchParams(params);
@@ -170,10 +182,12 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
               (from === "" ? "" : `&from=${from}`) +
               (to === "" ? "" : `&to=${to}`)
             }
+            forecast={(account) => amountsOf(forecast, account)}
           />
           <NetRow
             label={m.statement.net}
             units={statement.net}
+            forecast={forecast?.net}
             mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
           />

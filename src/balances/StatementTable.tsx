@@ -19,6 +19,10 @@ import type { StatementSection } from "./statement";
  *
  * 行から明細へ降りる先は画面ごとに違う (期間を持つ画面と、時点だけの画面が
  * ある) ので、リンクの組み立ては呼ぶ側から渡してもらう。
+ *
+ * 見込みを含めて見るときは、実績の数字はそのままに、これから足される分を
+ * 括弧書きで下に添える (`(+ 20,000)`)。実績と入れ替えてしまうと、いくら使って
+ * いくら残っているのかが読めなくなる。
  */
 
 export function StatementTable({
@@ -26,6 +30,7 @@ export function StatementTable({
   mainCurrency,
   separator,
   journalLink,
+  forecast,
 }: {
   sections: readonly StatementSection[];
   /** `operating_currency` の一つめ。書かれていない台帳では全部が「その他」に入る。 */
@@ -33,6 +38,8 @@ export function StatementTable({
   /** 桁区切り。台帳の `commodity_format` から決まる。 */
   separator: string;
   journalLink(account: string): string;
+  /** その勘定科目に、これから足される分。無ければ空。 */
+  forecast?: (account: string) => readonly AmountValue[];
 }) {
   const m = useMessages();
 
@@ -64,6 +71,7 @@ export function StatementTable({
                 </span>
                 <Units
                   units={node.amounts}
+                  forecast={forecast?.(node.account)}
                   mainCurrency={mainCurrency}
                   separator={separator}
                 />
@@ -83,11 +91,14 @@ export function StatementTable({
 export function NetRow({
   label,
   units,
+  forecast,
   mainCurrency,
   separator,
 }: {
   label: string;
   units: readonly AmountValue[];
+  /** 締めの一行に、これから足される分。 */
+  forecast?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
 }) {
@@ -96,6 +107,7 @@ export function NetRow({
       <span className="cell-main">{label}</span>
       <Units
         units={units}
+        forecast={forecast}
         mainCurrency={mainCurrency}
         separator={separator}
       />
@@ -109,32 +121,51 @@ export function NetRow({
  */
 export function Units({
   units,
+  forecast = [],
   mainCurrency,
   separator,
 }: {
   units: readonly AmountValue[];
+  /** 実績の下に括弧書きで添える、これから足される分。 */
+  forecast?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
 }) {
-  const main = units.filter((amount) => amount.currency === mainCurrency);
-  const others = units.filter((amount) => amount.currency !== mainCurrency);
+  const isMain = (amount: AmountValue) => amount.currency === mainCurrency;
 
   return (
     <>
       <span className="cell-number">
-        {main.map((amount) => (
+        {units.filter(isMain).map((amount) => (
           <span key={amount.currency} className="line">
             {groupDigits(amount.number, separator)}
           </span>
         ))}
+        {forecast.filter(isMain).map((amount) => (
+          <span key={amount.currency} className="line forecast">
+            {signed(amount.number, separator)}
+          </span>
+        ))}
       </span>
       <span className="cell-other">
-        {others.map((amount) => (
+        {units.filter((amount) => !isMain(amount)).map((amount) => (
           <span key={amount.currency} className="line">
             {groupDigits(amount.number, separator)} {amount.currency}
+          </span>
+        ))}
+        {forecast.filter((amount) => !isMain(amount)).map((amount) => (
+          <span key={amount.currency} className="line forecast">
+            {signed(amount.number, separator)} {amount.currency}
           </span>
         ))}
       </span>
     </>
   );
+}
+
+/** これから足される分。符号を明に出し、実績と見分けられるよう括弧に入れる。 */
+function signed(number: string, separator: string): string {
+  const negative = number.startsWith("-");
+  const size = groupDigits(negative ? number.slice(1) : number, separator);
+  return `(${negative ? "-" : "+"} ${size})`;
 }

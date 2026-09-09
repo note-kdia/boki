@@ -1,4 +1,6 @@
-import type { BeancountError } from "../ledger/rustledger";
+import type { AmountValue, BeancountError } from "../ledger/rustledger";
+import { flatten } from "./accountTree";
+import type { Statement } from "./statement";
 
 /**
  * 二つの計算書で共通の、誤りの知らせ方。
@@ -57,4 +59,21 @@ export function ForecastToggle({
       {label}
     </button>
   );
+}
+
+/**
+ * 計算書の中から、その勘定科目の金額を引く。
+ *
+ * 見込み分は実績と同じ形の計算書として組むので、行を描くときにここで引き当てる。
+ * 部分木の合計も符号も、計算書を組んだ時点で済んでいる。
+ */
+export function amountsOf(
+  statement: Statement | undefined,
+  account: string,
+): readonly AmountValue[] {
+  if (statement === undefined) return [];
+  const node = statement.sections
+    .flatMap((section) => flatten(section.nodes))
+    .find((each) => each.account === account);
+  return node?.amounts ?? [];
 }

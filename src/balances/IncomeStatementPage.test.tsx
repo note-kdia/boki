@@ -74,7 +74,9 @@ async function listedRows(): Promise<string[]> {
     .filter((row) => row.classList.contains("tree-row"))
     .map((row) => {
       const account = row.querySelector(".cell-main")?.textContent ?? "";
-      const number = row.querySelector(".cell-number")?.textContent ?? "";
+      const number =
+        row.querySelector(".cell-number .line:not(.forecast)")?.textContent ??
+        "";
       return `${account} ${number}`;
     });
 }
@@ -85,6 +87,15 @@ function columnHeads(): { main: string; other: string }[] {
     main: head.querySelector(".cell-number")?.textContent ?? "",
     other: head.querySelector(".cell-other")?.textContent ?? "",
   }));
+}
+
+/** その口座の行に添えられた、これから足される分。 */
+function forecastOf(account: string): string {
+  const row = [...document.querySelectorAll(".tree-row")].find(
+    (each) => each.querySelector(".cell-main")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return row.querySelector(".cell-number .line.forecast")?.textContent ?? "";
 }
 
 /** その口座の行を「メイン通貨の金額 / その他の通貨」で読み取る。 */
@@ -152,9 +163,11 @@ describe("これから出ていくもの (予測)", () => {
 
     includeForecast();
 
+    // 実績は 0 のまま。これから出ていく分を括弧書きで下に添える
     await waitFor(async () => {
-      expect(await listedRows()).toContain("Rent 85000");
+      expect(await listedRows()).toContain("Rent 0");
     });
+    expect(forecastOf("Rent")).toBe("(+ 85000)");
   });
 
   it("枠を使った分は、予測に二重に立たない", async () => {
@@ -165,9 +178,9 @@ describe("これから出ていくもの (予測)", () => {
 
     includeForecast();
 
-    await waitFor(async () => {
-      expect(await listedRows()).toContain("Food 30000");
-    });
+    // 使った 1 万はそのまま。足されるのは残りの 2 万で、3 万にはならない
+    await waitFor(() => expect(forecastOf("Food")).toBe("(+ 20000)"));
+    expect(await listedRows()).toContain("Food 10000");
   });
 
   it("過ぎた見込みは予測に立たない", async () => {

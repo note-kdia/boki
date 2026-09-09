@@ -15,11 +15,11 @@ import type { Expectation } from "./expectations";
 import { massIn } from "./mass";
 
 /**
- * 実績に使い残しを足した、予測の行。
+ * 予測として、実績に足す分。
  *
  * 見込みをただ足すと、計画と実績が二重に立つ。食費の枠 3 万を書いて 1 万使えば、
  * 足し算では 4 万になるが、出したいのは 3 万。使った 1 万は枠を食っているので、
- * 残っているのは 2 万だけ。
+ * これから出ていくのは残りの 2 万だけ。
  *
  *     予測 = 実績 + 使い残し
  *
@@ -32,29 +32,8 @@ import { massIn } from "./mass";
  * 符号は台帳のまま返す。計算書の向きに直すのは読む側 (`incomeStatement`)。
  */
 
-export function projectedRows(
-  expectations: readonly Expectation[],
-  actuals: readonly AccountAmounts[],
-  window: DateRange,
-  today: string,
-): AccountAmounts[] {
-  const remaining = remainingRows(expectations, actuals, window, today);
-  const rows = new Map<string, AmountValue[]>(
-    actuals.map((row) => [row.account, [...row.amounts]]),
-  );
-
-  for (const row of remaining) {
-    rows.set(row.account, [...(rows.get(row.account) ?? []), ...row.amounts]);
-  }
-
-  return [...rows].map(([account, amounts]) => ({
-    account,
-    amounts: sumByCurrency(amounts),
-  }));
-}
-
 /** 勘定科目ごとの使い残し。何も残っていない勘定科目は返さない。 */
-function remainingRows(
+export function remainingRows(
   expectations: readonly Expectation[],
   actuals: readonly AccountAmounts[],
   window: DateRange,
@@ -182,4 +161,57 @@ function numberOf(
 
 function rangeOf(expectation: Expectation): DateRange {
   return { from: expectation.from, to: expectation.to };
+}
+
+/**
+ * 計画だけがあって実績の無い勘定科目を、金額 0 の行として足す。
+ *
+ * 計算書の行は実績から作るので、これが無いと来月の家賃を書いてあっても行が
+ * 立たず、予測の桁ごと出てこない。実績のある勘定科目には足さない。勘定科目
+ * ツリーは同じ勘定科目の行を後から上書きするので、足すと実績が消える。
+ */
+export function plannedAccounts(
+  planned: readonly AccountAmounts[],
+  actuals: readonly AccountAmounts[],
+): AccountAmounts[] {
+  return planned
+    .filter((row) => !actuals.some((each) => each.account === row.account))
+    .map(({ account, amounts }) => ({
+      account,
+      amounts: amounts.map(({ number, currency }) => ({
+        number: (0).toFixed(scaleOf(number)),
+        currency,
+      })),
+    }));
+}
+
+/**
+ * 二つの行の差 (左 − 右)。
+ *
+ * 貸借対照表の見込み分は、見込みを含めた残高と実績の残高の差で出す。あちらが
+ * 出すのは将来の残高なので、枠を食う話ではなく、見込みの取引をそのまま足した
+ * ものになる。
+ */
+export function differenceRows(
+  left: readonly AccountAmounts[],
+  right: readonly AccountAmounts[],
+): AccountAmounts[] {
+  const rows = new Map<string, AmountValue[]>();
+  for (const row of left) rows.set(row.account, [...row.amounts]);
+  for (const row of right) {
+    rows.set(row.account, [
+      ...(rows.get(row.account) ?? []),
+      ...row.amounts.map(({ number, currency }) => ({
+        number: negate(number),
+        currency,
+      })),
+    ]);
+  }
+
+  return [...rows]
+    .map(([account, amounts]) => ({
+      account,
+      amounts: sumByCurrency(amounts).filter((each) => !isZero(each.number)),
+    }))
+    .filter((row) => row.amounts.length > 0);
 }
