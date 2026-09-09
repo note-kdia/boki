@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -24,6 +24,7 @@ option "operating_currency" "JPY"
 
 2026-01-01 open Assets:Cash JPY
 2026-01-01 open Assets:Bank JPY
+2026-01-01 open Liabilities:Card JPY
 2026-01-01 open Expenses:Food JPY
 2026-01-01 open Income:Salary JPY
 
@@ -68,11 +69,37 @@ function amount(): string {
   return screen.getByRole("status").textContent ?? "";
 }
 
-/** 勘定科目や口座を、プルダウンから選ぶ。 */
+/** 勘定科目や口座を、その行から選択画面に入って一覧から選ぶ。 */
 function choose(label: string, account: string) {
-  fireEvent.change(screen.getByLabelText(label), {
-    target: { value: account },
-  });
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+  // 一覧は分類ごとに分かれていて、根は見出しに出ている
+  fireEvent.click(inSection("一覧", withoutRoot(account)));
+}
+
+/** 一覧に出る名前。根は分類の見出しになっているので、その先だけ。 */
+function withoutRoot(account: string): string {
+  return account.split(":").slice(1).join(":");
+}
+
+/** 選択画面の、その段に並んでいる勘定科目のボタン。 */
+function inSection(section: string, account: string): HTMLElement {
+  return within(screen.getByRole("region", { name: section })).getByRole(
+    "button",
+    { name: account },
+  );
+}
+
+/** その段に並んでいる勘定科目を上から。 */
+function listedIn(section: string): string[] {
+  return within(screen.getByRole("region", { name: section }))
+    .queryAllByRole("button")
+    .map((button) => button.textContent ?? "");
+}
+
+/** その行がいま出している選択。まだなら「未選択」。 */
+function chosen(label: string): string {
+  const row = screen.getByRole("button", { name: new RegExp(`^${label}`) });
+  return row.querySelector(".value")?.textContent ?? "";
 }
 
 /** 支出の記入で選ぶ二つ。上から勘定科目、出金元。 */
@@ -275,14 +302,11 @@ describe("スマホで一件書く", () => {
     press("6", "3", "5", "0", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 選ぶのは口座だけ。出金元の欄は無く、費用の科目も挙がらない
-    expect(screen.queryByLabelText("出金元")).toBeNull();
-    expect(
-      [...screen.getByLabelText("勘定科目").querySelectorAll("option")].map(
-        (option) => option.textContent,
-      ),
-    ).not.toContain("Expenses:Food");
-    choose("勘定科目", "Assets:Cash");
+    // 選ぶのは口座だけ。出金元の行は無く、選択画面にも費用の科目は挙がらない
+    expect(screen.queryByRole("button", { name: /^出金元/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+    expect(listedIn("一覧")).not.toContain("Food");
+    fireEvent.click(inSection("一覧", "Cash"));
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancount に保存しました。");
 
@@ -305,11 +329,8 @@ describe("スマホで一件書く", () => {
     // 二件目。金額を打ち直して、科目を選べばそのまま書ける
     press("8", "0", "0");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(screen.getByLabelText("出金元")).toHaveProperty(
-      "value",
-      "Assets:Cash",
-    );
-    expect(screen.getByLabelText("勘定科目")).toHaveProperty("value", "");
+    expect(chosen("出金元")).toBe("Assets:Cash");
+    expect(chosen("勘定科目")).toBe("未選択");
 
     choose("勘定科目", "Expenses:Food");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
@@ -377,10 +398,7 @@ describe("簡易と詳細を行き来する", () => {
 
     // 選んでいた勘定科目も引き継がれている
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(screen.getByLabelText("勘定科目")).toHaveProperty(
-      "value",
-      "Expenses:Food",
-    );
+    expect(chosen("勘定科目")).toBe("Expenses:Food");
   });
 
   it("簡易に置き場所の無い欄が打ってあれば、移る前に確かめる", async () => {
@@ -552,5 +570,179 @@ describe("詳細選択の段の並び", () => {
 
     expect(detailedShown()).toBe(true);
     expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "1200");
+  });
+});
+
+describe("勘定科目を選ぶ画面", () => {
+  it("行を押すと選択画面になり、選ぶと元の段に戻って選んだものが出る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+
+    // 画面ごと入れ替わる。選べるのは費用の科目だけ
+    expect(screen.getByRole("heading", { name: "勘定科目" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^日付/ })).toBeNull();
+    expect(screen.getByText("/new?step=account")).toBeTruthy();
+
+    fireEvent.click(inSection("一覧", "Food"));
+
+    expect(chosen("勘定科目")).toBe("Expenses:Food");
+    expect(screen.getByText("/new?step=details")).toBeTruthy();
+  });
+
+  it("選ばずに戻れる", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    choose("出金元", "Assets:Cash");
+
+    fireEvent.click(screen.getByRole("button", { name: /^出金元/ }));
+    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
+
+    expect(chosen("出金元")).toBe("Assets:Cash");
+    expect(screen.getByText("/new?step=details")).toBeTruthy();
+  });
+});
+
+describe("最近使った勘定科目", () => {
+  it("まだ何も書いていなければ、そう出る", async () => {
+    localStorage.clear();
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+
+    expect(screen.getByText("最近使った勘定科目はありません。")).toBeTruthy();
+    expect(listedIn("最近使った")).toEqual([]);
+  });
+
+  it("保存した科目と出金元が、次の記入では頭に出る", async () => {
+    localStorage.clear();
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    chooseExpense("Expenses:Food", "Assets:Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancount に保存しました。");
+
+    // 次の一件。同じ科目を一覧から探さずに選べる
+    press("8", "0", "0");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+    expect(listedIn("最近使った")).toEqual(["Expenses:Food"]);
+
+    fireEvent.click(inSection("最近使った", "Expenses:Food"));
+    expect(chosen("勘定科目")).toBe("Expenses:Food");
+
+    fireEvent.click(screen.getByRole("button", { name: /^出金元/ }));
+    expect(listedIn("最近使った")).toEqual(["Assets:Cash"]);
+  });
+
+  it("書かずに選び直しただけの科目は覚えない", async () => {
+    localStorage.clear();
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    choose("勘定科目", "Expenses:Food");
+
+    // 保存せずにもう一度開く
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+
+    expect(listedIn("最近使った")).toEqual([]);
+  });
+});
+
+describe("一覧の分け方", () => {
+  it("資産・負債といった分類ごとに分かれて並ぶ", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    // 出金元は財布も口座もカードも選べるので、分類が二つ出る
+    fireEvent.click(screen.getByRole("button", { name: /^出金元/ }));
+
+    const groups = [
+      ...document.querySelectorAll(".account-group h4 .plain"),
+    ].map((heading) => heading.textContent);
+    expect(groups).toEqual(["Assets", "Liabilities"]);
+
+    // 上に貼り付いたときは、どこの下かが分かる文言に変わる
+    expect(
+      [...document.querySelectorAll(".account-group h4 .crumb")].map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual(["一覧 > Assets", "一覧 > Liabilities"]);
+
+    // 分類の中身は、その根の下のものだけ
+    // 分類の中身は、その根の下のものだけ。根は見出しに出ているので繰り返さない
+    const [assets] = document.querySelectorAll(".account-group");
+    expect([...assets.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Bank",
+      "Cash",
+    ]);
+  });
+});
+
+describe("段の頭の行", () => {
+  it("金額の段は、× で記入をやめて仕訳帳に戻る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(screen.getByText("/journal")).toBeTruthy();
+  });
+
+  it("段を行き来したあとでも、× は仕訳帳に戻る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+
+    // 次へで段を進め、戻ってから閉じる (履歴が積もっていても迷わない)
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(screen.getByText("/journal")).toBeTruthy();
+  });
+
+  it("どの段にも同じ頭の行があり、いまの段の名前が出る", async () => {
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+    expect(screen.getByRole("heading", { name: "記入" })).toBeTruthy();
+
+    press("1", "2", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    expect(screen.getByRole("heading", { name: "記入" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+    expect(screen.getByRole("heading", { name: "勘定科目" })).toBeTruthy();
+
+    // 戻る道はどの段でも同じ場所にある
+    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "戻る" }));
+    expect(screen.getByRole("button", { name: "7" })).toBeTruthy();
   });
 });

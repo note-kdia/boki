@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { AccountRoots } from "../ledger/accountRoots";
 import { includedFiles } from "../ledger/includedFiles";
@@ -7,6 +7,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
+import { groupByRoot, under, withoutRoot } from "./accountGroups";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
@@ -25,6 +26,7 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
+import { readRecent, recentIn, rememberAccount } from "./recentAccounts";
 import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
 import { chooseTarget, TARGET_KEY } from "./target";
@@ -54,8 +56,14 @@ const SIMPLE_KINDS: readonly SimpleKind[] = ["transaction", "balance"];
 
 const DIRECTIONS: readonly SimpleDirection[] = ["expense", "income"];
 
-/** 金額を打つ段と、どこからどこへかを選ぶ段。 */
-export type SimpleStep = "amount" | "details";
+/**
+ * 記入の段。
+ *
+ * 金額を打つ段、どこからどこへかを決める段、そして勘定科目と出金元を選ぶ段。
+ * 選ぶものは画面いっぱいの一覧にする。狭い画面では、選択肢を小さな窓に
+ * 押し込めるより、画面ごと入れ替えたほうが選びやすい。
+ */
+export type SimpleStep = "amount" | "details" | "account" | "funding";
 
 function tabId(kind: SimpleKind): string {
   return `simple-tab-${kind}`;
@@ -80,13 +88,6 @@ function neighbour(kind: SimpleKind, key: string): SimpleKind | undefined {
 
 function today(): string {
   return new Date().toLocaleDateString("sv-SE");
-}
-
-/** その根の下にある勘定科目だけ。選べるものを、いま要る側に絞るため。 */
-function under(accounts: readonly string[], roots: readonly string[]): string[] {
-  return accounts.filter((account) =>
-    roots.some((root) => account === root || account.startsWith(`${root}:`)),
-  );
 }
 
 /** 金額を持つ側の科目 (支出なら費用、収入なら収入、残高なら口座そのもの)。 */
@@ -116,6 +117,8 @@ export type SimpleEntryFormProps = {
    * して詳細を出す。
    */
   onDetailed(draft: TransactionDraft | BalanceDraft): void;
+  /** 記入をやめる。どこへ戻るかは置いた側が決める。 */
+  onClose(): void;
 };
 
 /** 台帳が読めるまでは組み立てない。通貨を台帳から採るため (`EntryForm` と同じ)。 */
@@ -139,6 +142,7 @@ function LoadedSimpleForm({
   step,
   onStep,
   onDetailed,
+  onClose,
 }: SimpleEntryFormProps & {
   ledger: Extract<LedgerState, { status: "ready" }>;
 }) {
@@ -215,6 +219,12 @@ function LoadedSimpleForm({
       setResult({ ...outcome, file: target });
       if (outcome.status !== "saved") return;
 
+      // 書けたものだけを覚える。次の記入で選択画面の頭に出る
+      rememberAccount("account", form.account);
+      if (form.kind === "transaction") {
+        rememberAccount("funding", form.funding);
+      }
+
       // 次の一件へ。日付と向きと出金元は残す (同じ日に同じ財布から続く)
       setForm((current) => ({
         ...current,
@@ -229,12 +239,55 @@ function LoadedSimpleForm({
     }
   };
 
+  if (step === "account" || step === "funding") {
+    const choosing = step === "account";
+    const label = choosing
+      ? m.entry.account
+      : form.direction === "expense"
+        ? m.entry.simple.from
+        : m.entry.simple.into;
+
+    return (
+      <div className="simple-entry" data-step={step}>
+        <StepHead
+          icon={<BackIcon />}
+          label={m.entry.simple.back}
+          title={label}
+          onPress={() => onStep("details", { replace: true })}
+        />
+
+        <AccountPicker
+          label={label}
+          options={under(
+            suggestions.accounts,
+            choosing ? choices.account : choices.funding,
+          )}
+          recent={readRecent(choosing ? "account" : "funding")}
+          roots={roots}
+          value={choosing ? form.account : form.funding}
+          onChoose={(account) => {
+            update(choosing ? { account } : { funding: account });
+            // 選んだら元の段へ。往復で履歴を積まない
+            onStep("details", { replace: true });
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="simple-entry" data-step={step}>
       {step === "amount" ? (
         <>
+          {/* 入口の段なので、戻るのではなく閉じる */}
+          <StepHead
+            icon={<CloseIcon />}
+            label={m.entry.close}
+            title={m.nav.newEntry}
+            onPress={onClose}
+          />
+
           <div className="entry-modes">
-            {/* 簡易と詳細は同じ記入の二つの見え方なので、種別より上に置く */}
             <button
               type="button"
               className="mode-switch"
@@ -375,16 +428,13 @@ function LoadedSimpleForm({
         </>
       ) : (
         <div className="simple-details">
-          {/* 戻り道は画面の左上。並びには入れず、上のバーのすぐ下に浮かせる */}
-          <button
-            type="button"
-            className="simple-back"
-            aria-label={m.entry.simple.back}
+          <StepHead
+            icon={<BackIcon />}
+            label={m.entry.simple.back}
+            title={m.nav.newEntry}
             // 同じところを往復しても履歴が積もらないようにする
-            onClick={() => onStep("amount", { replace: true })}
-          >
-            <BackIcon />
-          </button>
+            onPress={() => onStep("amount", { replace: true })}
+          />
 
           <div className="entry-modes">
             <button
@@ -443,28 +493,24 @@ function LoadedSimpleForm({
               </>
             )}
 
-            <label>
-              {m.entry.account}
-              <AccountSelect
-                options={under(suggestions.accounts, choices.account)}
-                value={form.account}
-                unset={m.entry.simple.unset}
-                onChoose={(account) => update({ account })}
-              />
-            </label>
+            <ChoiceRow
+              label={m.entry.account}
+              value={form.account}
+              unset={m.entry.simple.unset}
+              onOpen={() => onStep("account")}
+            />
 
             {form.kind === "transaction" && (
-              <label>
-                {form.direction === "expense"
-                  ? m.entry.simple.from
-                  : m.entry.simple.into}
-                <AccountSelect
-                  options={under(suggestions.accounts, choices.funding)}
-                  value={form.funding}
-                  unset={m.entry.simple.unset}
-                  onChoose={(funding) => update({ funding })}
-                />
-              </label>
+              <ChoiceRow
+                label={
+                  form.direction === "expense"
+                    ? m.entry.simple.from
+                    : m.entry.simple.into
+                }
+                value={form.funding}
+                unset={m.entry.simple.unset}
+                onOpen={() => onStep("funding")}
+              />
             )}
           </div>
 
@@ -483,6 +529,57 @@ function LoadedSimpleForm({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。
+ *
+ * 上のバーに接した位置に貼り付けて、たぐっても動かさない。長い一覧の途中でも
+ * 戻り道が同じ場所にあるようにするため。
+ */
+function StepHead({
+  icon,
+  label,
+  title,
+  onPress,
+}: {
+  icon: ReactNode;
+  /** 読み上げに出す、印の意味 (戻る・閉じる)。 */
+  label: string;
+  title: string;
+  onPress(): void;
+}) {
+  return (
+    <div className="step-head">
+      <button
+        type="button"
+        className="step-back"
+        aria-label={label}
+        onClick={onPress}
+      >
+        {icon}
+      </button>
+      <h2>{title}</h2>
+    </div>
+  );
+}
+
+/** 記入をやめて、元いた画面に戻る印。 */
+function CloseIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5" />
+    </svg>
   );
 }
 
@@ -507,31 +604,121 @@ function BackIcon() {
 }
 
 /**
- * 選べる勘定科目のプルダウン。
+ * 勘定科目を選ぶ行。押すと選択画面へ移る。
  *
- * 台帳に無い科目は選べない。簡易は「いつもの記入を速く」ためのものなので、
- * 新しい科目を作るような記入は詳細のフォームに任せる。
+ * 欄の見出しと、いま選んでいるものを一行に出す。選んでいなければそう出す。
  */
-function AccountSelect({
-  options,
+function ChoiceRow({
+  label,
   value,
   unset,
+  onOpen,
+}: {
+  label: string;
+  value: string;
+  unset: string;
+  onOpen(): void;
+}) {
+  return (
+    <button type="button" className="simple-choice" onClick={onOpen}>
+      <span className="label">{label}</span>
+      <span className="value" data-unset={value === ""}>
+        {value === "" ? unset : value}
+      </span>
+    </button>
+  );
+}
+
+/** 「最近使った」に出す数。 */
+const RECENT_SHOWN = 8;
+
+/**
+ * 選べる勘定科目。画面いっぱいに並べ、押すと選んで元の段に戻る。
+ *
+ * 二段にする。上はこの端末で最近使ったもの (いつも打つ数個はここで足りる)、
+ * 下は台帳にあるすべてで、こちらは根ごとに分ける。台帳に無い科目は選べない。簡易は「いつもの記入を速く」
+ * ためのものなので、新しい科目を作るような記入は詳細のフォームに任せる。
+ */
+function AccountPicker({
+  label,
+  options,
+  recent,
+  roots,
+  value,
+  onChoose,
+}: {
+  label: string;
+  options: readonly string[];
+  recent: readonly string[];
+  roots: AccountRoots;
+  value: string;
+  onChoose(account: string): void;
+}) {
+  const m = useMessages();
+  const lately = recentIn(recent, options, RECENT_SHOWN);
+
+  return (
+    <div className="account-picker">
+      <section aria-label={m.entry.simple.recent}>
+        <h3>{m.entry.simple.recent}</h3>
+        {lately.length === 0 ? (
+          <p className="notice">{m.entry.simple.noRecent(label)}</p>
+        ) : (
+          <AccountList options={lately} value={value} onChoose={onChoose} />
+        )}
+      </section>
+
+      <section aria-label={m.entry.simple.all}>
+        <h3>{m.entry.simple.all}</h3>
+        {/* まず根 (資産・負債・費用…) で分ける。名前は台帳に書いてあるとおり */}
+        {groupByRoot(options, roots).map((group) => (
+          <div className="account-group" key={group.root}>
+            {/* 貼り付いているあいだは「一覧 > 資産」、並びの中では「資産」。
+                出し分けは CSS (どちらか片方だけを描く) */}
+            <h4>
+              <span className="crumb">{m.entry.simple.inAll(group.root)}</span>
+              <span className="plain">{group.root}</span>
+            </h4>
+            <AccountList
+              options={group.accounts}
+              // 分類は見出しが言っているので、一件ずつ根は繰り返さない
+              strip={group.root}
+              value={value}
+              onChoose={onChoose}
+            />
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function AccountList({
+  options,
+  strip,
+  value,
   onChoose,
 }: {
   options: readonly string[];
+  /** 見出しになっている根。渡すと、その分だけ短くして出す。 */
+  strip?: string;
   value: string;
-  unset: string;
   onChoose(account: string): void;
 }) {
   return (
-    <select value={value} onChange={(event) => onChoose(event.target.value)}>
-      <option value="">{unset}</option>
+    <ul>
       {options.map((account) => (
-        <option key={account} value={account}>
-          {account}
-        </option>
+        <li key={account}>
+          <button
+            type="button"
+            aria-current={account === value}
+            onClick={() => onChoose(account)}
+          >
+            {strip === undefined ? account : withoutRoot(account, strip)}
+          </button>
+        </li>
       ))}
-    </select>
+    </ul>
   );
 }
 

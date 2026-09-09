@@ -5,7 +5,7 @@ import type { DirectiveJson } from "../ledger/rustledger";
 import { useNarrowScreen } from "../ui/useNarrowScreen";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { EntryForm } from "./EntryForm";
-import { SimpleEntryForm } from "./SimpleEntryForm";
+import { SimpleEntryForm, type SimpleStep } from "./SimpleEntryForm";
 import type { SimpleState } from "./simpleDraft";
 
 /**
@@ -19,8 +19,9 @@ import type { SimpleState } from "./simpleDraft";
  * ときだけ画面の広さで決め、柱が畳まれる狭さなら簡易から始める。判定が外れても
  * 種別の右肩のリンクで行き来できるし、URL を人に渡したときはその通りに開く。
  *
- * 簡易の段 (金額 → 詳細選択) も URL に持つ (`?step=details`)。端末の戻る操作で
- * 一つ前の段に戻れるようにするため。
+ * 簡易の段 (金額 → 詳細選択 → 勘定科目を選ぶ) も URL に持つ
+ * (`?step=details`、`?step=account`、`?step=funding`)。端末の戻る操作で一つ前の
+ * 段に戻れるようにするため。
  *
  * 打ちかけの値は URL に載せない。共有しても意味が無いうえ、打つたびに履歴が
  * 積もる。値はフォームが持ったままで、段を移っても同じ部品が出続ける。簡易から
@@ -59,11 +60,12 @@ export function EntryFormPage() {
     return (
       <SimpleEntryForm
         initial={carriedSimple}
-        step={params.get("step") === "details" ? "details" : "amount"}
+        step={stepOf(params.get("step"))}
         onStep={(step, { replace = false } = {}) => {
           const next = new URLSearchParams(params);
-          if (step === "details") next.set("step", "details");
-          else next.delete("step");
+          // 金額の段は入口なので、印を付けない (`/new` がその段)
+          if (step === "amount") next.delete("step");
+          else next.set("step", step);
           setParams(next, { replace });
         }}
         onDetailed={(draft) => {
@@ -71,6 +73,12 @@ export function EntryFormPage() {
           // 行き来はリンクでできるので、履歴には積まない
           setParams({ form: "full" }, { replace: true });
         }}
+        /*
+         * 記入をやめたら仕訳帳へ。段を移るたびに履歴が積もるので、一つ戻る
+         * (`navigate(-1)`) では記入の画面の中で行き来するだけになる。書いた
+         * ものは仕訳帳に出るので、やめたときの行き先もそこにする。
+         */
+        onClose={() => navigate("/journal")}
       />
     );
   }
@@ -96,6 +104,18 @@ export function EntryFormPage() {
       }}
     />
   );
+}
+
+/** URL が指している段。知らない値なら入口 (金額の段) から始める。 */
+function stepOf(written: string | null): SimpleStep {
+  switch (written) {
+    case "details":
+    case "account":
+    case "funding":
+      return written;
+    default:
+      return "amount";
+  }
 }
 
 /**

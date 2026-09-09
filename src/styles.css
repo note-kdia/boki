@@ -112,6 +112,11 @@ body {
   padding-top: 1rem;
 }
 
+/* 簡易の記入だけは、頭の行が上のバーに接する (頭の余白はその行が持つ) */
+.app:has(.simple-entry) main {
+  padding-top: 0;
+}
+
 /* 行き先の柱。中身をたぐっても見えているように、バーの下に貼り付ける */
 .app-side {
   position: sticky;
@@ -270,8 +275,10 @@ body {
   .simple-entry[data-step="amount"] {
     display: flex;
     flex-direction: column;
-    /* 上のバーと、中身の頭の余白を除いた残り */
-    min-height: calc(100dvh - var(--top-height) - 1rem);
+    /* 上のバーを除いた残り。svh (ブラウザのバーが出ているときの高さ) で測る。
+       dvh だとバーが引っ込んだときの高さになり、その分だけ画面からはみ出して
+       たぐれてしまう */
+    min-height: calc(100svh - var(--top-height));
     /* 画面のいちばん下に指を当てることになるので、少し浮かせる */
     padding-bottom: 3.2rem;
   }
@@ -303,10 +310,13 @@ body {
     background: var(--bg);
   }
 
-  /* 余った高さはテンキーが取る。四つの段は同じ高さに割る */
+  /*
+   * 余った高さはテンキーが取る。四つの段は同じ高さに割る。低い画面では詰めて
+   * 収める (下限を高く取ると、そのぶん画面からはみ出してたぐれてしまう)。
+   */
   .simple-entry[data-step="amount"] .keypad {
     flex: 1;
-    grid-template-rows: repeat(4, minmax(3.6rem, 1fr));
+    grid-template-rows: repeat(4, minmax(2.6rem, 1fr));
   }
 
   .nav-scrim {
@@ -1494,12 +1504,11 @@ button.row-rest {
  * 端末を片手で持ったまま、打つところと次に押すところが動かないようにする。
  */
 .simple-entry {
-  /* 左上の戻り道を浮かせる先 */
-  position: relative;
+  /* 上に貼り付いている頭の行の高さ (余白を含む)。一覧の見出しはこの下に
+     貼り付く */
+  --step-head: 3.8rem;
   /* 広い画面で `?form=simple` を開いたときに、間延びさせない */
   max-width: 24rem;
-  /* 上のバーから離す。記入は一枚の紙として、他の画面より頭を下げる */
-  padding-top: 2.2rem;
 }
 
 .simple-direction {
@@ -1578,13 +1587,12 @@ button.row-rest {
   display: grid;
   /* 左の三列が数字、右の一列が四則演算 */
   grid-template-columns: repeat(3, 1fr) 3.5rem;
-  align-items: center;
-  gap: 0.2rem;
+  /* 升目のあいだは空けない。押せる場所を升目いっぱいにするため */
   margin-top: 0.5rem;
 }
 
 .keypad button {
-  /* 指で押す大きさ */
+  /* 押せる場所は升目そのもの。字の周りだけでなく、升目のどこでも受ける */
   min-height: 3.6rem;
   border: none;
   border-radius: 8px;
@@ -1602,16 +1610,26 @@ button.row-rest {
  * 四則演算。買ったものを足す、割り勘で割る、といった計算を記入の手前で
  * 済ませる。数字と間違えないよう、丸くして地色を敷く。
  */
+/*
+ * 四則演算。丸は地色として描き、押せる場所は数字と同じく升目いっぱいに取る
+ * (丸の中だけを押せる場所にすると、指では外しやすい)。
+ */
 .keypad .keypad-operator {
-  justify-self: center;
-  width: 2.8rem;
-  min-height: 2.8rem;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  background: radial-gradient(
+    circle 1.4rem at 50% 50%,
+    color-mix(in srgb, var(--fg) 10%, transparent) 98%,
+    transparent 100%
+  );
 }
 
 .keypad .keypad-operator:active {
-  background: color-mix(in srgb, var(--fg) 20%, transparent);
+  background:
+    radial-gradient(
+      circle 1.4rem at 50% 50%,
+      color-mix(in srgb, var(--fg) 20%, transparent) 98%,
+      transparent 100%
+    ),
+    color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
 /* 打ち終わりの行。真ん中に次へ、右端に一字消す */
@@ -1662,6 +1680,170 @@ button.row-rest {
   font-size: 0.8rem;
 }
 
+/* 勘定科目を選ぶ行。見出しの下に、いま選んでいるものを欄と同じ体裁で出す */
+.simple-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.simple-choice .value {
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+/* まだ選んでいないことは、欄の字を薄くして出す */
+.simple-choice .value[data-unset="true"] {
+  color: var(--muted);
+}
+
+/*
+ * 勘定科目を選ぶ画面。狭い画面では選択肢を窓に押し込めず、画面ごと入れ替える。
+ */
+/*
+ * 段の頭の行。戻る (閉じる) 印の右に、いまの段の名前。
+ *
+ * たぐっても残す。長い一覧の途中で戻れなくならないようにするため。頭の余白は
+ * この行の内側に持つ (外の余白のままだと、貼り付くまでのあいだ少し動く)。下の
+ * 余白も同じ理由で padding にする (margin だと、その隙間から中身が透ける)。
+ */
+.step-head {
+  position: sticky;
+  top: var(--top-height);
+  /* 一覧の見出しより手前。見出しはこの下をくぐって流れる */
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.2rem 0 1rem;
+  background: var(--bg);
+}
+
+/* 印は字を添えず、形だけ。押せる場所は字よりわずかに広く取る */
+.step-back {
+  display: flex;
+  align-items: center;
+  padding: 0.2rem;
+  border: none;
+  background: none;
+  color: var(--fg);
+}
+
+.step-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/*
+ * 見出しは上に貼り付く。長い一覧をたぐっても、いまどこを見ているのかが
+ * 分かるようにするため。貼り付く先は上のバーの下 (バーの高さのぶん下げる)。
+ */
+.account-picker h3 {
+  position: sticky;
+  top: calc(var(--top-height) + var(--step-head));
+  z-index: 1;
+  margin: 0;
+  padding: 0.4rem 0 0.2rem;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* 二段の切れ目。一覧の行の区切りより上に、線一本だけ引く */
+.account-picker section + section {
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+
+/* 一覧の中の、根ごとの区切り。段の見出しより小さく、字だけで出す */
+.account-group + .account-group {
+  margin-top: 1rem;
+}
+
+/*
+ * 分類の見出しも同じ場所に貼り付く。段の見出し (一覧) と重なる位置なので、
+ * こちらを手前にして置き換わって見えるようにする。
+ *
+ * 貼り付いているあいだだけ「一覧 > 資産」と出す。並びの中にあるときは、すぐ上に
+ * 「一覧」が見えているので「資産」だけでよい。貼り付いたかどうかは、この見出し
+ * 自身を scroll-state のコンテナにして CSS から見る。まだ受けないブラウザでは
+ * 貼り付いても「資産」のまま (読めなくはならない)。
+ */
+.account-group h4 {
+  position: sticky;
+  top: calc(var(--top-height) + var(--step-head));
+  z-index: 2;
+  container-type: scroll-state;
+  margin: 0;
+  padding: 0.4rem 0 0.2rem;
+  background: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.account-group h4 .crumb {
+  display: none;
+}
+
+@container scroll-state(stuck: top) {
+  .account-group h4 .crumb {
+    display: inline;
+  }
+
+  .account-group h4 .plain {
+    display: none;
+  }
+}
+
+/* まだ何も書いていないとき。並ぶものが無いことだけを薄く出す */
+.account-picker .notice {
+  margin: 0;
+  padding: 0.4rem 0;
+}
+
+.account-picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-picker li + li {
+  border-top: 1px solid var(--line);
+}
+
+.account-picker button {
+  display: block;
+  width: 100%;
+  padding: 0.9rem 0.4rem;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+/* いま選んでいるものは太く。押した先で何が変わるかが分かる */
+.account-picker button[aria-current="true"] {
+  font-weight: 600;
+}
+
+.account-picker button:active {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
 /* 欄そのものは、見出しより大きい字で幅いっぱいに */
 .simple-fields input,
 .simple-fields select,
@@ -1684,24 +1866,6 @@ button.row-rest {
   justify-content: flex-end;
   gap: 1rem;
   margin-top: 1.5rem;
-}
-
-
-/*
- * 金額の段に戻る印。行き先を変えるものなので、字は添えず矢印だけにする。
- * 中身の並びには入れず、上のバーのすぐ下に浮かせる (頭の余白は中身のもので、
- * 戻り道はその外に置きたいため)。
- */
-.simple-back {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  padding: 0.2rem;
-  border: none;
-  background: none;
-  color: var(--fg);
 }
 
 .simple-next {
@@ -1729,7 +1893,7 @@ button.row-rest {
   color: var(--muted);
 }
 
-/* 簡易と詳細を行き来するリンクの行。種別の上に、右に寄せて詰めて置く */
+/* 簡易と詳細を行き来するリンクの行。頭の行の下に、右に寄せて詰めて置く */
 .entry-modes {
   display: flex;
   align-items: center;
