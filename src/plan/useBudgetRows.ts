@@ -11,6 +11,7 @@ import { useLedger } from "../ledger/ledgerContext";
 import type { AmountValue, BeancountError } from "../ledger/rustledger";
 import type { LedgerSnapshot } from "../ledger/worker/protocol";
 import { measure, shareActuals, type Measured } from "./consume";
+import { dailyOf, type Daily } from "./daily";
 import {
   readExpectations,
   type Expectation,
@@ -34,6 +35,8 @@ export type BudgetRow = {
   /** 一つの通貨についての、枠と実績。 */
   measured: Measured;
   progress: Progress;
+  /** 今日の一日分。今日が期間の外にある枠では undefined。 */
+  daily?: Daily;
 };
 
 export type BudgetRows = {
@@ -69,6 +72,15 @@ export function useBudgetRows(
   }, [snapshot]);
 
   const periods = useMemo(() => distinctPeriods(frames), [frames]);
+  // 今日の実績も一度だけ問う。今日を含む枠があるときだけ要る
+  const needsToday = useMemo(
+    () => frames.some((frame) => frame.from <= today && today <= frame.to),
+    [frames, today],
+  );
+  const asked = useMemo(
+    () => (needsToday ? [...periods, { from: today, to: today }] : periods),
+    [periods, needsToday, today],
+  );
   const [actuals, setActuals] = useState<
     | { rows: Map<string, AccountAmounts[]>; errors: BeancountError[] }
     | undefined
@@ -76,20 +88,20 @@ export function useBudgetRows(
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
   // 期間ごとに一度ずつ問う。台帳が組み直されたら問い直し、遅れて届いた応答は捨てる
-  const key = periods.map(periodKey).join("|");
+  const key = asked.map(periodKey).join("|");
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
       const answers = await Promise.all(
-        periods.map((period) => query(balanceQuery(period))),
+        asked.map((period) => query(balanceQuery(period))),
       );
       if (cancelled) return;
 
       setActuals({
         rows: new Map(
           answers.map((answer, index) => [
-            periodKey(periods[index]),
+            periodKey(asked[index]),
             readAccountAmounts(answer),
           ]),
         ),
@@ -105,12 +117,14 @@ export function useBudgetRows(
     return () => {
       cancelled = true;
     };
-    // periods は key と同じものを表す。配列の同一性では毎回問い直してしまう
+    // asked は key と同じものを表す。配列の同一性では毎回問い直してしまう
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, snapshot, key]);
 
   const rows = useMemo(() => {
     if (actuals === undefined) return undefined;
+
+    const todayRows = actuals.rows.get(periodKey({ from: today, to: today }));
 
     return periods.flatMap((period) => {
       const inPeriod = frames.filter(
@@ -119,6 +133,10 @@ export function useBudgetRows(
       const spent = actuals.rows.get(periodKey(period)) ?? [];
       const shared = shareActuals(inPeriod, (account) =>
         subtreeTotal(spent, account),
+      );
+      // 今日の実績も、同じ期間の枠どうしで同じように分け合う
+      const sharedToday = shareActuals(inPeriod, (account) =>
+        subtreeTotal(todayRows ?? [], account),
       );
 
       return inPeriod.flatMap((expectation) =>
@@ -131,6 +149,12 @@ export function useBudgetRows(
           expectation,
           measured,
           progress: progressOf(measured, period, today),
+          daily: dailyOf(
+            measured,
+            period,
+            sharedToday.get(expectation) ?? [],
+            today,
+          ),
         })),
       );
     });

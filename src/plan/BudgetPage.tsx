@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { isoDate } from "../balances/monthRange";
 import { showDate } from "../ledger/dateFormat";
 import { StatementNotices } from "../balances/statementView";
-import { groupDigits } from "../journal/amounts";
+import { groupDigits, isZero } from "../journal/amounts";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
@@ -19,6 +19,10 @@ import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
  *
  * 消費率だけでは、超えそうなのか超えなさそうなのかが分からない。バーの塗りが
  * 消費率、縦の線が経過割合で、線より塗りが手前なら間に合っている。
+ *
+ * その下に今日の一本を積む。期間ぜんぶの一本では、今日いくらまで使えるのかが
+ * 読めない。全体が日割りの額 (残額 / 今日を含む残日数) で、塗りが今日の実績。
+ * 今日が期間の外にある枠には出さない。
  *
  * 既定では今日を含む枠とこれからの枠だけを出す。終わった枠は数が増える一方で、
  * いま気にするものではないため。
@@ -106,10 +110,8 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
         <div className="budget">
           <div className="row budget-head">
             <span className="cell-main">{m.budget.columns.account}</span>
-            <span className="cell-number">{m.budget.columns.frame}</span>
             <span className="cell-number">{m.budget.columns.actual}</span>
-            <span className="cell-number">{m.budget.columns.remaining}</span>
-            <span className="cell-number">{m.budget.columns.projected}</span>
+            <span className="cell-number">{m.budget.columns.budget}</span>
             {/* バーのぶんを空ける。見出しと行で桁の位置がずれないように */}
             <span className="budget-spacer" />
           </div>
@@ -146,7 +148,7 @@ function BudgetLine({
   mainCurrency?: string;
 }) {
   const m = useMessages();
-  const { expectation, measured, progress } = row;
+  const { expectation, measured, progress, daily } = row;
   // 今年の日付なら年を省く形がある。何年として描くかは仕訳帳と同じ決め方
   const thisYear = new Date().getFullYear();
 
@@ -173,12 +175,65 @@ function BudgetLine({
           {showDate(expectation.to, dates, thisYear)}
         </span>
       </span>
-      <span className="cell-number">{amount(measured.frame)}</span>
-      <span className="cell-number">{amount(measured.actual)}</span>
-      <span className="cell-number">{amount(measured.remaining)}</span>
-      <span className="cell-number">{amount(measured.projected)}</span>
-      <Bar progress={progress} label={m.budget.pace} />
+      {/* 今日のぶんは桁を増やさず、同じ桁の下の段に置く。上が期間ぜんぶ、
+          下が今日。今日が期間の外にある枠では下の段が無い */}
+      <span className="cell-number">
+        <span>{amount(measured.actual)}</span>
+        {daily !== undefined && (
+          <span className="budget-today-number">{amount(daily.spent)}</span>
+        )}
+      </span>
+      <span className="cell-number">
+        <span>{amount(measured.projected)}</span>
+        {daily !== undefined && (
+          <span className="budget-today-number">{amount(daily.allowance)}</span>
+        )}
+      </span>
+      <span className="budget-bars">
+        <Bar progress={progress} label={m.budget.pace} />
+        {daily !== undefined && <Today daily={daily} amount={amount} />}
+      </span>
     </li>
+  );
+}
+
+/**
+ * 今日の一本。全体が日割りの額 (残額 / 今日を含む残日数)、塗りが今日の実績。
+ *
+ * 期間ぜんぶのバーだけでは、今日いくらまで使えるのかが読めない。額は実績・予算の
+ * 桁の下の段に並ぶので、ここはバーだけを描く。
+ */
+function Today({
+  daily,
+  amount,
+}: {
+  daily: NonNullable<BudgetRow["daily"]>;
+  amount: (number: string) => string;
+}) {
+  const m = useMessages();
+  // 日割りの額が 0 なら比が出ない。使った分はすべてはみ出しとして描く
+  const spent = daily.ratio ?? (isZero(daily.spent) ? 0 : 2);
+
+  return (
+    <span
+      className="budget-bar budget-bar-today"
+      role="img"
+      aria-label={m.budget.todayPace(
+        amount(daily.spent),
+        amount(daily.allowance),
+      )}
+    >
+      <span
+        className="budget-fill"
+        style={{ width: `${Math.min(spent, 1) * 100}%` }}
+      />
+      {spent > 1 && (
+        <span
+          className="budget-over"
+          style={{ width: `${Math.min(spent - 1, 1) * 100}%` }}
+        />
+      )}
+    </span>
   );
 }
 

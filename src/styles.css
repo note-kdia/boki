@@ -3019,7 +3019,7 @@ button.row-rest {
 }
 
 /*
- * 予算の一覧。桁は 勘定科目・枠・実績・残り・予測 と、右端のバー。期間は桁を
+ * 予算の一覧。桁は 勘定科目・実績・予測 と、右端のバー。期間は桁を
  * 立てず、勘定科目の下に添える。桁にすると、枠の名前と数字の両方が入らない。
  */
 .budget {
@@ -3067,10 +3067,33 @@ button.row-rest {
 /*
  * 進み具合の一本。塗りが消費率、縦の線が経過割合。線より塗りが手前なら
  * 間に合っている、追い越していれば超えそう、が並べただけで読める。
+ *
+ * その下に今日の一本を積む。期間ぜんぶのバーでは、今日いくらまで使えるのかが
+ * 読めないため。
  */
-.budget-bar,
+.budget-bars,
 .budget-spacer {
   flex: 0 1 6rem;
+}
+
+/*
+ * 上の段が期間ぜんぶ、下の段が今日。実績・予算の桁とバーで段の高さを揃えて、
+ * 横に読めば今日の実績と今日使える額が並ぶようにする。
+ */
+.budget .cell-number,
+.budget-bars {
+  display: grid;
+  grid-auto-rows: 1.25rem;
+  align-items: center;
+}
+
+.budget .cell-number {
+  justify-items: end;
+}
+
+.budget-today-number {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .budget-bar {
@@ -3113,6 +3136,18 @@ button.row-rest {
   );
 }
 
+/*
+ * 今日の一本。期間ぜんぶの一本より細くして、主が上、従が下だと分かるようにする。
+ * 塗りの色は期間ぜんぶの進み具合につられない (別の日の話なので)。
+ */
+.budget-bar-today {
+  height: 0.45rem;
+}
+
+.budget-row .budget-bar-today .budget-fill {
+  background: var(--accent);
+}
+
 /* 今日の位置。塗りとは別の意味なので、色ではなく線で出す */
 .budget-elapsed {
   position: absolute;
@@ -3131,7 +3166,7 @@ button.row-rest {
     flex: 0 1 auto;
   }
 
-  .budget-bar,
+  .budget-bars,
   .budget-spacer {
     flex: 0 1 4rem;
   }
