@@ -135,6 +135,15 @@ export type Repository = {
    * 中身が同じでも締めくくる (親が二つのコミットになる)。
    */
   commit(message: string): Promise<string | undefined>;
+  /**
+   * コミットができたら呼ばれる。返るのは聞くのをやめる手。
+   *
+   * 履歴が伸びたことは、保存 (`fileStore`) からも画面の Commit からも取り込み
+   * からも起きる。どこから起きたかは聞く側の関心ではないので、起きたことだけ
+   * をここから配る。聞いた側が何をするか (進み遅れを数え直す、送る) は上の層
+   * が決める。この口から先へは呼び返さない。
+   */
+  onCommitted(listener: (oid: string) => void): () => void;
   /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
   discard(path: string): Promise<void>;
   /** 新しいものから順に。 */
@@ -222,6 +231,12 @@ export function openRepository(
       if (isNotFound(error)) return undefined;
       throw error;
     }
+  };
+
+  /** コミットができたことを聞いている人たち。 */
+  const listeners = new Set<(oid: string) => void>();
+  const announce = (oid: string) => {
+    for (const listener of listeners) listener(oid);
   };
 
   /** 初回の保存で作る。既にあるものを init しても壊れない。 */
@@ -406,7 +421,13 @@ export function openRepository(
           : [await resolveRef({ fs, dir, ref: "HEAD" }), merging];
       const oid = await commit({ fs, dir, message, author: AUTHOR, parent });
       if (merging !== undefined) await fs.promises.unlink(mergeHead);
+      announce(oid);
       return oid;
+    },
+
+    onCommitted(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
 
     async discard(path) {

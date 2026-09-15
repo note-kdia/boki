@@ -140,6 +140,7 @@ export function LedgerProvider({
     if (current === undefined) return;
     let cancelled = false;
     let opened: LedgerResources | undefined;
+    let unlisten: (() => void) | undefined;
 
     const started = (async () => {
       const resources = await open(current);
@@ -175,7 +176,6 @@ export function LedgerProvider({
       const scheduler = createRebuildScheduler(build);
       rebuild.current = async (path, content) => {
         await files.write(path, content);
-        countAgain();
         // 組み直しの入力は、常に保存済みのテキスト全体から作り直す
         const snapshot = await scheduler.request(await readAll(), entryPoint);
         if (!cancelled) setState({ status: "ready", snapshot, files: latest });
@@ -205,6 +205,10 @@ export function LedgerProvider({
           .catch((error: unknown) => console.error(error));
       };
 
+      // 履歴が伸びたら数え直す。保存も、画面の Commit も、取り込みの締めくくり
+      // も同じ一本を通るので、書いた場所ごとに数え直しを足さなくて済む
+      unlisten = files.history.onCommitted(countAgain);
+
       // 働く木が動いたら、そのテキストで組み直す
       const refresh = async () => {
         const snapshot = await scheduler.request(await readAll(), entryPoint);
@@ -227,9 +231,7 @@ export function LedgerProvider({
         },
         commit: async (message) => {
           await files.history.stage();
-          const oid = await files.history.commit(message);
-          countAgain();
-          return oid;
+          return await files.history.commit(message);
         },
         discard: async (path) => {
           await files.history.discard(path);
@@ -281,6 +283,7 @@ export function LedgerProvider({
 
     return () => {
       cancelled = true;
+      unlisten?.();
       rebuild.current = undefined;
       repository.current = undefined;
       inspect.current = undefined;

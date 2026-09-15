@@ -403,3 +403,33 @@ describe("origin との進み遅れ", () => {
     expect(behind.getAttribute("data-some")).toBe("false");
   });
 });
+
+describe("保存したあとの進み遅れ", () => {
+  it("保存すると、送っていない分がその場で増える", async () => {
+    // 進み遅れを、手元に積まれたコミットの数で答える送り先
+    const resources = await openGitPage((fs) => {
+      const repo = openRepository(fs);
+      return {
+        ...repo,
+        status: async () => ({
+          ...(await repo.status()),
+          tracking: { ahead: (await repo.log()).length, behind: 0 },
+        }),
+      };
+    });
+
+    const link = await screen.findByRole("link", { name: /Git/ });
+    const ahead = () => Number(/↑(\d+)/.exec(link.textContent ?? "")?.[1]);
+    const before = await waitFor(() => {
+      const count = ahead();
+      expect(count).toBeGreaterThan(0);
+      return count;
+    });
+
+    // 消してしまった昼食を書き直して保存する
+    await act(() => resources.files.write("main.beancount", WITH_LUNCH));
+
+    // git の画面で何も押さなくても、送っていない分が増えている
+    await waitFor(() => expect(ahead()).toBe(before + 1));
+  });
+});
