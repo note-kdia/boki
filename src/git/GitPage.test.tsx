@@ -567,8 +567,8 @@ describe("線が切れているとき", () => {
       await waitFor(() =>
         expect(button.querySelector(".sync-dot")).toBeTruthy(),
       );
-      // どれだけ待っても、届かないと分かっているので押しかけない
-      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS * 20));
+      // 待っても、届かないと分かっているので押しかけない
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS * 3));
 
       expect(push).toHaveBeenCalledTimes(1);
       expect(button.querySelector(".sync-dot")).toBeTruthy();

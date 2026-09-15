@@ -201,6 +201,12 @@ log / readTree / getRemote / setRemote
 discard(path)   working tree のそのファイルを HEAD に戻す
 ```
 
+書き換える操作 (stage・commit・discard・setRemote・clone・fetch・merge・
+mergeAbort・pull・push) は、一段目の入口で一列に並べる。自動で送るように
+なって、人が押した操作と重なりうるため。読むだけの操作は並ばせない (画面が
+絶えず呼ぶので、書き換えの後ろに積むと出るのが遅れる)。git 自身も index.lock
+で止めるのは書くほうだけ。
+
 ### 断り方は git に合わせる
 
 git 2.52 で実測した挙動。

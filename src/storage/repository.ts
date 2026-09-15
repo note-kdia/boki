@@ -373,7 +373,7 @@ export function openRepository(
     }
   };
 
-  return {
+  const operations: Repository = {
     async status() {
       await prepare();
       const { statusMatrix } = await git();
@@ -563,6 +563,50 @@ export function openRepository(
         return describePushFailure(error);
       }
     },
+  };
+
+  return oneAtATime(operations);
+}
+
+/**
+ * 書き換える操作を一列に並べる。
+ *
+ * isomorphic-git は index も working tree も同じ fs の上で書き換えるので、
+ * 二つが重なると互いの途中を踏む。保存が落ち着いたら自分で送るようになって
+ * から、人が押した操作 (取り込み・復元) と自動の送りが重なりうるので、入口で
+ * 一本にする。待たせるのは同じ台帳への次の書き換えだけで、順は来た順。前の
+ * 操作が失敗しても列は止めない (失敗はそれを呼んだ側の話で、あとから来た
+ * ものには関わりない)。
+ *
+ * 読むだけの操作 (status・log・readLedger・getRemote) は並ばせない。画面は
+ * これを絶えず呼ぶので、書き換えの後ろに積むと出るのが遅れる。書き換えの
+ * 途中の姿が見えることはあるが、そのときは書き換えが済んだところでまた
+ * 読み直す。git 自身も、index.lock で止めるのは書くほうだけにしている。
+ *
+ * 並べたものの中では、もとの操作どうしを直に呼ぶ (`pull` の中の fetch と
+ * merge)。ここを通ると自分の番を待つことになり、その場で止まってしまう。
+ */
+function oneAtATime(repo: Repository): Repository {
+  let queue: Promise<unknown> = Promise.resolve();
+
+  const run = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work, work);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+
+  return {
+    ...repo,
+    stage: (paths) => run(() => repo.stage(paths)),
+    commit: (message) => run(() => repo.commit(message)),
+    discard: (path) => run(() => repo.discard(path)),
+    setRemote: (url) => run(() => repo.setRemote(url)),
+    clone: (url) => run(() => repo.clone(url)),
+    fetch: () => run(() => repo.fetch()),
+    merge: (ref) => run(() => repo.merge(ref)),
+    mergeAbort: () => run(() => repo.mergeAbort()),
+    pull: () => run(() => repo.pull()),
+    push: () => run(() => repo.push()),
   };
 }
 
