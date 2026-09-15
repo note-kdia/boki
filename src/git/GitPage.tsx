@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link } from "react-router-dom";
 
 import { useLedger } from "../ledger/ledgerContext";
@@ -36,13 +42,35 @@ export function GitPage() {
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [result, setResult] = useState<string | undefined>(undefined);
 
+  /**
+   * この画面がまだ出ているか。git の操作は遅く、返ってくる前に画面を離れて
+   * いることがある。離れたあとに state を書きに行っても書く先が無いので、
+   * 遅れて届いた結果は捨てる。
+   */
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+
+  /** 画面が出ているあいだだけ通す。非同期の決着はすべてこれを通す。 */
+  const still = useCallback(
+    <T,>(apply: (value: T) => void) =>
+      (value: T) => {
+        if (onScreen.current) apply(value);
+      },
+    [],
+  );
+
   const ready = state.status === "ready";
   const load = useCallback(() => {
     if (!ready) return;
-    const fail = (error: unknown) => setFailure(describe(error));
-    git.log().then(setCommits).catch(fail);
-    git.status().then(setStatus).catch(fail);
-  }, [git, ready]);
+    const fail = still((error: unknown) => setFailure(describe(error)));
+    git.log().then(still(setCommits)).catch(fail);
+    git.status().then(still(setStatus)).catch(fail);
+  }, [git, ready, still]);
 
   useEffect(load, [load]);
 
@@ -66,12 +94,14 @@ export function GitPage() {
     setBusy(name);
     setResult(undefined);
     operation()
-      .then((outcome) => {
-        setResult(say(outcome));
-        load();
-      })
-      .catch((error: unknown) => setFailure(describe(error)))
-      .finally(() => setBusy(undefined));
+      .then(
+        still((outcome: T) => {
+          setResult(say(outcome));
+          load();
+        }),
+      )
+      .catch(still((error: unknown) => setFailure(describe(error))))
+      .finally(still<void>(() => setBusy(undefined)));
   };
 
   const register = (event: FormEvent) => {
@@ -79,8 +109,8 @@ export function GitPage() {
     setResult(undefined);
     git
       .setRemote(url.trim())
-      .then(() => setDraft(undefined))
-      .catch((error: unknown) => setFailure(describe(error)));
+      .then(still(() => setDraft(undefined)))
+      .catch(still((error: unknown) => setFailure(describe(error))));
   };
 
   const commit = (event: FormEvent) => {
@@ -89,13 +119,15 @@ export function GitPage() {
     setResult(undefined);
     git
       .commit(message.trim())
-      .then((oid) => {
-        setMessage("");
-        setResult(oid === undefined ? m.git.nothingToCommit : m.git.committed);
-        load();
-      })
-      .catch((error: unknown) => setFailure(describe(error)))
-      .finally(() => setBusy(undefined));
+      .then(
+        still((oid: string | undefined) => {
+          setMessage("");
+          setResult(oid === undefined ? m.git.nothingToCommit : m.git.committed);
+          load();
+        }),
+      )
+      .catch(still((error: unknown) => setFailure(describe(error))))
+      .finally(still<void>(() => setBusy(undefined)));
   };
 
   const restore = (commit: LedgerCommit) => {
