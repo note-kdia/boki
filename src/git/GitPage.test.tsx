@@ -17,6 +17,7 @@ import type { LedgerFs } from "../storage/fs";
 import { openRepository } from "../storage/repository";
 import { MESSAGES } from "../ui/messages";
 import { openTestLedger } from "../test/ledgerHarness";
+import { QUIET_MS } from "./autoPush";
 
 /**
  * git の画面。書き間違えて保存してしまった台帳を、前のコミットに restore する
@@ -431,5 +432,93 @@ describe("保存したあとの進み遅れ", () => {
 
     // git の画面で何も押さなくても、送っていない分が増えている
     await waitFor(() => expect(ahead()).toBe(before + 1));
+  });
+});
+
+describe("保存したら送る", () => {
+  const REMOTE = "https://ledger.example/boki.git";
+
+  it("保存すると、同期を押さなくても送り先に送られる", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // どこまで受け取ったかを覚えている送り先。進み遅れはそこから答える
+      const push = vi.fn();
+      const resources = await openGitPage((fs) => {
+        const repo = openRepository(fs);
+        let sent = 0;
+        push.mockImplementation(async () => {
+          sent = (await repo.log()).length;
+          return { status: "pushed", oid: "0123456" };
+        });
+        return {
+          ...repo,
+          getRemote: () => Promise.resolve(REMOTE),
+          status: async () => ({
+            ...(await repo.status()),
+            tracking: { ahead: (await repo.log()).length - sent, behind: 0 },
+          }),
+          pull: () => Promise.resolve({ status: "up-to-date" }),
+          push,
+        };
+      });
+
+      // 開いたときの同期で、それまでの分は送り終えている
+      const button = await screen.findByRole("button", { name: /^同期/ });
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(button.querySelector(".sync-dot")).toBeNull());
+
+      // 消してしまった昼食を書き直して保存する
+      await act(() => resources.files.write("main.beancount", WITH_LUNCH));
+      await waitFor(() =>
+        expect(button.querySelector(".sync-dot")).toBeTruthy(),
+      );
+
+      // 押さなくても、保存が落ち着いたころに送られる
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
+
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(button.querySelector(".sync-dot")).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("リモートが先に進んでいたら、取り込む手が要ることを知らせる", async () => {
+    // 別の端末が先に送っていた場合。送れないままなので、字にして残す
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 開いたときは送れたが、そのあとに別の端末が送ってきた
+      let moved = false;
+      const resources = await openGitPage((fs) => {
+        const repo = openRepository(fs);
+        return {
+          ...repo,
+          getRemote: () => Promise.resolve(REMOTE),
+          status: async () => ({
+            ...(await repo.status()),
+            tracking: { ahead: (await repo.log()).length, behind: 0 },
+          }),
+          pull: () => Promise.resolve({ status: "up-to-date" }),
+          push: () => {
+            if (moved) return Promise.resolve({ status: "rejected" as const });
+            moved = true;
+            return Promise.resolve({
+              status: "pushed" as const,
+              oid: "0123456",
+            });
+          },
+        };
+      });
+
+      // 開いたときの同期は通っているので、まだ知らせは出ていない
+      await screen.findByRole("button", { name: MESSAGES.ja.git.syncDone });
+      expect(screen.queryByText(MESSAGES.ja.git.behind)).toBeNull();
+      await act(() => resources.files.write("main.beancount", WITH_LUNCH));
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
+
+      expect(await screen.findByText(MESSAGES.ja.git.behind)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useMessages } from "../ui/useMessages";
+import { createAutoPush, type AutoPush } from "./autoPush";
 import { synced } from "./outcomes";
 import { settledSync, sync, type SyncOutcome } from "./sync";
 
@@ -16,6 +17,11 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  * 開いたときに一度、自分で同期する。別の端末で書いたものが黙って置いていかれ
  * ないようにするため。登録済みのリモートがあるときだけで、押したときと同じ
  * 知らせが出る。
+ *
+ * そのあとは、送っていないコミットがあれば保存が落ち着いたころに自分で送る
+ * (`autoPush.ts`)。押さなくても、書いたものが送り先に残るようにするため。
+ * 自動で取り込みはしない。働く木が書き換わると、開いているエディタとぶつかる
+ * ため (取り込みは開いたときと、🔄 を押したときだけ)。
  *
  * 通ったときは文を出さず、ボタンの印をしばらくチェックに変える。読めば用は
  * 済む知らせなので、字にして置いておくほどのことではない。手が要る知らせ
@@ -36,6 +42,8 @@ export function SyncBar() {
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // 開いたときの一度きりの同期を、もう始めたか
   const started = useRef(false);
+  // 自分で送る間合い。台帳を開いているあいだだけ在る
+  const auto = useRef<AutoPush | undefined>(undefined);
 
   // 済んだ印は、しばらく出してから戻す
   useEffect(() => {
@@ -48,6 +56,15 @@ export function SyncBar() {
   const ready = state.status === "ready";
   // まだ送っていないコミットの数。一度も取ってきていないうちは分からない
   const unpushed = git.tracking?.ahead ?? 0;
+
+  /**
+   * 効果の中から、常に今の口と今の数を見るための控え。context の値は描くたびに
+   * 作り直されるので、依存に置くと間合いを計り直してしまう。
+   */
+  const latest = useRef({ git, m, unpushed, busy });
+  useEffect(() => {
+    latest.current = { git, m, unpushed, busy };
+  });
 
   const run = () => {
     setBusy(true);
@@ -76,6 +93,39 @@ export function SyncBar() {
     // run は毎回作り直されるが、走らせるのは一度きりなので追わない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, linked]);
+
+  // 送っていないものがあれば、保存が落ち着いたころに自分で送る
+  useEffect(() => {
+    if (!ready || !linked) return;
+    const scheduler = createAutoPush({
+      send: async () => {
+        const { git: now, m: words, unpushed: left, busy: pressed } =
+          latest.current;
+        // 手で押している最中は譲る。そちらが送ってしまうこともある
+        if (pressed) {
+          scheduler.notify();
+          return;
+        }
+        // 送るものが無ければ送らない (開いたときの同期が先に送ったとき)
+        if (left === 0) return;
+        const outcome = await now.push();
+        // 送れたことは字にしない。押していないので、読む人がいない。送れて
+        // いないことは、ボタンの点が残ることで分かる。リモートが先に進んで
+        // いるときだけは、取り込む手が要るので字にする
+        if (outcome.status === "rejected") setNotice(words.git.behind);
+      },
+    });
+    auto.current = scheduler;
+    return () => {
+      scheduler.cancel();
+      auto.current = undefined;
+    };
+  }, [ready, linked]);
+
+  // 送っていないコミットが増えたら、そこから間合いを計り直す
+  useEffect(() => {
+    if (unpushed > 0) auto.current?.notify();
+  }, [unpushed]);
 
   return (
     <div className="sync-bar">
