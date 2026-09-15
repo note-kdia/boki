@@ -29,8 +29,14 @@ const PRAGMAS = /^(?:include|option|plugin|pushtag|poptag|pushmeta|popmeta)\b/;
 const DATE = /^\d{4}-\d{2}-\d{2}/;
 /** 取引のフラグ。うしろに空白が続くもの (`#` はタグと紛れるため)。 */
 const FLAG = /^[*!&#?%PSTCURM](?=\s|$)/;
-/** 大文字始まりで、コロンで繋がる勘定科目。 */
-const ACCOUNT = /^[A-Z][A-Za-z0-9-]*(?::[A-Z0-9][A-Za-z0-9-]*)+/;
+/**
+ * コロンで繋がる勘定科目。rustledger の字句規則の写し (`src/entry/draft.ts` の
+ * SEGMENT と同じ)。根は大文字 (Lu)・caseless (Lo)・titlecase (Lt) 始まりなので
+ * `資産:銀行` も勘定科目として色が付き、区分の中には非 ASCII の記号も書ける
+ * (`費用:音楽:カラオケ・スタジオ`)。
+ */
+const ACCOUNT =
+  /^[\p{Lu}\p{Lo}\p{Lt}][\p{L}0-9\-\u{80}-\u{10FFFF}]*(?::[\p{Lu}\p{Lo}\p{Lt}0-9][\p{L}0-9\-\u{80}-\u{10FFFF}]*)+/u;
 const CURRENCY = /^[A-Z][A-Z0-9'._-]*[A-Z0-9]|^[A-Z]/;
 const NUMBER = /^-?\d[\d,]*(?:\.\d+)?/;
 const STRING = /^"(?:[^"\\]|\\.)*"?/;

@@ -136,13 +136,16 @@ export type DraftProblemReason =
   | "too_many_blank_amounts";
 
 /**
- * 根より下の区分。rustledger が受ける形をそのまま写す。
+ * 根より下の区分。rustledger の字句規則 (`Token::Account` の正規表現、
+ * `is_valid_account_name` が正) をそのまま写す。
  *
- * 区分の頭は小文字では始められない (`Expenses:food` はパースエラー)。ASCII の
- * 大文字である必要はなく、`Expenses:食費` も `Expenses:Übrig` も書ける。区切りの
- * `:` 以外に使える記号は `-` だけで、`_` と `.` は通らない。
+ * 頭は大文字 (Lu)・caseless (Lo)・titlecase (Lt) か ASCII 数字。小文字始まりは
+ * パースエラーになり (`Expenses:food`)、`ー` のような修飾文字 (Lm) や非 ASCII の
+ * 数字も頭には置けない。二文字目からは Unicode の文字・ASCII 数字・`-` に加えて
+ * 非 ASCII なら何でも通る (`費用:音楽:カラオケ・スタジオ` は有効)。ASCII の記号は
+ * `-` だけで、`_` と `.` は通らない。
  */
-const SEGMENT = /^(?!\p{Ll})[\p{L}\p{N}][\p{L}\p{N}-]*$/u;
+const SEGMENT = /^[\p{Lu}\p{Lo}\p{Lt}0-9][\p{L}0-9\-\u{80}-\u{10FFFF}]*$/u;
 
 /**
  * 勘定科目として通るか。根の名前は台帳が決める (`option "name_assets" "資産"`

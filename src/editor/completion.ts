@@ -28,8 +28,9 @@ export type CompleteAt = (
 /**
  * 補完で置き換える範囲に含める字。勘定科目のコロン、タグの `#`、リンクの
  * `^` まで一続きに見る (CodeMirror の既定の語の切り方ではコロンで切れる)。
+ * 非 ASCII は勘定科目の区分に書けるので、まとめて含める (`カラオケ・スタジオ`)。
  */
-const WORD = /[A-Za-z0-9:#^_\-.'"]/;
+const WORD = /[A-Za-z0-9:#^_\-.'"\u{80}-\u{10FFFF}]/u;
 
 /** 候補の種別を、CodeMirror の見た目の型に読み替える。 */
 const KINDS: Record<EditorCompletion["kind"], string> = {
@@ -90,7 +91,7 @@ export function beancountCompletions(complete: CompleteAt): CompletionSource {
       options: result.completions.map(toOption),
       // 続けて打っているあいだは手元で絞る。コロンを打つと区分が変わるので、
       // そこでは取り直す。
-      validFor: /^[A-Za-z0-9_\-.']*$/,
+      validFor: /^[A-Za-z0-9_\-.'\u{80}-\u{10FFFF}]*$/u,
     };
   };
 }

@@ -255,7 +255,7 @@ const en = {
       date_format: "Write a real date as YYYY-MM-DD.",
       // 根の名前は台帳が決める (option "name_assets" で変えられる)
       account_name: (roots: string[]) =>
-        `Start with ${roots.join(", ")}. No part may start with a lowercase letter, and only - may join words.`,
+        `Start with ${roots.join(", ")}. No part may start with a lowercase letter, and - is the only ASCII symbol allowed.`,
       amount_number: "Write a number.",
       currency_name: "Write a currency code in capitals, such as JPY.",
       label_name: "Use letters, digits, - _ / . only.",
@@ -681,7 +681,7 @@ const ja: Messages = {
       missing: "入力してください。",
       date_format: "YYYY-MM-DD の形で、実在する日付を書いてください。",
       account_name: (roots) =>
-        `${roots.join("・")} のいずれかで始めてください。区分の頭に小文字は書けず、語をつなぐ記号は - だけです。`,
+        `${roots.join("・")} のいずれかで始めてください。区分は小文字では始められず、ASCII の記号は - だけ使えます。`,
       amount_number: "数を書いてください。",
       currency_name: "JPY のように、大文字の通貨コードを書いてください。",
       label_name: "英数字と - _ / . だけ使えます。",

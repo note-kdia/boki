@@ -39,6 +39,14 @@ describe("beancount のトークン分け", () => {
     expect(shape("  Assets:Bank:Yucho")).toEqual(["account:Assets:Bank:Yucho"]);
   });
 
+  it("日本語の根も、中黒を含む区分も、勘定科目として読む", () => {
+    expect(shape("  費用:音楽:カラオケ・スタジオ   4200 JPY")).toEqual([
+      "account:費用:音楽:カラオケ・スタジオ",
+      "number:4200",
+      "currency:JPY",
+    ]);
+  });
+
   it("directive の種別は日付のあとでだけ種別として読む", () => {
     expect(shape("2025-01-01 open Assets:Bank:Yucho   JPY")).toEqual([
       "date:2025-01-01",

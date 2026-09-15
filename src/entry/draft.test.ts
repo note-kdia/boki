@@ -130,10 +130,38 @@ describe("勘定科目", () => {
     expect(validate(draft)).toEqual([]);
   });
 
+  it("中黒を含む勘定科目は書ける (非 ASCII の記号は台帳が受ける)", () => {
+    const draft = shopping({
+      postings: [
+        {
+          account: "Expenses:音楽:カラオケ・スタジオ",
+          amount: "4200",
+          currency: "JPY",
+        },
+        { account: "Assets:Bank:Yucho", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validate(draft)).toEqual([]);
+  });
+
   it("語をつなぐ記号はハイフンだけ (下線は台帳が受けない)", () => {
     const draft = shopping({
       postings: [
         { account: "Expenses:Food_and_drink", amount: "4200", currency: "JPY" },
+        { account: "Assets:Bank:Yucho", amount: "", currency: "" },
+      ],
+    });
+
+    expect(validate(draft)).toEqual([
+      { field: "account", index: 0, reason: "account_name" },
+    ]);
+  });
+
+  it("区分の頭が長音符のものは撥ねる (台帳が読めないため)", () => {
+    const draft = shopping({
+      postings: [
+        { account: "Expenses:ーメン", amount: "4200", currency: "JPY" },
         { account: "Assets:Bank:Yucho", amount: "", currency: "" },
       ],
     });

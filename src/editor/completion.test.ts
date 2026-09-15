@@ -28,6 +28,10 @@ describe("補完で置き換わる範囲", () => {
     expect(replaced("  Expenses:Re|", "account_segment:Expenses:")).toBe("Re");
   });
 
+  it("非 ASCII の区分も、書きかけの全体を置き換える", () => {
+    expect(replaced("  費用:音楽:カラオケ・ス|")).toBe("費用:音楽:カラオケ・ス");
+  });
+
   it("金額まで書いてある行では、いま打っている語だけを置き換える", () => {
     expect(replaced("  Expenses:Food  1000 JP|")).toBe("JP");
   });
