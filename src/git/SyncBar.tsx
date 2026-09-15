@@ -20,8 +20,9 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  *
  * そのあとは、送っていないコミットがあれば保存が落ち着いたころに自分で送る
  * (`autoPush.ts`)。押さなくても、書いたものが送り先に残るようにするため。
- * 自動で取り込みはしない。働く木が書き換わると、開いているエディタとぶつかる
- * ため (取り込みは開いたときと、🔄 を押したときだけ)。
+ * 線が切れているあいだは送らず、戻ったときに送る。自動で取り込みはしない。
+ * 働く木が書き換わると、開いているエディタとぶつかるため (取り込みは開いた
+ * ときと、🔄 を押したときだけ)。
  *
  * 通ったときは文を出さず、ボタンの印をしばらくチェックに変える。読めば用は
  * 済む知らせなので、字にして置いておくほどのことではない。手が要る知らせ
@@ -108,6 +109,10 @@ export function SyncBar() {
         }
         // 送るものが無ければ送らない (開いたときの同期が先に送ったとき)
         if (left === 0) return;
+        // 線が切れていることが分かっているなら、押しかけない。線が戻った
+        // ときにまた送る (onLine が真でも届くとは限らないので、見るのは
+        // 偽のときだけ)
+        if (!navigator.onLine) return;
         const outcome = await now.push();
         // 送れたことは字にしない。押していないので、読む人がいない。送れて
         // いないことは、ボタンの点が残ることで分かる。リモートが先に進んで
@@ -126,6 +131,16 @@ export function SyncBar() {
   useEffect(() => {
     if (unpushed > 0) auto.current?.notify();
   }, [unpushed]);
+
+  // 線が戻ったら、置いていかれた分を送る。切れているあいだに書いたものが、
+  // 次の保存まで手元に留まったままにならないようにするため
+  useEffect(() => {
+    const resume = () => {
+      if (latest.current.unpushed > 0) auto.current?.notify();
+    };
+    window.addEventListener("online", resume);
+    return () => window.removeEventListener("online", resume);
+  }, []);
 
   return (
     <div className="sync-bar">

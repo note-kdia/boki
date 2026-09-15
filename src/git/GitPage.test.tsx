@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -517,6 +517,71 @@ describe("保存したら送る", () => {
       await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
 
       expect(await screen.findByText(MESSAGES.ja.git.behind)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("線が切れているとき", () => {
+  const REMOTE = "https://ledger.example/boki.git";
+
+  /** 線の有無を、この端末の答えとして差し替える。 */
+  const setOnline = (online: boolean) =>
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => online,
+    });
+
+  afterEach(() => setOnline(true));
+
+  it("切れているあいだに書いたものは、線が戻ったときに送られる", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const push = vi.fn();
+      const resources = await openGitPage((fs) => {
+        const repo = openRepository(fs);
+        let sent = 0;
+        push.mockImplementation(async () => {
+          sent = (await repo.log()).length;
+          return { status: "pushed", oid: "0123456" };
+        });
+        return {
+          ...repo,
+          getRemote: () => Promise.resolve(REMOTE),
+          status: async () => ({
+            ...(await repo.status()),
+            tracking: { ahead: (await repo.log()).length - sent, behind: 0 },
+          }),
+          pull: () => Promise.resolve({ status: "up-to-date" }),
+          push,
+        };
+      });
+
+      const button = await screen.findByRole("button", { name: /^同期/ });
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+
+      // 電車の中で、消してしまった昼食を書き直して保存する
+      setOnline(false);
+      await act(() => resources.files.write("main.beancount", WITH_LUNCH));
+      await waitFor(() =>
+        expect(button.querySelector(".sync-dot")).toBeTruthy(),
+      );
+      // どれだけ待っても、届かないと分かっているので押しかけない
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS * 20));
+
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(button.querySelector(".sync-dot")).toBeTruthy();
+
+      // 駅に着いて線が戻る
+      setOnline(true);
+      await act(() => {
+        window.dispatchEvent(new Event("online"));
+        return vi.advanceTimersByTimeAsync(QUIET_MS);
+      });
+
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(button.querySelector(".sync-dot")).toBeNull());
     } finally {
       vi.useRealTimers();
     }
