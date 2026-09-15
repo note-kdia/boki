@@ -24,6 +24,10 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  * 働く木が書き換わると、開いているエディタとぶつかるため (取り込みは開いた
  * ときと、🔄 を押したときだけ)。
  *
+ * 相手とやり取りしているあいだは印が回る。押したときだけでなく、自分で送って
+ * いるあいだも、git の画面から取り込んでいるあいだも回る。何かが動いていること
+ * は、どの画面からでも見えるほうがよい。
+ *
  * 通ったときは文を出さず、ボタンの印をしばらくチェックに変える。読めば用は
  * 済む知らせなので、字にして置いておくほどのことではない。手が要る知らせ
  * (競合・リモートが先・届かない) と失敗は、字にして消さずに残す。
@@ -158,10 +162,18 @@ export function SyncBar() {
       <button
         type="button"
         className="sync-button"
-        data-busy={busy}
+        // 相手とやり取りしているあいだは印を回す。押した分も、保存のあとに
+        // 自分で走った分も同じように回す
+        data-busy={busy || git.syncing}
         // リモートが無いうちは押せない。何が足りないかは吹き出しで伝える
         title={done ? m.git.syncDone : linked ? m.git.sync : m.git.noRemote}
-        aria-label={busy ? m.git.syncing : done ? m.git.syncDone : m.git.sync}
+        aria-label={
+          busy || git.syncing
+            ? m.git.syncing
+            : done
+              ? m.git.syncDone
+              : m.git.sync
+        }
         onClick={run}
         disabled={!ready || !linked || busy}
       >

@@ -105,6 +105,11 @@ export type LedgerContextValue = {
      * まだ一度も fetch していなければ undefined。
      */
     tracking: GitStatus["tracking"];
+    /**
+     * 相手とやり取りしている最中か (fetch・pull・push)。押した操作も、保存の
+     * あとに自分で走った分も同じように立つ。上のバーが印を回すのに使う。
+     */
+    syncing: boolean;
     status(): Promise<GitStatus>;
     log(): Promise<LedgerCommit[]>;
     /** ある時点に戻す。戻すこと自体もコミットなので、戻しすぎたらまた戻せる。 */

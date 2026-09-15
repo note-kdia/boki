@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import {
   adoptEntryPoint,
@@ -57,7 +64,10 @@ type Ask = (queryString: string) => Promise<QueryResult>;
  * 進み遅れ (`tracking`) と登録済みのリモート (`remote`) はここではなく画面に
  * 配る値なので、操作の側は持たない。
  */
-type GitOps = Omit<LedgerContextValue["git"], "tracking" | "remote">;
+type GitOps = Omit<
+  LedgerContextValue["git"],
+  "tracking" | "remote" | "syncing"
+>;
 
 export type LedgerProviderProps = {
   children: ReactNode;
@@ -74,6 +84,10 @@ export function LedgerProvider({
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [tracking, setTracking] = useState<GitStatus["tracking"]>(undefined);
+  // 相手とやり取りしている最中か。上のバーの印を回すためだけに配る
+  const [syncing, setSyncing] = useState(false);
+  // 走っているやり取りの数。重なることがあるので、数えてから下ろす
+  const remoteWork = useRef(0);
   // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
   const [remote, rememberRemote] = useState<string | undefined>(undefined);
   const registry = useRef<LedgerRegistry | undefined>(undefined);
@@ -84,6 +98,21 @@ export function LedgerProvider({
   const ask = useRef<Ask | undefined>(undefined);
   const repository = useRef<GitOps | undefined>(undefined);
   const sideFiles = useRef<LedgerContextValue["sidecar"] | undefined>(undefined);
+
+  /**
+   * 相手とのやり取り (fetch・pull・push) を包む。押した操作も、保存のあとに
+   * 自分で走った分も同じように数え、走っているあいだは印を回す。
+   */
+  const withRemote = useCallback(async <T,>(work: () => Promise<T>) => {
+    remoteWork.current += 1;
+    setSyncing(true);
+    try {
+      return await work();
+    } finally {
+      remoteWork.current -= 1;
+      if (remoteWork.current === 0) setSyncing(false);
+    }
+  }, []);
 
   /**
    * 付属ファイルの口。中身は ref しか見ないので、一度作ったら変わらない。
@@ -238,21 +267,24 @@ export function LedgerProvider({
           await refresh();
         },
         setRemote: (url) => files.history.setRemote(url),
-        fetch: async () => {
-          const outcome = await files.history.fetch();
-          countAgain();
-          return outcome;
-        },
-        pull: async () => {
-          const outcome = await files.history.pull();
-          await refresh();
-          return outcome;
-        },
-        push: async () => {
-          const outcome = await files.history.push();
-          countAgain();
-          return outcome;
-        },
+        fetch: () =>
+          withRemote(async () => {
+            const outcome = await files.history.fetch();
+            countAgain();
+            return outcome;
+          }),
+        pull: () =>
+          withRemote(async () => {
+            const outcome = await files.history.pull();
+            await refresh();
+            return outcome;
+          }),
+        push: () =>
+          withRemote(async () => {
+            const outcome = await files.history.push();
+            countAgain();
+            return outcome;
+          }),
         mergeAbort: async () => {
           await files.history.mergeAbort();
           await refresh();
@@ -298,7 +330,8 @@ export function LedgerProvider({
           if (opened) closeLedgerResources(opened);
         });
     };
-  }, [open, current]);
+    // withRemote は作り直されない (中身は ref と setState だけ)
+  }, [open, current, withRemote]);
 
   /** 読み込みが済んでいれば git の操作。まだなら断る。 */
   const loaded = (): GitOps => {
@@ -424,6 +457,7 @@ export function LedgerProvider({
         sidecar,
         git: {
           tracking,
+          syncing,
           status: () => loaded().status(),
           log: () => loaded().log(),
           restore: (oid) => loaded().restore(oid),

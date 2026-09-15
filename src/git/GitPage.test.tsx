@@ -587,3 +587,99 @@ describe("線が切れているとき", () => {
     }
   });
 });
+
+describe("同期の印", () => {
+  const REMOTE = "https://ledger.example/boki.git";
+
+  const syncButton = () => screen.getByRole("button", { name: /^同期/ });
+
+  it("自分で送っているあいだも、上のバーの印は回る", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 開いたときの分はすぐ通り、保存のあとに自分で送る分は合図まで終わらない
+      let release = () => {};
+      let calls = 0;
+      const resources = await openGitPage((fs) => {
+        const repo = openRepository(fs);
+        let sent = 0;
+        const receive = async () => {
+          sent = (await repo.log()).length;
+          return { status: "pushed" as const, oid: "0123456" };
+        };
+        return {
+          ...repo,
+          getRemote: () => Promise.resolve(REMOTE),
+          status: async () => ({
+            ...(await repo.status()),
+            tracking: { ahead: (await repo.log()).length - sent, behind: 0 },
+          }),
+          pull: () => Promise.resolve({ status: "up-to-date" }),
+          push: async () => {
+            calls += 1;
+            if (calls > 1) {
+              await new Promise<void>((resolve) => {
+                release = resolve;
+              });
+            }
+            return await receive();
+          },
+        };
+      });
+
+      const button = await screen.findByRole("button", { name: /^同期/ });
+      await waitFor(() => expect(button.querySelector(".sync-dot")).toBeNull());
+
+      await act(() => resources.files.write("main.beancount", WITH_LUNCH));
+      await waitFor(() =>
+        expect(button.querySelector(".sync-dot")).toBeTruthy(),
+      );
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
+
+      // 押していなくても、送っているあいだは動いていることが印で分かる
+      await waitFor(() => expect(button.getAttribute("data-busy")).toBe("true"));
+
+      await act(async () => {
+        release();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      await waitFor(() =>
+        expect(button.getAttribute("data-busy")).toBe("false"),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("git の画面から取り込んでいるあいだも、上のバーの印は回る", async () => {
+    // 印は上のバーに一つしかないので、どこから走らせても同じように出る
+    let release = () => {};
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      pull: () =>
+        new Promise((resolve) => {
+          release = () => resolve({ status: "up-to-date" });
+        }),
+    }));
+
+    fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
+      target: { value: REMOTE },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+
+    const pull = () =>
+      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+    await waitFor(() => expect(pull().disabled).toBe(false));
+    fireEvent.click(pull());
+
+    await waitFor(() =>
+      expect(syncButton().getAttribute("data-busy")).toBe("true"),
+    );
+
+    release();
+
+    await waitFor(() =>
+      expect(syncButton().getAttribute("data-busy")).toBe("false"),
+    );
+  });
+});
