@@ -118,27 +118,29 @@ export function LedgerProvider({
    * 付属ファイルの口。中身は ref しか見ないので、一度作ったら変わらない。
    * 画面側がこれを effect の依存に置けるよう、識別子を保つ。
    */
-  const sidecar = useMemo<LedgerContextValue["sidecar"]>(
-    () => ({
-      read: async (path) => {
-        const io = sideFiles.current;
-        // 台帳を開く前に読むことはできない。まだ何も書いていない状態と同じには
-        // 扱わない (書いてあるものを空と見て上書きしないため)
-        if (io === undefined) {
-          throw new Error("The ledger is not loaded yet, so its files cannot be read");
-        }
-        return await io.read(path);
-      },
-      write: async (path, content, note) => {
-        const io = sideFiles.current;
-        if (io === undefined) {
-          throw new Error("The ledger is not loaded yet, so its files cannot be written");
-        }
-        await io.write(path, content, note);
-      },
-    }),
-    [],
-  );
+  const sidecar = useMemo<LedgerContextValue["sidecar"]>(() => {
+    /**
+     * 台帳を開く前に付属ファイルは触れない。まだ何も書いていない状態と同じには
+     * 扱わない (書いてあるものを空と見て上書きしないため)。
+     */
+    const opened = () => {
+      const io = sideFiles.current;
+      if (io === undefined) {
+        throw new Error("The ledger is not loaded yet, so its files cannot be used");
+      }
+      return io;
+    };
+
+    return {
+      read: async (path) => await opened().read(path),
+      write: async (path, content, note) => await opened().write(path, content, note),
+      readBytes: async (path) => await opened().readBytes(path),
+      writeBytes: async (path, bytes, note) =>
+        await opened().writeBytes(path, bytes, note),
+      list: async (directory) => await opened().list(directory),
+      remove: async (path, note) => await opened().remove(path, note),
+    };
+  }, []);
 
   // 登録簿を開くのは一度だけ。ここで「いまどれを開くか」が決まる。
   useEffect(() => {
@@ -219,6 +221,10 @@ export function LedgerProvider({
       sideFiles.current = {
         read: async (path) => (await files.read(path))?.content,
         write: (path, content, note) => files.write(path, content, note),
+        readBytes: (path) => files.readBytes(path),
+        writeBytes: (path, bytes, note) => files.writeBytes(path, bytes, note),
+        list: (directory) => files.pathsUnder(directory),
+        remove: (path, note) => files.remove(path, note),
       };
 
       /**

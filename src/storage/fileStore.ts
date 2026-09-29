@@ -50,6 +50,17 @@ export type FileStore = {
   /** 台帳の履歴。 */
   history: Repository;
   read(path: string): Promise<LedgerFile | undefined>;
+  /**
+   * 台帳のテキストではないファイルを、バイト列のまま読む。取り込んだ明細の
+   * CSV のように、文字コードを決めるのがこの層ではないものに使う。
+   */
+  readBytes(path: string): Promise<Uint8Array | undefined>;
+  writeBytes(path: string, bytes: Uint8Array, note?: string): Promise<void>;
+  /**
+   * そのディレクトリの下にあるファイルのパス。拡張子で選ばず、そこにあるもの
+   * すべてを名前順に返す。無いディレクトリは空。
+   */
+  pathsUnder(directory: string): Promise<string[]>;
   /** `Ledger.fromFiles` にそのまま渡せる形で全ファイルを返す。 */
   readAll(): Promise<FileMap>;
   /**
@@ -158,6 +169,28 @@ function createFileStore(
       return readFile(files, path);
     },
 
+    async readBytes(path) {
+      try {
+        const content = await files.readFile(`/${path}`);
+        // LightningFS は文字コードを渡さなければバイト列を返す
+        return typeof content === "string" ? new TextEncoder().encode(content) : content;
+      } catch (error) {
+        if (isNotFound(error)) return undefined;
+        throw error;
+      }
+    },
+
+    async writeBytes(path, bytes, note) {
+      const existed = (await this.readBytes(path)) !== undefined;
+      await makeParents(files, path);
+      await files.writeFile(`/${path}`, bytes);
+      await record(note ?? `${existed ? "modify" : "create"} ${path}`);
+    },
+
+    async pathsUnder(directory) {
+      return (await anyPaths(files, directory)).sort((a, b) => a.localeCompare(b));
+    },
+
     async readAll() {
       const listed = await this.list();
       return Object.fromEntries(listed.map((f) => [f.path, f.content]));
@@ -253,6 +286,37 @@ async function ledgerPaths(
     else if (isLedgerFile(entry)) found.push(path);
   }
 
+  return found;
+}
+
+/**
+ * そのディレクトリの下にあるファイルのパスを、拡張子で選ばずに集める。
+ *
+ * `ledgerPaths` と分けてあるのは、見たいものが違うため。あちらは台帳を成す
+ * テキストで、こちらは台帳ディレクトリに置いた付属ファイル (明細の CSV) を
+ * そのまま並べる。
+ */
+async function anyPaths(
+  files: LedgerFs["promises"],
+  directory: string,
+): Promise<string[]> {
+  let entries: string[];
+  try {
+    entries = await files.readdir(`/${directory}`);
+  } catch (error) {
+    // まだ一度も置いていないディレクトリは、空と同じ
+    if (isNotFound(error)) return [];
+    throw error;
+  }
+
+  const found: string[] = [];
+  for (const entry of entries) {
+    if (entry === ".git") continue;
+    const path = directory === "" ? entry : `${directory}/${entry}`;
+    const stat = await files.stat(`/${path}`);
+    if (stat.isDirectory()) found.push(...(await anyPaths(files, path)));
+    else found.push(path);
+  }
   return found;
 }
 

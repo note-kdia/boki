@@ -76,6 +76,65 @@ describe("台帳ファイルの保存", () => {
   });
 });
 
+/**
+ * 取り込んだ明細の CSV を、台帳ディレクトリに溜める。
+ *
+ * 置き場所は `imports/<プロファイル名>/`。台帳のテキストではないので仕訳には
+ * 出ないが、git は台帳ディレクトリを丸ごと追うので、コミットされて別の端末にも
+ * 渡る。文字コードは明細ごとに違う (日本の銀行は Shift_JIS が多い) ので、
+ * バイト列のまま置く。
+ */
+describe("取り込んだ明細の置き場", () => {
+  /** Shift_JIS の「入金」。デコードして置くと戻せない字。 */
+  const SHIFT_JIS = new Uint8Array([0x93, 0xfc, 0x8b, 0xe0, 0x0a]);
+
+  it("バイト列のまま残り、開き直しても化けない", async () => {
+    const dbName = `boki-test-${counter++}`;
+
+    const first = await openFileStore(dbName);
+    await first.writeBytes("imports/PayPay/2026-09.csv", SHIFT_JIS);
+    first.close();
+
+    const next = await openFileStore(dbName);
+    expect([...(await next.readBytes("imports/PayPay/2026-09.csv"))!]).toEqual([...SHIFT_JIS]);
+  });
+
+  it("台帳のテキストには混ざらない", async () => {
+    const store = await freshStore();
+    await store.writeAll({ "main.beancount": 'option "title" "家計簿"\n' });
+
+    await store.writeBytes("imports/PayPay/2026-09.csv", SHIFT_JIS);
+
+    // rustledger に渡るのは台帳の拡張子を持つものだけ
+    expect(Object.keys(await store.readAll())).toEqual(["main.beancount"]);
+  });
+
+  it("履歴に載るので、別の端末にも渡る", async () => {
+    const store = await freshStore();
+    await store.writeAll({ "main.beancount": 'option "title" "家計簿"\n' });
+
+    await store.writeBytes("imports/PayPay/2026-09.csv", SHIFT_JIS, "keep paypay/2026-09.csv");
+
+    expect((await store.history.log())[0].message).toBe("keep paypay/2026-09.csv");
+    // コミットに入っているので、working tree に置き去りにならない
+    expect((await store.history.status()).changes).toEqual([]);
+  });
+
+  it("プロファイルのフォルダに溜めたものを、名前順に並べる", async () => {
+    const store = await freshStore();
+    await store.writeBytes("imports/PayPay/2026-09.csv", SHIFT_JIS);
+    await store.writeBytes("imports/PayPay/2026-08.csv", SHIFT_JIS);
+    await store.writeBytes("imports/ゆうちょ/meisai.csv", SHIFT_JIS);
+
+    expect(await store.pathsUnder("imports/PayPay")).toEqual([
+      "imports/PayPay/2026-08.csv",
+      "imports/PayPay/2026-09.csv",
+    ]);
+    // 明細を一つも溜めていないフォルダは、まだ無いだけ
+    expect(await store.pathsUnder("imports/楽天")).toEqual([]);
+  });
+});
+
 describe("サンプル家計簿", () => {
   it("入れると、そのまま台帳として読める", async () => {
     const store = await freshStore();

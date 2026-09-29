@@ -279,6 +279,8 @@ const en = {
     confirmRemoveProfile: (name: string) =>
       `Remove the profile "${name}"? Entries already written to the ledger stay.`,
     name: "Name",
+    /** そのプロファイルに溜めてある明細。別の端末で落としたものも並ぶ。 */
+    statement: "Statement",
     account: "Account",
     encoding: "Encoding",
     /** 明細の前に並ぶ、口座情報や請求額の行。 */
@@ -311,6 +313,8 @@ const en = {
     create: "Create",
     cancel: "Cancel",
     needName: "Name the profile.",
+    /** 名前がそのまま imports/ の下のフォルダ名になる。 */
+    badName: "The profile name cannot contain / or \\.",
     needAccount: "Choose the account this statement belongs to.",
     needDate: "Read one column as the date.",
     needAmount: "Read one column as an amount.",
@@ -714,6 +718,7 @@ const ja: Messages = {
     confirmRemoveProfile: (name) =>
       `プロファイル「${name}」を消します。台帳に書いたものはそのまま残ります。`,
     name: "名前",
+    statement: "明細",
     account: "勘定科目",
     encoding: "文字コード",
     skip: "見出しの前にある行数",
@@ -740,6 +745,7 @@ const ja: Messages = {
     create: "作る",
     cancel: "やめる",
     needName: "プロファイルの名前を書いてください。",
+    badName: "プロファイルの名前に / と \\ は使えません。",
     needAccount: "この明細の勘定科目を選んでください。",
     needDate: "日付の列を選んでください。",
     needAmount: "金額の列を選んでください。",

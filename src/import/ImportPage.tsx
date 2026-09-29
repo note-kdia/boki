@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import type { BalanceDraft, TransactionDraft } from "../entry/draft";
@@ -10,6 +10,13 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { convertRows, normalize, ruleApplies, type ImportedRow } from "./convert";
+import {
+  canBeFolderName,
+  importPath,
+  keepFile,
+  keptFiles,
+  moveKeptFiles,
+} from "./files";
 import { decodeCsv, guessEncoding, parseCsv, type CsvEncoding } from "./csv";
 import {
   DEFAULT_PROFILE,
@@ -21,7 +28,7 @@ import {
   type RuleCondition,
   type RuleMatch,
 } from "./profile";
-import { currentImport, rememberImport } from "./session";
+import { currentImport, rememberImport, type ImportSession } from "./session";
 import { useImportSettings } from "./useImportSettings";
 
 /**
@@ -57,24 +64,52 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   // 記入フォームから戻ってきた直後だけ、書いたことと取り消す道を出す
   const carried = useLocation().state;
   const [written, setWritten] = useState(() => writtenFrom(carried));
+  const { sidecar } = useLedger();
   const [session, setSession] = useState(currentImport());
   // プロファイルを作っている / 直している最中か。閉じているときは undefined
   const [editing, setEditing] = useState<"new" | "edit" | undefined>(undefined);
   const [hideImported, setHideImported] = useState(false);
+  // そのプロファイルに溜めてある明細。置いたり移したりすると読み直す
+  const [kept, setKept] = useState<{ profile: string; names: string[] }>({
+    profile: "",
+    names: [],
+  });
+  const [generation, setGeneration] = useState(0);
 
   const { snapshot } = ledger;
   const accounts = useMemo(
     () => collectSuggestions(snapshot.directives, snapshot.options).accounts,
     [snapshot],
   );
-  const profile = settings.profiles.find((entry) => entry.name === session?.profileName);
+  // まだ何も選んでいなければ、前に使ったプロファイル (無ければ先頭) で始める
+  const selected = session?.profileName ?? settings.profiles[0]?.name ?? "";
+  const profile = settings.profiles.find((entry) => entry.name === selected);
+  const file = session?.file;
 
   /** 文字コードと区切りはプロファイルが決めるので、選び直すたびに開き直す。 */
   const table = useMemo(() => {
-    if (session === undefined) return [];
-    const encoding = profile?.encoding ?? guessEncoding(session.bytes);
-    return parseCsv(decodeCsv(session.bytes, encoding), profile?.delimiter ?? ",");
-  }, [session, profile]);
+    if (file === undefined) return [];
+    const encoding = profile?.encoding ?? guessEncoding(file.bytes);
+    return parseCsv(decodeCsv(file.bytes, encoding), profile?.delimiter ?? ",");
+  }, [file, profile]);
+
+  // 溜めてある明細を並べる。読めなくても画面は出す (置き場がまだ無いのと同じ)
+  useEffect(() => {
+    if (profile === undefined) return;
+    let cancelled = false;
+    keptFiles(sidecar, profile.name)
+      .then((names) => {
+        if (!cancelled) setKept({ profile: profile.name, names });
+      })
+      .catch((error: unknown) => console.error(error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sidecar, profile, generation]);
+
+  // 読み直しが済むまで、前のプロファイルの明細を出さない
+  const statements = kept.profile === profile?.name ? kept.names : [];
 
   const rows = useMemo(() => {
     if (profile === undefined) return [];
@@ -88,25 +123,45 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     );
   }, [table, profile, settings.rules, snapshot, options.importTag]);
 
-  const start = async (file: File) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const next = {
-      fileName: file.name,
-      bytes,
-      // 前に使ったプロファイルがあれば、そのまま読む
-      profileName: session?.profileName ?? settings.profiles[0]?.name ?? "",
-    };
+  const remember = (next: ImportSession) => {
     rememberImport(next);
     setSession(next);
-    // まだ読み方を知らない明細なら、作るところから始める
-    setEditing(settings.profiles.length === 0 ? "new" : undefined);
   };
 
-  const choose = (profileName: string) => {
-    if (session === undefined) return;
-    const next = { ...session, profileName };
-    rememberImport(next);
-    setSession(next);
+  /**
+   * 明細をそのプロファイルのフォルダに置く。読み方が決まっていなければ待つ
+   * (置き場所が決まらない)。置けば履歴に残り、別の端末にも渡る。
+   */
+  const keep = async (next: ImportSession, from?: string) => {
+    if (next.file === undefined || next.profileName === "") return;
+    await keepFile(sidecar, next.profileName, next.file, from);
+    setGeneration((count) => count + 1);
+  };
+
+  const start = async (dropped: File) => {
+    const bytes = new Uint8Array(await dropped.arrayBuffer());
+    // 前に使ったプロファイルがあれば、そのまま読む
+    const next: ImportSession = { profileName: selected, file: { name: dropped.name, bytes } };
+    remember(next);
+    // まだ読み方を知らない明細なら、作るところから始める
+    setEditing(settings.profiles.length === 0 ? "new" : undefined);
+    await keep(next);
+  };
+
+  /** 溜めてある明細を開く。バイト列は置いたときのまま。 */
+  const open = async (name: string) => {
+    if (profile === undefined) return;
+    const bytes = await sidecar.readBytes(importPath(profile.name, name));
+    if (bytes === undefined) return;
+    remember({ profileName: profile.name, file: { name, bytes } });
+  };
+
+  const choose = async (profileName: string) => {
+    const before = session?.profileName;
+    const next: ImportSession = { ...session, profileName };
+    remember(next);
+    // 読み方を選び直したら、明細もそのフォルダへ移す。二つのフォルダに残さない
+    if (before !== profileName) await keep(next, before);
   };
 
   /** 記入フォームへ一件持っていく。書き込み先もプロファイルの決めたところに。 */
@@ -137,13 +192,14 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
 
     const left = settings.profiles.filter((entry) => entry.name !== profile.name);
     await save({ ...settings, profiles: left }, `remove import profile ${profile.name}`);
-    choose(left[0]?.name ?? "");
+    // 溜めた明細は消さない。同じ名前で作り直せば、またそこから読める
+    await choose(left[0]?.name ?? "");
     if (left.length === 0) setEditing("new");
   };
 
   return (
     <section className="import">
-      <FileField fileName={session?.fileName} onFile={start} m={m} />
+      <FileField fileName={file?.name} onFile={start} m={m} />
 
       {written !== undefined && (
         <Written
@@ -164,15 +220,18 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
 
       {ignored.length > 0 && <p className="notice error">{m.csvImport.ignored(ignored.length)}</p>}
 
-      {session !== undefined && (
+      {(settings.profiles.length > 0 || file !== undefined) && (
         <div className="import-profile-bar">
           <label>
             {m.csvImport.profile}
             <select
               value={editing === "new" ? "" : (profile?.name ?? "")}
               onChange={(event) => {
-                setEditing(event.target.value === "" ? "new" : undefined);
-                choose(event.target.value);
+                const name = event.target.value;
+                setEditing(name === "" ? "new" : undefined);
+                // 「新しいプロファイル」を選んだだけでは、いまの読み方を捨てない
+                // (作り終えたときに、溜めた明細をそこから移せる)
+                if (name !== "") void choose(name);
               }}
             >
               {settings.profiles.map((entry) => (
@@ -180,10 +239,28 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
                   {entry.name}
                 </option>
               ))}
-              <option value="">{m.csvImport.newProfile}</option>
+              {/* 列の割り当ては明細の見本から決めるので、開いていないと作れない */}
+              {file !== undefined && <option value="">{m.csvImport.newProfile}</option>}
             </select>
           </label>
-          {profile !== undefined && editing === undefined && (
+          {/* そのプロファイルに溜めてある明細。別の端末で落としたものも並ぶ */}
+          {profile !== undefined && editing === undefined && statements.length > 0 && (
+            <label>
+              {m.csvImport.statement}
+              <select
+                value={file?.name ?? ""}
+                onChange={(event) => void open(event.target.value)}
+              >
+                <option value="" />
+                {statements.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {profile !== undefined && editing === undefined && file !== undefined && (
             <>
               <button type="button" onClick={() => setEditing("edit")}>
                 {m.csvImport.editProfile}
@@ -196,11 +273,11 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
         </div>
       )}
 
-      {session !== undefined && editing !== undefined && (
+      {editing !== undefined && file !== undefined && (
         <ProfileForm
           // 直すときは、いま選んでいるプロファイルを初期値にする
           profile={editing === "edit" ? profile : undefined}
-          bytes={session.bytes}
+          bytes={file.bytes}
           ledger={ledger}
           m={m}
           onCancel={
@@ -219,12 +296,14 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
               `${before === undefined ? "add" : "update"} import profile ${made.name}`,
             );
             setEditing(undefined);
-            choose(made.name);
+            // 改名は、溜めた明細のフォルダの改名でもある
+            if (before !== undefined) await moveKeptFiles(sidecar, before.name, made.name);
+            await choose(made.name);
           }}
         />
       )}
 
-      {profile !== undefined && editing === undefined && (
+      {profile !== undefined && editing === undefined && file !== undefined && (
         <>
           <Rows
             rows={rows}
@@ -1108,9 +1187,11 @@ type ProfileFields = {
 /** 選んだ役割からプロファイルを組む。足りなければ、どこが足りないかを返す。 */
 function buildProfile(
   fields: ProfileFields,
-): ImportProfile | "needName" | "needAccount" | "needDate" | "needAmount" {
+): ImportProfile | "needName" | "badName" | "needAccount" | "needDate" | "needAmount" {
   const { name, account, accounts, encoding, skip, currency, file, roles, table } = fields;
   if (name.trim() === "") return "needName";
+  // 名前はそのまま `imports/<名前>/` のフォルダ名になる
+  if (!canBeFolderName(name)) return "badName";
   if (account === "") return "needAccount";
 
   const columnsOf = (role: Role) =>

@@ -11,8 +11,15 @@ import {
 /**
  * 台帳の出し入れ。
  *
- * 保存しているのはテキストだけなので、出し入れもテキストのまま行う。
- * 複数ファイル構成をそのまま保てるよう、書き出しは zip にする。
+ * 複数ファイル構成をそのまま保てるよう、書き出しは zip にする。書き出すのは
+ * 台帳ディレクトリにあるものすべてで、台帳のテキストのほかに `boki.json`
+ * (入口ファイル)、`imports.json` (明細の読み方とルール)、`imports/` に溜めた
+ * 明細も入る。台帳一式をそのまま持ち出すための道なので、テキストだけにしない。
+ * 文字コードの分からないもの (明細の CSV は Shift_JIS のことがある) が混ざる
+ * ので、バイト列のまま詰める。
+ *
+ * 取り込みの口は別で、こちらは手元の beancount ファイルを台帳に足すためのもの。
+ * 書き出した zip を丸ごと戻す道ではない (それは clone が担う)。
  */
 
 /** 取り込む対象。ブラウザの `File` がそのまま渡せる形にしてある。 */
@@ -89,18 +96,17 @@ async function resolveEntryPoint(
   return chosen;
 }
 
-/** 台帳全体を zip にまとめる。ファイル構成はそのまま保つ。 */
+/** 台帳ディレクトリ全体を zip にまとめる。ファイル構成はそのまま保つ。 */
 export async function exportLedgerArchive(
   store: FileStore,
 ): Promise<Uint8Array> {
-  const files = await store.readAll();
-  const encoder = new TextEncoder();
+  const paths = await store.pathsUnder("");
+  const files = await Promise.all(
+    paths.map(async (path) => [path, await store.readBytes(path)] as const),
+  );
   return zipSync(
     Object.fromEntries(
-      Object.entries(files).map(([path, content]) => [
-        path,
-        encoder.encode(content),
-      ]),
+      files.flatMap(([path, bytes]) => (bytes === undefined ? [] : [[path, bytes]])),
     ),
   );
 }

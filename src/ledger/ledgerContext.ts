@@ -71,6 +71,15 @@ export type LedgerContextValue = {
     /** 無ければ undefined。まだ一度も書いていない、は普通の状態。 */
     read(path: string): Promise<string | undefined>;
     write(path: string, content: string, note: string): Promise<void>;
+    /**
+     * バイト列のまま。取り込んだ明細の CSV は文字コードをプロファイルが決める
+     * ので、ここでデコードしない (推測を外したら原本に戻せなくなる)。
+     */
+    readBytes(path: string): Promise<Uint8Array | undefined>;
+    writeBytes(path: string, bytes: Uint8Array, note: string): Promise<void>;
+    /** そのディレクトリの下にあるファイル。無いディレクトリは空。 */
+    list(directory: string): Promise<string[]>;
+    remove(path: string, note: string): Promise<void>;
   };
   /**
    * この端末にある台帳と、その切り替え。台帳を選ぶことは、台帳を開き直すこと。

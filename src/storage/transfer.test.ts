@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
 import { loadRustledger } from "../ledger/rustledger";
@@ -114,5 +115,22 @@ describe("台帳を持ち出す", () => {
       (await destination.getEntryPoint())!,
     );
     expect(ledger.getErrors()).toEqual([]);
+  });
+
+  it("明細の読み方と、溜めた明細も一緒に出る", async () => {
+    const store = await freshStore();
+    await installSampleLedger(store);
+    await store.write("imports.json", '{ "profiles": [], "rules": [] }\n');
+    // Shift_JIS の明細。デコードして詰めると原本に戻せない
+    const statement = new Uint8Array([0x93, 0xfc, 0x8b, 0xe0, 0x0a]);
+    await store.writeBytes("imports/PayPay/2026-09.csv", statement);
+
+    const archive = unzipSync(await exportLedgerArchive(store));
+
+    // 台帳一式を持ち出す道なので、テキストだけにしない
+    expect(Object.keys(archive)).toEqual(
+      expect.arrayContaining(["boki.json", "imports.json", "imports/PayPay/2026-09.csv"]),
+    );
+    expect(archive["imports/PayPay/2026-09.csv"]).toEqual(statement);
   });
 });

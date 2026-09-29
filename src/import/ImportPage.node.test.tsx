@@ -69,12 +69,22 @@ function fileField(): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>('input[type="file"]');
 }
 
-/** カードの明細を投げ込む。 */
+/** 明細を投げ込む。投入口にその名前が出たら、読める状態になっている。 */
 async function drop(name: string) {
   const input = fileField();
   if (input === null) throw new Error("The import page has no file field");
   fireEvent.change(input, { target: { files: [fixture(name)] } });
-  await screen.findByLabelText(m.csvImport.name);
+  await screen.findByText(name);
+}
+
+/** 帯に並んでいる、そのプロファイルに溜めてある明細。 */
+function statements(): string[] {
+  const select = screen.queryByLabelText(m.csvImport.statement);
+  if (select === null) return [];
+  return within(select)
+    .getAllByRole("option")
+    .map((option) => (option as HTMLOptionElement).value)
+    .filter((value) => value !== "");
 }
 
 /** 見出しの列に、何として読むかを割り当てる。 */
@@ -506,5 +516,81 @@ describe("一枚に複数の口座が混ざる明細", () => {
       "Assets:EMoney:PayPay",
     );
     expect(screen.getByLabelText(`${m.entry.amount} 1`)).toHaveProperty("value", "800");
+  });
+});
+
+describe("投げ込んだ明細を溜める", () => {
+  /**
+   * 明細は `imports/<プロファイル名>/` に残る。台帳ディレクトリの中なので
+   * コミットされ、別の端末でも同じものを開いて続きを捌ける。
+   */
+  it("開き直すと、溜めた明細を帯から選べる", async () => {
+    await openImport("import-kept");
+    await drop("card.csv");
+    await makeCardProfile();
+
+    // アプリを開き直す。画面の記憶は消えるが、明細は台帳ディレクトリに残る
+    cleanup();
+    rememberImport(undefined);
+    await openImport("import-kept");
+
+    await waitFor(() => expect(statements()).toEqual(["card.csv"]));
+
+    // 選べば、落としたときと同じ行が出る
+    fireEvent.change(screen.getByLabelText(m.csvImport.statement), {
+      target: { value: "card.csv" },
+    });
+    expect(await screen.findAllByText("ミホンジハンキ〔飲料自販機")).toHaveLength(3);
+  });
+
+  it("読み方を選び直すと、明細もそのフォルダへ移る", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    // 銀行の明細を、カードのプロファイルを選んだまま落としてしまう
+    await drop("bank.csv");
+    await waitFor(() => expect(statements()).toEqual(["bank.csv", "card.csv"]));
+
+    // 読み方を作り直すと、その明細だけが新しいフォルダへ移る
+    fireEvent.change(screen.getByLabelText(m.csvImport.profile), { target: { value: "" } });
+    await screen.findByLabelText(m.csvImport.name);
+    await makeBankProfile();
+
+    await waitFor(() => expect(statements()).toEqual(["bank.csv"]));
+    fireEvent.change(screen.getByLabelText(m.csvImport.profile), {
+      target: { value: "カード" },
+    });
+    await waitFor(() => expect(statements()).toEqual(["card.csv"]));
+  });
+
+  it("プロファイルを改名すると、溜めた明細も付いてくる", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.editProfile }));
+    await screen.findByLabelText(m.csvImport.name);
+    fill(m.csvImport.name, "カード 2026");
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.saveProfile }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(m.csvImport.profile)).toHaveProperty("value", "カード 2026");
+    });
+    // 新しい名前のフォルダから並ぶ
+    await waitFor(() => expect(statements()).toEqual(["card.csv"]));
+  });
+
+  it("フォルダの名前にできない名前は断る", async () => {
+    await openImport();
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.editProfile }));
+    await screen.findByLabelText(m.csvImport.name);
+    fill(m.csvImport.name, "カード/2026");
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.saveProfile }));
+
+    expect(screen.getByText(m.csvImport.badName)).toBeTruthy();
   });
 });
