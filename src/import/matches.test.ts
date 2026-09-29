@@ -14,6 +14,8 @@ import { matchRows, indexLedger, type ImportKey } from "./matches";
  */
 
 const CARD = "Liabilities:Card";
+const WALLET = "Assets:Wallet";
+const BANK = "Assets:Bank:Yucho";
 
 const ACCOUNTS = `2026-01-01 open Liabilities:Card JPY
 2026-01-01 open Assets:Bank:Yucho JPY
@@ -41,7 +43,7 @@ function matched(
 
 /** 明細の一行。カードの利用なので、口座から見た額は負。 */
 function row(date: string, yen: number): ImportKey {
-  return { date, number: String(-yen), currency: "JPY" };
+  return { account: CARD, date, number: String(-yen), currency: "JPY" };
 }
 
 const VENDING = `2026-07-16 * "ミホンジハンキ" "" #imported
@@ -55,7 +57,7 @@ describe("同じ明細をもう一度落としたとき", () => {
 
     const marks = matched(
       [row("2026-07-16", 200), row("2026-07-17", 1791)],
-      indexLedger(directives, CARD),
+      indexLedger(directives, [CARD]),
     );
 
     expect(marks).toEqual([true, false]);
@@ -66,7 +68,7 @@ describe("同じ明細をもう一度落としたとき", () => {
 
     const marks = matched(
       [row("2026-07-16", 200), row("2026-07-16", 200), row("2026-07-16", 200)],
-      indexLedger(directives, CARD),
+      indexLedger(directives, [CARD]),
     );
 
     // 自販機の 200 円が一日に何度も出る。一行ずつ突き合わせると、一行取り込んだ
@@ -80,7 +82,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   Liabilities:Card
 `);
 
-    const marks = matched([row("2026-07-16", 200)], indexLedger(directives, CARD));
+    const marks = matched([row("2026-07-16", 200)], indexLedger(directives, [CARD]));
 
     // 台帳に書くときに摘要は整えるし、相手科目は取り込む前には決まっていない
     expect(marks).toEqual([true]);
@@ -92,7 +94,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   Liabilities:Card
 `);
 
-    expect(matched([row("2026-07-17", 1791)], indexLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-17", 1791)], indexLedger(directives, [CARD]))).toEqual([
       true,
     ]);
   });
@@ -100,7 +102,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("日付が一日ずれていれば、別の行として残る", async () => {
     const directives = await directivesOf(VENDING);
 
-    expect(matched([row("2026-07-17", 200)], indexLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-17", 200)], indexLedger(directives, [CARD]))).toEqual([
       false,
     ]);
   });
@@ -108,7 +110,7 @@ describe("同じ明細をもう一度落としたとき", () => {
   it("金額を読めなかった行は、取り込み済みにはしない", async () => {
     const directives = await directivesOf(VENDING);
 
-    expect(matched([undefined], indexLedger(directives, CARD))).toEqual([false]);
+    expect(matched([undefined], indexLedger(directives, [CARD]))).toEqual([false]);
   });
 });
 
@@ -122,12 +124,12 @@ describe("口座ごとに数える", () => {
     // 先に銀行の明細から取り込んであれば、電子マネー側の同じ行も済みとして出る。
     // どちらから作っても、二つの口座に posting が立つため
     const wallet = matched(
-      [{ date: "2026-08-01", number: "3000", currency: "JPY" }],
-      indexLedger(directives, "Assets:Wallet"),
+      [{ account: WALLET, date: "2026-08-01", number: "3000", currency: "JPY" }],
+      indexLedger(directives, [WALLET]),
     );
     const bank = matched(
-      [{ date: "2026-08-01", number: "-3000", currency: "JPY" }],
-      indexLedger(directives, "Assets:Bank:Yucho"),
+      [{ account: BANK, date: "2026-08-01", number: "-3000", currency: "JPY" }],
+      indexLedger(directives, [BANK]),
     );
 
     expect([wallet, bank]).toEqual([[true], [true]]);
@@ -138,7 +140,10 @@ describe("口座ごとに数える", () => {
 
     // カードの返金 (口座から見て正) は、同じ額の買い物とは別の行
     expect(
-      matched([{ date: "2026-07-16", number: "200", currency: "JPY" }], indexLedger(directives, CARD)),
+      matched(
+        [{ account: CARD, date: "2026-07-16", number: "200", currency: "JPY" }],
+        indexLedger(directives, [CARD]),
+      ),
     ).toEqual([false]);
   });
 
@@ -146,7 +151,7 @@ describe("口座ごとに数える", () => {
     const directives = await directivesOf(`2026-07-16 balance Liabilities:Card  -200 JPY
 `);
 
-    expect(matched([row("2026-07-16", 200)], indexLedger(directives, CARD))).toEqual([
+    expect(matched([row("2026-07-16", 200)], indexLedger(directives, [CARD]))).toEqual([
       false,
     ]);
   });
@@ -156,7 +161,7 @@ describe("重なった相手", () => {
   it("台帳のその取引をそのまま返す", async () => {
     const directives = await directivesOf(VENDING);
 
-    const [found] = matchRows([row("2026-07-16", 200)], indexLedger(directives, CARD));
+    const [found] = matchRows([row("2026-07-16", 200)], indexLedger(directives, [CARD]));
 
     expect(found).toMatchObject({ date: "2026-07-16", payee: "ミホンジハンキ", flag: "*" });
   });
@@ -168,7 +173,7 @@ describe("重なった相手", () => {
   Liabilities:Card
 `);
 
-    const [found] = matchRows([row("2026-08-01", 85000)], indexLedger(directives, CARD));
+    const [found] = matchRows([row("2026-08-01", 85000)], indexLedger(directives, [CARD]));
 
     expect(found).toMatchObject({ flag: "#" });
   });

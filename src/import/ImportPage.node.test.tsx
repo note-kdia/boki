@@ -35,6 +35,14 @@ include "accounts.beancount"
 `,
 };
 
+/** 一枚に残高払いとカード払いが混ざる明細のための口座。 */
+const PAYPAY_LEDGER: FileMap = {
+  ...LEDGER,
+  "accounts.beancount": `${LEDGER["accounts.beancount"]}2026-01-01 open Assets:EMoney:PayPay JPY
+2026-01-01 open Liabilities:Card:PayPay JPY
+`,
+};
+
 function fixture(name: string): File {
   const bytes = readFileSync(resolve(process.cwd(), "src/import/fixtures", name));
   return new File([new Uint8Array(bytes)], name, { type: "text/csv" });
@@ -385,5 +393,118 @@ describe("カードの明細を取り込む", () => {
     });
     // 印は知らせで、止めはしない。判定が外すこともあるので人が決める
     expect(screen.getAllByRole("button", { name: m.csvImport.write })).toHaveLength(6);
+  });
+});
+
+describe("一枚に複数の口座が混ざる明細", () => {
+  /**
+   * 取引方法の列で口座を振り分ける。
+   *
+   * 列を「どの口座か」にすると、その列に出てくる値が多い順に並ぶので、口座を
+   * 選ぶだけでよい。値は打てるので、カード番号のように揺れる末尾はその場で削る。
+   */
+  async function makePayPayProfile() {
+    fill(m.csvImport.name, "PayPay");
+    fill(m.csvImport.account, "Assets:EMoney:PayPay");
+    readAs("取引日", "date");
+    readAs("出金金額（円）", "outflow");
+    readAs("入金金額（円）", "inflow");
+    readAs("取引先", "description");
+    readAs("取引方法", "account");
+
+    // 並んだ値はそのままでは 3232 のカードにしか当たらないので、番号を削る
+    fill(`${m.csvImport.accountValue} 1`, "クレジット");
+    fill(`${m.csvImport.account} 1`, "Liabilities:Card:PayPay");
+    fill(`${m.csvImport.account} 2`, "Assets:EMoney:PayPay");
+    fill(`${m.csvImport.accountValue} 3`, "PayPayカード");
+    fill(`${m.csvImport.account} 3`, "Liabilities:Card:PayPay");
+
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.create }));
+    await screen.findByText(m.csvImport.columns.amount);
+  }
+
+  it("列を「どの口座か」にすると、その列の値が多い順に並ぶ", async () => {
+    await openImport(undefined, PAYPAY_LEDGER);
+    await drop("paypay.csv");
+    fill(m.csvImport.name, "PayPay");
+    readAs("取引日", "date");
+    readAs("取引方法", "account");
+
+    // クレジットの二行が先。残りは明細に出てきた順
+    expect(screen.getByLabelText(`${m.csvImport.accountValue} 1`)).toHaveProperty(
+      "value",
+      "クレジット VISA 3232",
+    );
+    expect(screen.getByLabelText(`${m.csvImport.accountValue} 2`)).toHaveProperty(
+      "value",
+      "PayPay残高",
+    );
+    expect(screen.getByLabelText(`${m.csvImport.accountValue} 3`)).toHaveProperty(
+      "value",
+      "PayPayカード ゴールド VISA 3232",
+    );
+  });
+
+  it("値を削っても当たる行数が出るので、削りすぎに気付ける", async () => {
+    await openImport(undefined, PAYPAY_LEDGER);
+    await drop("paypay.csv");
+    fill(m.csvImport.name, "PayPay");
+    readAs("取引日", "date");
+    readAs("取引方法", "account");
+
+    // カード番号だけを削れば、クレジットの二行に当たる
+    fill(`${m.csvImport.accountValue} 1`, "クレジット");
+    expect(screen.getAllByText(m.csvImport.matching(2))).toHaveLength(1);
+
+    // 削りすぎると、別のカードで払った行まで同じ口座に入ってしまう
+    fill(`${m.csvImport.accountValue} 1`, "VISA");
+    expect(screen.getAllByText(m.csvImport.matching(3))).toHaveLength(1);
+  });
+
+  it("行ごとに口座が分かれて一覧に出る", async () => {
+    await openImport(undefined, PAYPAY_LEDGER);
+    await drop("paypay.csv");
+    await makePayPayProfile();
+
+    const rows = screen.getAllByRole("row").slice(1);
+    // 日付の順。9/27 は受け取りが先、カードの利用が後
+    expect(rows.map((row) => within(row).getAllByRole("cell")[3].textContent)).toEqual([
+      "Assets:EMoney:PayPay",
+      "Liabilities:Card:PayPay",
+      "Liabilities:Card:PayPay",
+      "Liabilities:Card:PayPay",
+    ]);
+  });
+
+  it("カードで払った行は、負債の増として記入フォームに渡る", async () => {
+    await openImport(undefined, PAYPAY_LEDGER);
+    await drop("paypay.csv");
+    await makePayPayProfile();
+
+    // 9/27 のマックスバリュ (PayPayカード ゴールド) の行
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.write })[1]);
+
+    await screen.findByLabelText(m.entry.date);
+    expect(screen.getByLabelText(m.entry.date)).toHaveProperty("value", "2026-09-27");
+    expect(screen.getByLabelText(`${m.entry.account} 1`)).toHaveProperty(
+      "value",
+      "Liabilities:Card:PayPay",
+    );
+    expect(screen.getByLabelText(`${m.entry.amount} 1`)).toHaveProperty("value", "-1210");
+  });
+
+  it("残高で受け取った行は、資産の増として渡る", async () => {
+    await openImport(undefined, PAYPAY_LEDGER);
+    await drop("paypay.csv");
+    await makePayPayProfile();
+
+    fireEvent.click(screen.getAllByRole("button", { name: m.csvImport.write })[0]);
+
+    await screen.findByLabelText(m.entry.date);
+    expect(screen.getByLabelText(`${m.entry.account} 1`)).toHaveProperty(
+      "value",
+      "Assets:EMoney:PayPay",
+    );
+    expect(screen.getByLabelText(`${m.entry.amount} 1`)).toHaveProperty("value", "800");
   });
 });

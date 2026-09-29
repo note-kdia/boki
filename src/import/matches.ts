@@ -5,7 +5,7 @@ import type { DirectiveJson } from "../ledger/rustledger";
 /**
  * その行が、台帳のどの取引と重なっているか。
  *
- * 見るのは、その CSV に紐づいた口座に、同じ日・同じ額の posting があるかどうか
+ * 見るのは、その行が動かす口座に、同じ日・同じ額の posting があるかどうか
  * だけ。摘要も相手科目も見ない。摘要は台帳に書くときに整える (正規化する、
  * ルールで payee を付け替える) ので明細の文字列とは一致しなくなるし、相手科目は
  * 取り込む前にはまだ決まっていない。人がこれから選ぶものを判定の材料にはできない。
@@ -30,6 +30,13 @@ import type { DirectiveJson } from "../ledger/rustledger";
 
 /** 突き合わせる一件分。CSV の行からも、台帳の posting からも同じ形にする。 */
 export type ImportKey = {
+  /**
+   * その行が動かす口座。
+   *
+   * 一枚の明細が複数の口座を混ぜることがあるので (`profile.accounts`)、鍵に持つ。
+   * 口座ごとに数え分ける仕事は、これで `keyOf` の中だけに収まる。
+   */
+  account: string;
   /** `YYYY-MM-DD`。 */
   date: string;
   /** 口座から見た符号つきの額。桁は正規化して持つ。 */
@@ -41,22 +48,27 @@ export type ImportKey = {
 export type LedgerMatches = ReadonlyMap<string, DirectiveJson[]>;
 
 /**
- * 台帳から、その口座を動かした取引を鍵ごとに集める。
+ * 台帳から、これらの口座を動かした取引を鍵ごとに集める。
+ *
+ * 口座を複数受けるのは、一枚の明細が複数の口座を混ぜることがあるため。鍵に口座が
+ * 入っているので、集めたものは口座ごとに混ざらない。
  *
  * 取引以外の directive (balance、pad) は数えない。明細の一行として書いたもの
  * ではないため。
  */
 export function indexLedger(
   directives: readonly DirectiveJson[],
-  account: string,
+  accounts: readonly string[],
 ): LedgerMatches {
+  const wanted = new Set(accounts);
   const found = new Map<string, DirectiveJson[]>();
 
   for (const directive of directives) {
     if (directive.type !== "transaction") continue;
     for (const posting of directive.postings) {
-      if (posting.account !== account || posting.units === undefined) continue;
+      if (!wanted.has(posting.account) || posting.units === undefined) continue;
       const key = keyOf({
+        account: posting.account,
         date: directive.date,
         number: posting.units.number,
         currency: posting.units.currency,
@@ -96,8 +108,8 @@ export function matchRows(
  * 台帳のテキストは桁を保って書かれるが (`journal/amounts.ts`)、突き合わせでは
  * 同じ数を同じ鍵にしたい。`duplicates.ts` と同じ向き。
  */
-function keyOf({ date, number, currency }: ImportKey): string {
-  return `${date}\t${normalize(number)}\t${currency}`;
+function keyOf({ account, date, number, currency }: ImportKey): string {
+  return `${account}\t${date}\t${normalize(number)}\t${currency}`;
 }
 
 function normalize(number: string): string {

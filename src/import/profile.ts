@@ -24,8 +24,25 @@ export type ImportSettings = {
 export type ImportProfile = {
   /** 人が付ける名前。選ぶときに出る。 */
   name: string;
-  /** この明細の口座。取り込み済みの判定もこの口座で見る。 */
+  /**
+   * この明細の口座。取り込み済みの判定もこの口座で見る。
+   *
+   * 列で口座が分かれる明細では、どの振り分けにも当たらなかった行の行き先。
+   */
   account: string;
+  /**
+   * 一枚の明細が複数の口座を混ぜているときの、行ごとの行き先。
+   *
+   * 一つの決済手段で残高払いとカード払いが混ざる明細が実際にある (取引方法の列に
+   * `PayPay残高` と `PayPayカード ゴールド VISA 3232` が並ぶ)。見るのは
+   * `columns.account` の列だけで、上から最初に当たったものが勝つ。当たらなければ
+   * `account`。
+   *
+   * 条件を組み合わせる形 (`ImportRule` の `when`) にはしない。列の値を見れば
+   * 決まるもので、その列の値は投げ込んだ CSV から並べて見せられる。組み合わせが
+   * 要ると分かったら、そのとき `when` の形に広げられる (いまの形はその部分集合)。
+   */
+  accounts: AccountMapping[];
   encoding: CsvEncoding;
   /** 欄の区切り。 */
   delimiter: string;
@@ -53,6 +70,19 @@ export type ImportProfile = {
   file: string;
 };
 
+/**
+ * 口座を決める列の値と、その行き先。
+ *
+ * 当たりは部分一致。カード番号や `ゴールド` のように値の末尾が揺れるので、
+ * 完全一致では当たらない (`PayPayカード ゴールド VISA 3232` と
+ * `PayPayカード VISA 1111` を一つで拾いたい)。
+ */
+export type AccountMapping = {
+  /** この文字列を含む行。 */
+  value: string;
+  account: string;
+};
+
 /** 列の割り当て。番号は 0 始まり。 */
 export type ImportColumns = {
   date: number;
@@ -65,6 +95,8 @@ export type ImportColumns = {
   currency?: number;
   /** その時点の残高。`balance` を書く材料になる。 */
   balance?: number;
+  /** 口座を決める列 (取引方法・決済手段)。値ごとの行き先は `accounts`。 */
+  account?: number;
 };
 
 /**
@@ -139,6 +171,7 @@ export type RuleOutcome = {
 };
 
 export const DEFAULT_PROFILE: Omit<ImportProfile, "name" | "account" | "columns" | "dateSample"> = {
+  accounts: [],
   encoding: "utf-8",
   delimiter: ",",
   skip: 0,
@@ -209,9 +242,13 @@ function readProfile(value: unknown): ImportProfile | undefined {
   const account = asString(value.account);
   const dateSample = asString(value.dateSample);
   const columns = readColumns(value.columns);
+  const accounts = readAccountMappings(value.accounts);
   // 名前と口座と日付が無いプロファイルでは、一行も読めない
   if (name === undefined || account === undefined) return undefined;
   if (dateSample === undefined || columns === undefined) return undefined;
+  // 振り分けが読めないと、その行が既定の口座に黙って落ちる。行き先の違う取引が
+  // 台帳に入るほうが、プロファイルが一つ出てこないより困る
+  if (accounts === undefined) return undefined;
 
   return {
     ...DEFAULT_PROFILE,
@@ -219,6 +256,7 @@ function readProfile(value: unknown): ImportProfile | undefined {
     account,
     dateSample,
     columns,
+    accounts,
     encoding: value.encoding === "shift_jis" ? "shift_jis" : "utf-8",
     delimiter: asString(value.delimiter) ?? DEFAULT_PROFILE.delimiter,
     skip: asIndex(value.skip) ?? DEFAULT_PROFILE.skip,
@@ -228,6 +266,23 @@ function readProfile(value: unknown): ImportProfile | undefined {
     currency: asString(value.currency) ?? DEFAULT_PROFILE.currency,
     file: asString(value.file) ?? DEFAULT_PROFILE.file,
   };
+}
+
+/** 一つでも読めなければ `undefined`。欄そのものが無いのは「振り分けなし」。 */
+function readAccountMappings(value: unknown): AccountMapping[] | undefined {
+  const mappings = asArray(value).map((entry) => {
+    if (!isRecord(entry)) return undefined;
+    const text = asString(entry.value);
+    const account = asString(entry.account);
+    // 空の値はどの行にも当たる (`includes("")`)。打ち間違いとして受けない
+    if (text === undefined || text === "" || account === undefined || account === "") {
+      return undefined;
+    }
+    return { value: text, account };
+  });
+  return mappings.some((mapping) => mapping === undefined)
+    ? undefined
+    : mappings.filter((mapping) => mapping !== undefined);
 }
 
 function readColumns(value: unknown): ImportColumns | undefined {
@@ -244,6 +299,7 @@ function readColumns(value: unknown): ImportColumns | undefined {
     payee: asIndex(value.payee),
     currency: asIndex(value.currency),
     balance: asIndex(value.balance),
+    account: asIndex(value.account),
   };
 }
 

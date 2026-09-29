@@ -9,10 +9,11 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
-import { convertRows, ruleApplies, type ImportedRow } from "./convert";
+import { convertRows, normalize, ruleApplies, type ImportedRow } from "./convert";
 import { decodeCsv, guessEncoding, parseCsv, type CsvEncoding } from "./csv";
 import {
   DEFAULT_PROFILE,
+  type AccountMapping,
   type AmountColumns,
   type AmountMatch,
   type ImportProfile,
@@ -377,6 +378,7 @@ function Rows({
             <th>{m.csvImport.columns.description}</th>
             <th className="cell-number">{m.csvImport.columns.amount}</th>
             <th>{m.csvImport.columns.account}</th>
+            <th>{m.csvImport.columns.counter}</th>
             <th />
           </tr>
         </thead>
@@ -398,6 +400,8 @@ function Rows({
                 )}
               </td>
               <td className="cell-number">{row.key?.number ?? ""}</td>
+              {/* 一枚の明細が複数の口座を混ぜるので、その行がどこへ入るかを出す */}
+              <td>{row.key?.account ?? ""}</td>
               <td>{row.draft?.postings[1].account ?? ""}</td>
               <td className="import-actions">
                 {row.balance !== undefined && (
@@ -429,7 +433,7 @@ function Rows({
             </tr>
             {ruleFor === row.line && row.draft !== undefined && (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <RuleForm
                     row={row}
                     header={header}
@@ -811,6 +815,7 @@ const ROLES = [
   "inflow",
   "currency",
   "balance",
+  "account",
 ] as const;
 
 type Role = (typeof ROLES)[number];
@@ -861,6 +866,7 @@ function ProfileForm({
   const [roles, setRoles] = useState<Role[]>(() =>
     profile === undefined ? [] : rolesOf(profile),
   );
+  const [accounts, setAccounts] = useState<AccountMapping[]>(profile?.accounts ?? []);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   // 見本は、いま選んでいる文字コードで開き直す。取り違えていれば字が化けるので、
@@ -872,10 +878,37 @@ function ProfileForm({
   const header = table[skip] ?? [];
   const sample = table[skip + 1] ?? [];
   const roleOf = (column: number): Role => roles[column] ?? "none";
+  const accountColumn = roles.indexOf("account");
+
+  /**
+   * 列を「どの口座か」にしたときの振り分けの初期値。
+   *
+   * その列に出てくる値を多い順に並べて、口座を選ぶだけにする。値は打てるので、
+   * カード番号のように揺れる末尾はその場で削れる。口座を選んでいない値は、
+   * 保存のときに落ちる (何も決めない振り分けは要らない)。
+   */
+  const startAccounts = (column: number) =>
+    setAccounts((current) => {
+      const decided = current.filter((mapping) => mapping.account !== "");
+      const fresh = columnValues(table, skip, column)
+        .filter((value) => !decided.some((mapping) => value.includes(mapping.value)))
+        .map((value) => ({ value, account: "" }));
+      return [...decided, ...fresh];
+    });
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const made = buildProfile({ name, account, encoding, skip, currency, file, roles, table });
+    const made = buildProfile({
+      name,
+      account,
+      accounts,
+      encoding,
+      skip,
+      currency,
+      file,
+      roles,
+      table,
+    });
     if (typeof made === "string") {
       setProblem(m.csvImport[made]);
       return;
@@ -962,14 +995,16 @@ function ProfileForm({
                 <select
                   aria-label={title}
                   value={roleOf(column)}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const role = event.target.value as Role;
                     setRoles((current) => {
                       const next = [...current];
                       while (next.length < header.length) next.push("none");
-                      next[column] = event.target.value as Role;
+                      next[column] = role;
                       return next;
-                    })
-                  }
+                    });
+                    if (role === "account") startAccounts(column);
+                  }}
                 >
                   {ROLES.map((role) => (
                     <option key={role} value={role}>
@@ -982,6 +1017,65 @@ function ProfileForm({
           ))}
         </tbody>
       </table>
+
+      {accountColumn >= 0 && (
+        <fieldset className="import-accounts">
+          <legend>{m.csvImport.accounts}</legend>
+          {accounts.map((mapping, index) => (
+            <div className="import-account" key={index}>
+              <input
+                aria-label={`${m.csvImport.accountValue} ${index + 1}`}
+                value={mapping.value}
+                onChange={(event) =>
+                  setAccounts((current) =>
+                    current.map((entry, at) =>
+                      at === index ? { ...entry, value: event.target.value } : entry,
+                    ),
+                  )
+                }
+              />
+              <select
+                aria-label={`${m.csvImport.account} ${index + 1}`}
+                value={mapping.account}
+                onChange={(event) =>
+                  setAccounts((current) =>
+                    current.map((entry, at) =>
+                      at === index ? { ...entry, account: event.target.value } : entry,
+                    ),
+                  )
+                }
+              >
+                <option value="" />
+                {suggestions.accounts.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {entry}
+                  </option>
+                ))}
+              </select>
+              {/* 打った値が何行に当たるか。揺れる末尾を削りすぎていないか見る */}
+              <span className="count">
+                {m.csvImport.matching(matchingRows(table, skip, accountColumn, mapping.value))}
+              </span>
+              <button
+                type="button"
+                className="remove-posting"
+                aria-label={`${m.csvImport.removeAccount} ${index + 1}`}
+                onClick={() =>
+                  setAccounts((current) => current.filter((_, at) => at !== index))
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setAccounts((current) => [...current, { value: "", account: "" }])}
+          >
+            {m.csvImport.addAccount}
+          </button>
+        </fieldset>
+      )}
 
       {problem !== undefined && <p className="notice error">{problem}</p>}
 
@@ -1002,6 +1096,7 @@ function ProfileForm({
 type ProfileFields = {
   name: string;
   account: string;
+  accounts: AccountMapping[];
   encoding: CsvEncoding;
   skip: number;
   currency: string;
@@ -1014,7 +1109,7 @@ type ProfileFields = {
 function buildProfile(
   fields: ProfileFields,
 ): ImportProfile | "needName" | "needAccount" | "needDate" | "needAmount" {
-  const { name, account, encoding, skip, currency, file, roles, table } = fields;
+  const { name, account, accounts, encoding, skip, currency, file, roles, table } = fields;
   if (name.trim() === "") return "needName";
   if (account === "") return "needAccount";
 
@@ -1026,10 +1121,18 @@ function buildProfile(
   const amount = amountColumns(columnsOf);
   if (amount === undefined) return "needAmount";
 
+  const accountColumn = columnsOf("account")[0];
+
   return {
     ...DEFAULT_PROFILE,
     name: name.trim(),
     account,
+    // 値か口座の決まっていない振り分けは、当たっても何も決まらないので落とす。
+    // 列が無ければ振り分けそのものが効かない
+    accounts:
+      accountColumn === undefined
+        ? []
+        : accounts.filter(({ value, account: to }) => value !== "" && to !== ""),
     encoding,
     skip,
     currency,
@@ -1041,6 +1144,7 @@ function buildProfile(
       payee: columnsOf("payee")[0],
       currency: columnsOf("currency")[0],
       balance: columnsOf("balance")[0],
+      account: accountColumn,
     },
     // 日付の見本は、明細の最初の行のその列。人に打たせない
     dateSample: table[skip + 1]?.[date] ?? "",
@@ -1062,6 +1166,7 @@ function rolesOf(profile: ImportProfile): Role[] {
   put(columns.payee, "payee");
   put(columns.currency, "currency");
   put(columns.balance, "balance");
+  put(columns.account, "account");
   if (columns.amount.kind === "pair") {
     put(columns.amount.inflow, "inflow");
     put(columns.amount.outflow, "outflow");
@@ -1083,6 +1188,43 @@ function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | und
   if (outflow !== undefined) return { kind: "outflow", column: outflow };
   if (inflow !== undefined) return { kind: "inflow", column: inflow };
   return undefined;
+}
+
+/**
+ * その列に出てくる値を、多い順に。
+ *
+ * 口座を決める列は取引方法や決済手段なので、種類は数個しかない。念のため数を
+ * 切るが、切られたぶんは人が手で足せる。
+ */
+function columnValues(
+  table: readonly string[][],
+  skip: number,
+  column: number,
+): string[] {
+  const counts = new Map<string, number>();
+  for (const cells of table.slice(skip + 1)) {
+    const value = normalize(cells[column] ?? "");
+    // 空を表す `-` は値ではない
+    if (value === "" || value === "-") continue;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort(([, left], [, right]) => right - left)
+    .slice(0, 20)
+    .map(([value]) => value);
+}
+
+/** その値が当たる行の数。当てるところは `accountOf` と同じ部分一致。 */
+function matchingRows(
+  table: readonly string[][],
+  skip: number,
+  column: number,
+  value: string,
+): number {
+  if (value === "") return 0;
+  return table
+    .slice(skip + 1)
+    .filter((cells) => normalize(cells[column] ?? "").includes(normalize(value))).length;
 }
 
 /** 日付の早い順。読めなかった行は末尾にまとめる。 */

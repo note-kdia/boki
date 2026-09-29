@@ -17,6 +17,7 @@ import {
 const card: ImportProfile = {
   name: "カード",
   account: "Liabilities:Card",
+  accounts: [],
   encoding: "shift_jis",
   delimiter: ",",
   skip: 5,
@@ -27,6 +28,7 @@ const card: ImportProfile = {
     balance: undefined,
     payee: undefined,
     currency: undefined,
+    account: undefined,
   },
   dateSample: "2026/07/16",
   decimal: ".",
@@ -38,7 +40,12 @@ const card: ImportProfile = {
 
 const rule: ImportRule = {
   when: [{ field: "description", how: "contains", value: "ミホンストア" }],
-  then: { account: "Expenses:Food", payee: "ミホンストア", tags: ["grocery"] },
+  then: {
+    account: "Expenses:Food",
+    payee: "ミホンストア",
+    narration: undefined,
+    tags: ["grocery"],
+  },
 };
 
 describe("書いたものを読み戻す", () => {
@@ -137,6 +144,48 @@ describe("手で書いた imports.json", () => {
 
     expect(settings.profiles.map((profile) => profile.name)).toEqual(["カード"]);
     expect(ignored).toEqual([{ kind: "profile", index: 0 }]);
+  });
+
+  it("振り分けが一つでも読めなければ、そのプロファイルごと捨てる", () => {
+    // 読めない振り分けを黙って落とすと、その行が既定の口座に入る。行き先の違う
+    // 取引が台帳に書かれるほうが、プロファイルが一つ出てこないより困る
+    const { settings, ignored } = parseImportSettings(`{
+      "profiles": [
+        {
+          "name": "PayPay",
+          "account": "Assets:EMoney:PayPay",
+          "dateSample": "2026/09/28 12:16:04",
+          "columns": {
+            "date": 0,
+            "amount": { "kind": "pair", "inflow": 2, "outflow": 1 },
+            "account": 9
+          },
+          "accounts": [
+            { "value": "PayPay残高", "account": "Assets:EMoney:PayPay" },
+            { "value": "クレジット" }
+          ]
+        }
+      ]
+    }`);
+
+    expect(settings.profiles).toEqual([]);
+    expect(ignored).toEqual([{ kind: "profile", index: 0 }]);
+  });
+
+  it("振り分けを書かない明細は、口座が一つのまま読める", () => {
+    const { settings, ignored } = parseImportSettings(`{
+      "profiles": [
+        {
+          "name": "カード",
+          "account": "Liabilities:Card",
+          "dateSample": "2026/07/16",
+          "columns": { "date": 2, "amount": { "kind": "outflow", "column": 4 } }
+        }
+      ]
+    }`);
+
+    expect(settings.profiles[0].accounts).toEqual([]);
+    expect(ignored).toEqual([]);
   });
 
   it("列の番号が数でなければ、そのプロファイルは捨てる", () => {

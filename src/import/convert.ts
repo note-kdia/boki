@@ -17,9 +17,11 @@ import type {
  * 手で打ったときと同じ (`validateDraft` → `formatEntry` → `insertEntry` →
  * `addEntry`)。取り込み専用の保存の道は作らない。
  *
- * 金額は CSV に紐づいた口座から見た符号に畳む (出ていくものが負)。台帳には、
- * その口座の増減として書く。明細から確定しているのはそこだけで、相手科目の側は
- * 一つとはかぎらない (一度の買い物を費用の科目に割る、立て替えを分ける)。
+ * 金額はその行が動かす口座から見た符号に畳む (出ていくものが負)。台帳には、
+ * その口座の増減として書く。口座は行ごとに決まる (一枚の明細が残高払いとカード
+ * 払いを混ぜることがある。`accountOf`)。明細から確定しているのはそこだけで、
+ * 相手科目の側は一つとはかぎらない (一度の買い物を費用の科目に割る、立て替えを
+ * 分ける)。
  * 額を持たない相手科目の posting を一つ添え、帳尻は台帳に任せる。人は科目を
  * 選び、要れば posting を足して割る。
  *
@@ -94,7 +96,8 @@ export function convertRows(
 
   const matches = matchRows(
     rows.map((row) => row.key),
-    indexLedger(directives, profile.account),
+    // 明細に出てきた口座だけを集める。鍵に口座が入っているので混ざらない
+    indexLedger(directives, rows.flatMap((row) => row.key?.account ?? [])),
   );
   const closing = closingRows(rows, profile);
   return rows.map((row, index) => ({
@@ -109,7 +112,9 @@ export function convertRows(
  *
  * 一日に何行もあるとき、その日の残高になっているのは最後の一行だけ。どれが
  * 最後かは明細の並び方で決まるので、日付が下るほど新しいのか古いのかを、
- * 最初と最後の行から見る。
+ * 最初と最後の行から見る。並び方は明細に一つなので、口座ごとには見ない。
+ *
+ * 残高は口座ごとの額なので、最後の一行も口座ごとに採る。
  *
  * 額はそのまま使う。口座から見た残高が書いてある前提で、符号を勝手に返さない
  * (負債の明細が残高を正で書くことはあるが、どちらの向きかは明細ごとに違う)。
@@ -129,9 +134,10 @@ function closingRows(
   const closing = new Map<string, number>();
   rows.forEach((row, index) => {
     if (row.key === undefined) return;
+    const day = `${row.key.account}\t${row.key.date}`;
     // 下るほど古い明細では、その日の最初の行がその日の終わりの残高
-    if (descending && closing.has(row.key.date)) return;
-    closing.set(row.key.date, index);
+    if (descending && closing.has(day)) return;
+    closing.set(day, index);
   });
 
   const drafts = new Map<number, BalanceDraft>();
@@ -142,7 +148,7 @@ function closingRows(
     drafts.set(index, {
       type: "balance",
       date: nextDay(row.key.date),
-      account: profile.account,
+      account: row.key.account,
       amount: amount.toString(),
       currency: row.key.currency,
     });
@@ -176,6 +182,7 @@ function convertRow(
     .join(" ");
   const payee = cellOf(cells, profile.columns.payee, profile) ?? "";
 
+  const account = accountOf(cells, profile);
   const outcome = matchRule(rules, {
     cells,
     description,
@@ -186,15 +193,15 @@ function convertRow(
   });
   const narration = outcome?.narration ?? description;
   const withPayee = outcome?.payee ?? payee;
-  const account =
+  const counter =
     outcome?.account ??
-    pastAccount(directives, profile.account, withPayee === "" ? narration : withPayee) ??
+    pastAccount(directives, account, withPayee === "" ? narration : withPayee) ??
     "";
 
   return {
     line,
     cells,
-    key: { date, number, currency },
+    key: { account, date, number, currency },
     draft: {
       type: "transaction",
       date,
@@ -205,8 +212,8 @@ function convertRow(
       links: [],
       // 確定している口座の増減を先に書き、相手科目は額を持たせずに添える
       postings: [
-        { account: profile.account, amount: number, currency },
-        { account, amount: "", currency: "" },
+        { account, amount: number, currency },
+        { account: counter, amount: "", currency: "" },
       ],
     },
   };
@@ -248,6 +255,21 @@ export function readDate(cell: string, layout: DateLayout): string | undefined {
   const [year, month, day] = parts;
   const date = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   return isRealDate(date) ? date : undefined;
+}
+
+/**
+ * その行が動かす口座。
+ *
+ * 決める材料は `columns.account` の列の値だけで、上から最初に当たった振り分けが
+ * 勝つ (当たりは部分一致。カード番号のように値の末尾が揺れる)。列が無い明細と、
+ * どれにも当たらなかった行は、プロファイルの口座になる。
+ */
+export function accountOf(cells: readonly string[], profile: ImportProfile): string {
+  const cell = cellOf(cells, profile.columns.account, profile);
+  if (cell === undefined) return profile.account;
+
+  const found = profile.accounts.find(({ value }) => cell.includes(normalize(value)));
+  return found?.account ?? profile.account;
 }
 
 /**

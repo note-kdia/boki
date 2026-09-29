@@ -298,7 +298,16 @@ const en = {
       inflow: "Money in",
       currency: "Currency",
       balance: "Balance",
+      account: "Account to use",
     },
+    /**
+     * 一枚の明細が複数の口座を混ぜているときの振り分け。列の値が当たった行が
+     * その口座に入り、当たらない行はプロファイルの口座に入る。
+     */
+    accounts: "Accounts by value",
+    accountValue: "Value",
+    addAccount: "Add a value",
+    removeAccount: "Remove this value",
     create: "Create",
     cancel: "Cancel",
     needName: "Name the profile.",
@@ -310,7 +319,10 @@ const en = {
       date: "Date",
       description: "Description",
       amount: "Amount",
+      /** 明細が動かした口座。行ごとに分かれることがある。 */
       account: "Account",
+      /** 相手科目。取り込む前は空のことがある (人がフォームで選ぶ)。 */
+      counter: "Other side",
     },
     /** 押すと記入フォームへ持っていく。書き足すのはフォームの仕事。 */
     write: "Write",
@@ -719,7 +731,12 @@ const ja: Messages = {
       inflow: "入金",
       currency: "通貨",
       balance: "残高",
+      account: "どの口座か",
     },
+    accounts: "口座の振り分け",
+    accountValue: "値",
+    addAccount: "値を足す",
+    removeAccount: "この値を消す",
     create: "作る",
     cancel: "やめる",
     needName: "プロファイルの名前を書いてください。",
@@ -730,7 +747,8 @@ const ja: Messages = {
       date: "日付",
       description: "摘要",
       amount: "金額",
-      account: "相手科目",
+      account: "口座",
+      counter: "相手科目",
     },
     write: "記入",
     balance: "残高",

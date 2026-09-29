@@ -2945,6 +2945,31 @@ button.row-rest {
   justify-content: flex-end;
 }
 
+/* 口座の振り分け。列の値ごとに一行で、右端に当たる行数を添える。 */
+.import-accounts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.import-accounts legend {
+  padding: 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.import-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .import-rule {
   display: flex;
   flex-direction: column;

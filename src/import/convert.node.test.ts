@@ -25,6 +25,8 @@ const ACCOUNTS = `2026-01-01 open Liabilities:Card JPY
 2026-01-01 open Expenses:Food JPY
 2026-01-01 open Expenses:Daily JPY
 2026-01-01 open Income:Salary JPY
+2026-01-01 open Assets:EMoney:PayPay JPY
+2026-01-01 open Liabilities:Card:PayPay JPY
 `;
 
 async function directivesOf(journal = ""): Promise<DirectiveJson[]> {
@@ -83,6 +85,34 @@ const BANK: ImportProfile = {
   currency: "JPY",
 };
 
+/**
+ * 一枚に複数の口座が混ざる明細。
+ *
+ * PayPay の明細は、残高払い・カード払い・クレジットの利用が同じ表に並び、どれで
+ * 払ったかは「取引方法」の列 (9) にだけ書いてある。値の末尾はカード番号や
+ * `ゴールド` で揺れるので、部分一致で拾う。
+ */
+const PAYPAY: ImportProfile = {
+  ...DEFAULT_PROFILE,
+  name: "PayPay",
+  account: "Assets:EMoney:PayPay",
+  accounts: [
+    { value: "PayPay残高", account: "Assets:EMoney:PayPay" },
+    { value: "PayPayカード", account: "Liabilities:Card:PayPay" },
+    { value: "クレジット", account: "Liabilities:Card:PayPay" },
+  ],
+  skip: 0,
+  columns: {
+    date: 0,
+    amount: { kind: "pair", inflow: 2, outflow: 1 },
+    description: [8],
+    account: 9,
+  },
+  dateSample: "2026/09/28 12:16:04",
+  empty: "-",
+  currency: "JPY",
+};
+
 async function convert(
   name: string,
   profile: ImportProfile,
@@ -108,7 +138,12 @@ describe("カードの明細", () => {
   it("利用は口座から見て負。その口座の増減として書き、相手科目は額を持たない", async () => {
     const [first] = await convert("card.csv", CARD);
 
-    expect(first.key).toEqual({ date: "2026-07-16", number: "-200", currency: "JPY" });
+    expect(first.key).toEqual({
+      account: "Liabilities:Card",
+      date: "2026-07-16",
+      number: "-200",
+      currency: "JPY",
+    });
     expect(first.draft?.postings).toEqual([
       { account: "Liabilities:Card", amount: "-200", currency: "JPY" },
       { account: "", amount: "", currency: "" },
@@ -170,7 +205,12 @@ describe("銀行の明細", () => {
   it("区切りの無い八桁の日付を読む", async () => {
     const [first] = await convert("bank.csv", BANK);
 
-    expect(first.key).toEqual({ date: "2026-08-01", number: "-110", currency: "JPY" });
+    expect(first.key).toEqual({
+      account: "Assets:Bank:Yucho",
+      date: "2026-08-01",
+      number: "-110",
+      currency: "JPY",
+    });
   });
 
   it("二列に割れた摘要を繋ぎ、全角と半角の揺れを揃える", async () => {
@@ -185,6 +225,77 @@ describe("銀行の明細", () => {
 
     expect(rows[2].key?.number).toBe("10000");
     expect(rows[2].draft?.postings[0].amount).toBe("10000");
+  });
+});
+
+describe("一枚に複数の口座が混ざる明細", () => {
+  it("取引方法の列で、行ごとに口座が分かれる", async () => {
+    const rows = await convert("paypay.csv", PAYPAY);
+
+    // 残高で受け取った 800 円は資産の増、クレジットとカードの利用は負債の増
+    expect(rows.map((row) => row.draft?.postings[0])).toEqual([
+      { account: "Liabilities:Card:PayPay", amount: "-1148", currency: "JPY" },
+      { account: "Liabilities:Card:PayPay", amount: "-438", currency: "JPY" },
+      { account: "Assets:EMoney:PayPay", amount: "800", currency: "JPY" },
+      { account: "Liabilities:Card:PayPay", amount: "-1210", currency: "JPY" },
+    ]);
+  });
+
+  it("値の末尾が揺れても同じ口座に入る", async () => {
+    const rows = await convert("paypay.csv", PAYPAY);
+
+    // `PayPayカード ゴールド VISA 3232` と `クレジット VISA 3232` はどちらも
+    // 同じカード。カード番号まで書いた完全一致では拾えない
+    expect(rows[3].cells[9]).toBe("PayPayカード ゴールド VISA 3232");
+    expect(rows[3].key?.account).toBe("Liabilities:Card:PayPay");
+  });
+
+  it("どの振り分けにも当たらない行は、プロファイルの口座になる", async () => {
+    const rows = await convert("paypay.csv", {
+      ...PAYPAY,
+      accounts: [{ value: "PayPay残高", account: "Assets:EMoney:PayPay" }],
+    });
+
+    // 書き忘れた行が黙って消えるより、既定の口座に出て人が気付けるほうがよい
+    expect(rows.map((row) => row.key?.account)).toEqual([
+      "Assets:EMoney:PayPay",
+      "Assets:EMoney:PayPay",
+      "Assets:EMoney:PayPay",
+      "Assets:EMoney:PayPay",
+    ]);
+  });
+
+  it("取り込み済みの判定も口座ごとに分かれる", async () => {
+    const written = await convert("paypay.csv", PAYPAY, {
+      journal: `2026-09-28 * "CoCo壱番屋 - 中区伏見通店" "" #imported
+  Liabilities:Card:PayPay      -1148 JPY
+  Expenses:Food
+`,
+    });
+
+    expect(written.map((row) => row.match !== undefined)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("同じ日・同じ額でも、口座が違えば取り込み済みにはならない", async () => {
+    const rows = await convert("paypay.csv", PAYPAY, {
+      journal: `2026-09-28 * "別の買い物" ""
+  Assets:EMoney:PayPay        -1148 JPY
+  Expenses:Daily
+`,
+    });
+
+    // 残高から出た 1,148 円は、カードで払った 1,148 円とは別の取引
+    expect(rows.map((row) => row.match !== undefined)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
