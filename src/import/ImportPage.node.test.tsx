@@ -406,6 +406,28 @@ describe("カードの明細を取り込む", () => {
   });
 });
 
+describe("見出しのすぐ下に名義の行がある明細", () => {
+  it("見出しの後の行数に名義の行を数えると、明細の行だけが日付の順に並ぶ", async () => {
+    await openImport();
+    await drop("card-holder.csv");
+    fill(m.csvImport.name, "名義つきカード");
+    fill(m.csvImport.skip, "0");
+    fill(m.csvImport.skipAfterHeader, "1");
+    fill(m.csvImport.account, "Liabilities:Card");
+    readAs("ご利用日", "date");
+    readAs("ご利用店名（海外ご利用店名／海外都市名）", "description");
+    readAs("ご利用金額（円）", "outflow");
+    fireEvent.click(screen.getByRole("button", { name: m.csvImport.create }));
+    await screen.findByText(m.csvImport.columns.amount);
+
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(4);
+    expect(within(rows[0]).getByText("2026-08-14")).toBeTruthy();
+    expect(within(rows[0]).getByText("-1234")).toBeTruthy();
+    expect(screen.queryByText(m.csvImport.problems.date)).toBeNull();
+  });
+});
+
 describe("一枚に複数の口座が混ざる明細", () => {
   /**
    * 取引方法の列で口座を振り分ける。

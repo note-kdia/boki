@@ -76,8 +76,8 @@ export type RowProblem = "date" | "amount";
 /**
  * 表を明細の行に直す。
  *
- * 読み飛ばした次の行が見出しで、そのまた次からが明細。見出しと列数の違う行は
- * 落とす。明細の前後に、合計や口座情報のような別の形の行が混ざるため。
+ * 読み飛ばした次の行が見出しで、見出しの後の行をさらに読み飛ばした次からが
+ * 明細。見出しと列数の違う行は落とす。明細の前後に、合計や口座情報のような別の形の行が混ざるため。
  */
 export function convertRows(
   table: readonly string[][],
@@ -88,9 +88,10 @@ export function convertRows(
   if (header === undefined) return [];
 
   const layout = readDateLayout(profile.dateSample);
+  const start = profile.skip + 1 + profile.skipAfterHeader;
   const rows = table
-    .slice(profile.skip + 1)
-    .map((cells, index) => ({ cells, line: profile.skip + 2 + index }))
+    .slice(start)
+    .map((cells, index) => ({ cells, line: start + 1 + index }))
     .filter(({ cells }) => cells.length === header.length)
     .map(({ cells, line }) => convertRow(cells, line, layout, options));
 

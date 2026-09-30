@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadRustledger, type DirectiveJson, type FileMap } from "../ledger/rustledger";
 import { convertRows, type ImportOptions, type ImportedRow } from "./convert";
 import { decodeCsv, guessEncoding, parseCsv } from "./csv";
-import { DEFAULT_PROFILE, type ImportProfile, type ImportRule } from "./profile";
+import { DEFAULT_PROFILE, parseImportSettings, type ImportProfile, type ImportRule } from "./profile";
 
 /**
  * 明細の一行が、台帳に書ける一件になるまで。
@@ -225,6 +225,80 @@ describe("銀行の明細", () => {
 
     expect(rows[2].key?.number).toBe("10000");
     expect(rows[2].draft?.postings[0].amount).toBe("10000");
+  });
+});
+
+describe("見出しと明細のあいだに挟まる行", () => {
+  const table = [
+    ["日付", "摘要", "金額"],
+    ["", "【見本 太郎 様】", ""],
+    ["2026/08/14", "買い物", "-100"],
+  ];
+  const profile: ImportProfile = {
+    ...DEFAULT_PROFILE,
+    name: "名義つき",
+    account: "Assets:Wallet",
+    columns: { date: 0, amount: { kind: "signed", column: 2 }, description: [1] },
+    dateSample: "2026/08/14",
+    currency: "JPY",
+  };
+
+  it("見出しの後の行数だけ読み飛ばし、その次から明細として読む", async () => {
+    const rows = convertRows(table, {
+      profile: { ...profile, skipAfterHeader: 1 },
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    expect(rows.map((row) => row.key?.date)).toEqual(["2026-08-14"]);
+    // 行番号は CSV の中の位置のまま
+    expect(rows[0].line).toBe(3);
+  });
+
+  it("見出しの後の行数を書いていない imports.json は、見出しのすぐ下から読む", async () => {
+    const { settings } = parseImportSettings(`{
+      "profiles": [
+        {
+          "name": "名義つき",
+          "account": "Assets:Wallet",
+          "dateSample": "2026/08/14",
+          "columns": { "date": 0, "amount": { "kind": "signed", "column": 2 }, "description": [1] }
+        }
+      ]
+    }`);
+    const rows = convertRows(table, {
+      profile: settings.profiles[0],
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    // 名義の行も明細として読み、日付が読めない行として残る
+    expect(rows.map((row) => row.problem)).toEqual(["date", undefined]);
+  });
+});
+
+describe("年月日で書かれた日付", () => {
+  const header = ["日付", "摘要", "金額"];
+  const profile: ImportProfile = {
+    ...DEFAULT_PROFILE,
+    name: "年月日",
+    account: "Assets:Wallet",
+    columns: { date: 0, amount: { kind: "signed", column: 2 }, description: [1] },
+    dateSample: "2026年8月14日",
+    currency: "JPY",
+  };
+
+  it("「2026年8月14日」を読む", async () => {
+    const rows = convertRows([header, ["2026年8月14日", "買い物", "-100"]], {
+      profile,
+      rules: [],
+      directives: await directivesOf(),
+      tag: "imported",
+    });
+
+    expect(rows[0].key?.date).toBe("2026-08-14");
   });
 });
 

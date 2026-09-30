@@ -51,6 +51,11 @@ export type ImportProfile = {
    * 実際にある。読み飛ばした次の行が見出しで、そのまた次から明細。
    */
   skip: number;
+  /**
+   * 見出しの後、明細の前に読み飛ばす行数。見出しのすぐ下に名義だけの行を挟む
+   * CSV が実際にある。
+   */
+  skipAfterHeader: number;
   columns: ImportColumns;
   /**
    * 日付の見本。この列に入っている値をそのまま一つ書く (`2026/07/16`、
@@ -175,6 +180,7 @@ export const DEFAULT_PROFILE: Omit<ImportProfile, "name" | "account" | "columns"
   encoding: "utf-8",
   delimiter: ",",
   skip: 0,
+  skipAfterHeader: 0,
   decimal: ".",
   thousands: ",",
   empty: "",
@@ -260,6 +266,7 @@ function readProfile(value: unknown): ImportProfile | undefined {
     encoding: value.encoding === "shift_jis" ? "shift_jis" : "utf-8",
     delimiter: asString(value.delimiter) ?? DEFAULT_PROFILE.delimiter,
     skip: asIndex(value.skip) ?? DEFAULT_PROFILE.skip,
+    skipAfterHeader: asIndex(value.skipAfterHeader) ?? DEFAULT_PROFILE.skipAfterHeader,
     decimal: asString(value.decimal) ?? DEFAULT_PROFILE.decimal,
     thousands: asString(value.thousands) ?? DEFAULT_PROFILE.thousands,
     empty: asString(value.empty) ?? DEFAULT_PROFILE.empty,

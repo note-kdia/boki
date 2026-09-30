@@ -285,6 +285,8 @@ const en = {
     encoding: "Encoding",
     /** 明細の前に並ぶ、口座情報や請求額の行。 */
     skip: "Rows before the header",
+    /** 見出しと明細のあいだに挟まる、名義などの行。 */
+    skipAfterHeader: "Rows after the header",
     currency: "Currency",
     writeTo: "Write to",
     /** 見出しの列ごとに、何として読むかを決める。 */
@@ -722,6 +724,7 @@ const ja: Messages = {
     account: "勘定科目",
     encoding: "文字コード",
     skip: "見出しの前にある行数",
+    skipAfterHeader: "見出しの後にある行数",
     currency: "通貨",
     writeTo: "書き込み先",
     column: "列",

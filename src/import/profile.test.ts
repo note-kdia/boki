@@ -21,6 +21,7 @@ const card: ImportProfile = {
   encoding: "shift_jis",
   delimiter: ",",
   skip: 5,
+  skipAfterHeader: 1,
   columns: {
     date: 2,
     amount: { kind: "outflow", column: 4 },

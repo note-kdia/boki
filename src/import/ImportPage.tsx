@@ -938,6 +938,7 @@ function ProfileForm({
     () => profile?.encoding ?? guessEncoding(bytes),
   );
   const [skip, setSkip] = useState(profile?.skip ?? 0);
+  const [skipAfterHeader, setSkipAfterHeader] = useState(profile?.skipAfterHeader ?? 0);
   const [currency, setCurrency] = useState(
     profile?.currency || (suggestions.currencies[0] ?? ""),
   );
@@ -955,7 +956,8 @@ function ProfileForm({
     [bytes, encoding, profile],
   );
   const header = table[skip] ?? [];
-  const sample = table[skip + 1] ?? [];
+  const start = skip + 1 + skipAfterHeader;
+  const sample = table[start] ?? [];
   const roleOf = (column: number): Role => roles[column] ?? "none";
   const accountColumn = roles.indexOf("account");
 
@@ -969,7 +971,7 @@ function ProfileForm({
   const startAccounts = (column: number) =>
     setAccounts((current) => {
       const decided = current.filter((mapping) => mapping.account !== "");
-      const fresh = columnValues(table, skip, column)
+      const fresh = columnValues(table, start, column)
         .filter((value) => !decided.some((mapping) => value.includes(mapping.value)))
         .map((value) => ({ value, account: "" }));
       return [...decided, ...fresh];
@@ -983,6 +985,7 @@ function ProfileForm({
       accounts,
       encoding,
       skip,
+      skipAfterHeader,
       currency,
       file,
       roles,
@@ -1031,6 +1034,15 @@ function ProfileForm({
             min={0}
             value={skip}
             onChange={(event) => setSkip(Math.max(0, Number(event.target.value)))}
+          />
+        </label>
+        <label>
+          {m.csvImport.skipAfterHeader}
+          <input
+            type="number"
+            min={0}
+            value={skipAfterHeader}
+            onChange={(event) => setSkipAfterHeader(Math.max(0, Number(event.target.value)))}
           />
         </label>
         <label>
@@ -1133,7 +1145,7 @@ function ProfileForm({
               </select>
               {/* 打った値が何行に当たるか。揺れる末尾を削りすぎていないか見る */}
               <span className="count">
-                {m.csvImport.matching(matchingRows(table, skip, accountColumn, mapping.value))}
+                {m.csvImport.matching(matchingRows(table, start, accountColumn, mapping.value))}
               </span>
               <button
                 type="button"
@@ -1178,6 +1190,7 @@ type ProfileFields = {
   accounts: AccountMapping[];
   encoding: CsvEncoding;
   skip: number;
+  skipAfterHeader: number;
   currency: string;
   file: string;
   roles: Role[];
@@ -1188,7 +1201,8 @@ type ProfileFields = {
 function buildProfile(
   fields: ProfileFields,
 ): ImportProfile | "needName" | "badName" | "needAccount" | "needDate" | "needAmount" {
-  const { name, account, accounts, encoding, skip, currency, file, roles, table } = fields;
+  const { name, account, accounts, encoding, skip, skipAfterHeader, currency, file, roles, table } =
+    fields;
   if (name.trim() === "") return "needName";
   // 名前はそのまま `imports/<名前>/` のフォルダ名になる
   if (!canBeFolderName(name)) return "badName";
@@ -1216,6 +1230,7 @@ function buildProfile(
         : accounts.filter(({ value, account: to }) => value !== "" && to !== ""),
     encoding,
     skip,
+    skipAfterHeader,
     currency,
     file,
     columns: {
@@ -1228,9 +1243,9 @@ function buildProfile(
       account: accountColumn,
     },
     // 日付の見本は、明細の最初の行のその列。人に打たせない
-    dateSample: table[skip + 1]?.[date] ?? "",
+    dateSample: table[skip + 1 + skipAfterHeader]?.[date] ?? "",
     // 空欄の代わりに `-` を置く明細がある。見えている値から決める
-    empty: table.slice(skip + 1).some((row) => row.includes("-")) ? "-" : "",
+    empty: table.slice(skip + 1 + skipAfterHeader).some((row) => row.includes("-")) ? "-" : "",
   };
 }
 
@@ -1279,11 +1294,11 @@ function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | und
  */
 function columnValues(
   table: readonly string[][],
-  skip: number,
+  start: number,
   column: number,
 ): string[] {
   const counts = new Map<string, number>();
-  for (const cells of table.slice(skip + 1)) {
+  for (const cells of table.slice(start)) {
     const value = normalize(cells[column] ?? "");
     // 空を表す `-` は値ではない
     if (value === "" || value === "-") continue;
@@ -1298,13 +1313,13 @@ function columnValues(
 /** その値が当たる行の数。当てるところは `accountOf` と同じ部分一致。 */
 function matchingRows(
   table: readonly string[][],
-  skip: number,
+  start: number,
   column: number,
   value: string,
 ): number {
   if (value === "") return 0;
   return table
-    .slice(skip + 1)
+    .slice(start)
     .filter((cells) => normalize(cells[column] ?? "").includes(normalize(value))).length;
 }
 
