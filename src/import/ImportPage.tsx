@@ -7,6 +7,7 @@ import { isForecast } from "../ledger/forecast";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
+import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { convertRows, normalize, ruleApplies, type ImportedRow } from "./convert";
@@ -45,6 +46,9 @@ import { useImportSettings } from "./useImportSettings";
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
+/** 取り込み済みの行を隠しているか。閲覧者の都合として覚えておく。 */
+const HIDE_IMPORTED_KEY = "boki.import.hideImported";
+
 export function ImportPage() {
   const { state } = useLedger();
   const m = useMessages();
@@ -68,7 +72,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const [session, setSession] = useState(currentImport());
   // プロファイルを作っている / 直している最中か。閉じているときは undefined
   const [editing, setEditing] = useState<"new" | "edit" | undefined>(undefined);
-  const [hideImported, setHideImported] = useState(false);
+  const [hideImported, setHideImported] = useState(() => readLocal(HIDE_IMPORTED_KEY) === "on");
   // そのプロファイルに溜めてある明細。置いたり移したりすると読み直す
   const [kept, setKept] = useState<{ profile: string; names: string[] }>({
     profile: "",
@@ -313,7 +317,10 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
               rows.filter((row) => ruleApplies(rule, row, profile)).length
             }
             hideImported={hideImported}
-            onHideImported={setHideImported}
+            onHideImported={(hide) => {
+              setHideImported(hide);
+              writeLocal(HIDE_IMPORTED_KEY, hide ? "on" : "off");
+            }}
             onWrite={write}
             onAddRule={addRule}
             m={m}

@@ -192,6 +192,39 @@ describe("見込みと重なった行", () => {
   });
 });
 
+describe("実績が台帳にある行を隠す", () => {
+  it("隠したことを覚えていて、開き直しても隠したまま並ぶ", async () => {
+    // 自販機の 200 円を、一行だけ書いてある台帳
+    const withWritten: FileMap = {
+      ...LEDGER,
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-07-16 * "ミホンジハンキ" ""
+  Expenses:Food          200 JPY
+  Liabilities:Card
+`,
+    };
+    await openImport("import-hide", withWritten);
+    await drop("card.csv");
+    await makeCardProfile();
+
+    fireEvent.click(screen.getByLabelText(m.csvImport.hideImported));
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(5);
+
+    // アプリを開き直す。明細は溜めてあるところから選び直す
+    cleanup();
+    rememberImport(undefined);
+    await openImport("import-hide", withWritten);
+    await waitFor(() => expect(statements()).toEqual(["card.csv"]));
+    fireEvent.change(screen.getByLabelText(m.csvImport.statement), {
+      target: { value: "card.csv" },
+    });
+
+    const hide = await screen.findByLabelText(m.csvImport.hideImported);
+    expect(hide).toHaveProperty("checked", true);
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(5);
+  });
+});
+
 describe("残高の宣言", () => {
   it("その日の残高を、翌日の日付で記入フォームに持っていく", async () => {
     await openImport();
