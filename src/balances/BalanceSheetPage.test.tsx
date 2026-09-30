@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -63,6 +63,19 @@ async function openBalanceSheet(
   // 台帳を読むと、そこに書いてある language が効いて画面が日本語になる
   await screen.findByRole("link", { name: "仕訳帳" });
 }
+
+/**
+ * 今日をその日にする。止めるのは日付だけで、タイマーは本物のまま動かす
+ * (タイマーまで止めると台帳の読み込みが進まない)。
+ */
+function today(date: Date) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(date);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** 並んでいる行を「口座名 メイン通貨の金額」で読み取る。 */
 async function listedRows(): Promise<string[]> {
@@ -163,7 +176,7 @@ describe("その日の貸借対照表を見る", () => {
   it("時点を戻すと、その日までの残高になる", async () => {
     await openBalanceSheet();
 
-    fireEvent.change(screen.getByLabelText("時点"), {
+    fireEvent.change(screen.getByLabelText("基準日"), {
       target: { value: "2025-01-26" },
     });
 
@@ -174,11 +187,13 @@ describe("その日の貸借対照表を見る", () => {
     expect(rows.some((row) => row.startsWith("Liabilities"))).toBe(false);
   });
 
-  it("時点を入れずに開くと、台帳の全部を足した今の残高が出る", async () => {
+  it("時点を入れずに開くと、今日の時点の残高が出る", async () => {
+    today(new Date(2025, 0, 26, 9, 0));
     await openBalanceSheet("/balance-sheet");
 
-    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe("");
-    expect(await listedRows()).toContain("Yucho 635000");
+    expect(screen.getByLabelText<HTMLInputElement>("基準日").value).toBe("2025-01-26");
+    // 家賃もカード払いもまだ無い
+    expect(await listedRows()).toContain("Yucho 720000");
   });
 
   it("何も記録が無ければ、その旨が出る", async () => {
@@ -271,25 +286,11 @@ describe("時点をボタンで入れる", () => {
       screen.getByRole("button", { name: MESSAGES.ja.statement.today }),
     );
 
-    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("基準日").value).toBe(
       "2025-02-03",
     );
     await waitFor(async () => {
       // 二月に入ってからの記録は無いので、一月末までの残高がそのまま出る
-      expect(await listedRows()).toContain("Yucho 635000");
-    });
-  });
-
-  it("クリアを押すと、時点が空になる", async () => {
-    await openBalanceSheet();
-    await listedRows();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: MESSAGES.ja.statement.clear }),
-    );
-
-    expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe("");
-    await waitFor(async () => {
       expect(await listedRows()).toContain("Yucho 635000");
     });
   });
@@ -299,7 +300,7 @@ describe("前回の時点を覚えている", () => {
   it("他の画面へ寄って戻ってきても、同じ時点の貸借対照表が出る", async () => {
     await openBalanceSheet("/balance-sheet");
 
-    fireEvent.change(screen.getByLabelText("時点"), {
+    fireEvent.change(screen.getByLabelText("基準日"), {
       target: { value: "2024-12-31" },
     });
     await waitFor(async () => {
@@ -312,11 +313,32 @@ describe("前回の時点を覚えている", () => {
     fireEvent.click(screen.getByRole("link", { name: "貸借対照表" }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("時点").value).toBe(
+      expect(screen.getByLabelText<HTMLInputElement>("基準日").value).toBe(
         "2024-12-31",
       );
     });
     expect(await listedRows()).toContain("Yucho 400000");
+  });
+
+  it("今日を選んで閉じ、翌日に開くと、その日の時点で出る", async () => {
+    today(new Date(2025, 0, 26, 21, 0));
+    await openBalanceSheet("/balance-sheet");
+
+    // 決めた日付から、今日に戻して閉じる
+    fireEvent.change(screen.getByLabelText("基準日"), {
+      target: { value: "2024-12-31" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: MESSAGES.ja.statement.today }));
+    expect(screen.getByLabelText<HTMLInputElement>("基準日").value).toBe("2025-01-26");
+    cleanup();
+
+    // 翌日に開き直す。前の日の日付ではなく、その日が時点になる
+    today(new Date(2025, 0, 27, 9, 0));
+    await openBalanceSheet("/balance-sheet");
+
+    expect(screen.getByLabelText<HTMLInputElement>("基準日").value).toBe("2025-01-27");
+    // 27 日の家賃が引かれている
+    expect(await listedRows()).toContain("Yucho 635000");
   });
 
   it("時点つきの URL で開いたときは、覚えているものより URL が勝つ", async () => {

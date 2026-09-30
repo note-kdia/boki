@@ -12,11 +12,12 @@ import { useStatementRows } from "./useStatementRows";
  * 貸借対照表。その日の時点で、何をどれだけ持っていて、どれだけ借りているか。
  *
  * 期間ではなく時点なので、欄は `to` だけ。数字は台帳の最初からその日までの
- * 累計になる。既定では空にして、台帳の全部を見せる。まず見たいのは今の残高で、
- * こちらが月末などを決め打ちにすると、書いたばかりの記録が消えて見える。
+ * 累計になる。`to` が無ければ、開いた日の今日を時点にする。まず見たいのは今の
+ * 残高で、こちらが月末などを決め打ちにすると、書いたばかりの記録が消えて見える。
  *
  * 時点は URL に置き、前回のものを覚えておく (`useRememberedParams`)。他の画面へ
- * 行って戻っても、見ていた時点のままになる。
+ * 行って戻っても、見ていた時点のままになる。「今日」は日付ではなく `to` を
+ * 消すことで表すので、覚えておくのも「今日」のままで、翌日に開けばその日になる。
  *
  * 符号は計算書の作法に合わせ、負債と純資産も正で出す。
  *
@@ -48,11 +49,13 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const m = useMessages();
   const [params, setParams] = useRememberedParams(AS_OF_KEY);
 
-  const to = params.get("to") ?? "";
+  const chosen = params.get("to") ?? "";
+  // 選んでいなければ今日。描くたびに読むので、開いた日の今日になる
+  const to = chosen === "" ? isoDate(new Date()) : chosen;
   // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
   const includeForecast = params.get("forecast") === "1";
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
-    to: to === "" ? undefined : to,
+    to,
     includeForecast,
   });
   // 金額の桁はメイン通貨とその他に分ける。書かれていない台帳では全部がその他に入る
@@ -80,11 +83,8 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             onChange={(event) => update(event.target.value)}
           />
         </label>
-        <button type="button" onClick={() => update(isoDate(new Date()))}>
-          {m.statement.today}
-        </button>
         <button type="button" onClick={() => update("")}>
-          {m.statement.clear}
+          {m.statement.today}
         </button>
       </form>
 
@@ -115,8 +115,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             separator={options.thousandsSeparator}
             // 残高は累計なので、明細も期間で切らずにその日までを見せる
             journalLink={(account) =>
-              `/journal?account=${encodeURIComponent(account)}` +
-              (to === "" ? "" : `&to=${to}`)
+              `/journal?account=${encodeURIComponent(account)}&to=${to}`
             }
           />
           <NetRow

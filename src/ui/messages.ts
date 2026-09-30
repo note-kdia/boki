@@ -593,7 +593,7 @@ const ja: Messages = {
       `${at} の記入を消しますか？台帳のテキストからは消えますが、履歴には残ります。`,
   },
   statement: {
-    asOf: "時点",
+    asOf: "基準日",
     from: "開始",
     to: "終了",
     net: "計",
