@@ -577,7 +577,7 @@ describe("投げ込んだ明細を溜める", () => {
     expect(await screen.findAllByText("ミホンジハンキ〔飲料自販機")).toHaveLength(3);
   });
 
-  it("読み方を選び直すと、明細もそのフォルダへ移る", async () => {
+  it("読み方を選び直しても明細は動かず、移動を押したときだけそのフォルダへ移る", async () => {
     await openImport();
     await drop("card.csv");
     await makeCardProfile();
@@ -586,12 +586,29 @@ describe("投げ込んだ明細を溜める", () => {
     await drop("bank.csv");
     await waitFor(() => expect(statements()).toEqual(["bank.csv", "card.csv"]));
 
-    // 読み方を作り直すと、その明細だけが新しいフォルダへ移る
+    // 銀行の読み方を作っても、明細はカードのフォルダに置いたまま
     fireEvent.change(screen.getByLabelText(m.csvImport.profile), { target: { value: "" } });
     await screen.findByLabelText(m.csvImport.name);
     await makeBankProfile();
+    await screen.findByRole("button", { name: m.csvImport.moveStatement("銀行") });
 
+    fireEvent.change(screen.getByLabelText(m.csvImport.profile), {
+      target: { value: "カード" },
+    });
+    await waitFor(() => expect(statements()).toEqual(["bank.csv", "card.csv"]));
+    // カードのフォルダにある明細を開いているので、移す先は無い
+    expect(screen.queryByRole("button", { name: m.csvImport.moveStatement("カード") })).toBeNull();
+
+    // 銀行に選び直して移動を押すと、その明細だけが銀行のフォルダへ移る
+    fireEvent.change(screen.getByLabelText(m.csvImport.profile), {
+      target: { value: "銀行" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: m.csvImport.moveStatement("銀行") }),
+    );
     await waitFor(() => expect(statements()).toEqual(["bank.csv"]));
+    expect(screen.queryByRole("button", { name: m.csvImport.moveStatement("銀行") })).toBeNull();
+
     fireEvent.change(screen.getByLabelText(m.csvImport.profile), {
       target: { value: "カード" },
     });
@@ -611,8 +628,11 @@ describe("投げ込んだ明細を溜める", () => {
     await waitFor(() => {
       expect(screen.getByLabelText(m.csvImport.profile)).toHaveProperty("value", "カード 2026");
     });
-    // 新しい名前のフォルダから並ぶ
+    // 新しい名前のフォルダから並ぶ。開いている明細も付いてきたので、移す先は無い
     await waitFor(() => expect(statements()).toEqual(["card.csv"]));
+    expect(
+      screen.queryByRole("button", { name: m.csvImport.moveStatement("カード 2026") }),
+    ).toBeNull();
   });
 
   it("フォルダの名前にできない名前は断る", async () => {

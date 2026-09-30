@@ -22,6 +22,12 @@ export type ImportFile = {
   name: string;
   /** 投げ込まれたバイト列そのもの。 */
   bytes: Uint8Array;
+  /**
+   * 置いてあるフォルダのプロファイル名 (`imports/<プロファイル名>/`)。まだどこにも
+   * 置いていなければ無い。同じ名前の明細が二つのフォルダにあり得るので、名前からは
+   * 決めない。
+   */
+  folder?: string;
 };
 
 let current: ImportSession | undefined;

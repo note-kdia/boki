@@ -57,14 +57,14 @@ export async function keptFiles(
 /**
  * いま開いている明細を、そのプロファイルのフォルダに置く。
  *
- * 「いま見ている明細は、いま選んでいるプロファイルのフォルダにある」を保つ。
- * プロファイルを選び直したときは移すので、同じ明細が二つのフォルダに残らない。
+ * `from` を渡せばそのフォルダから移す (元は消す)。同じ明細が二つのフォルダに
+ * 残らない。
  */
 export async function keepFile(
   sidecar: Sidecar,
   profileName: string,
   file: { name: string; bytes: Uint8Array },
-  /** 直前に置いていたプロファイル。変わっていなければ渡さない。 */
+  /** 移す元のプロファイル。初めて置くときは渡さない。 */
   from?: string,
 ): Promise<void> {
   const path = importPath(profileName, file.name);

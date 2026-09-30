@@ -275,6 +275,8 @@ const en = {
     editProfile: "Edit",
     saveProfile: "Save",
     removeProfile: "Remove",
+    /** 開いている明細を、いま選んでいるプロファイルのフォルダへ移す。 */
+    moveStatement: (name: string) => `Move to "${name}"`,
     /** 消す前の確かめ。明細の読み方が消えるだけで、台帳は動かない。 */
     confirmRemoveProfile: (name: string) =>
       `Remove the profile "${name}"? Entries already written to the ledger stay.`,
@@ -716,6 +718,7 @@ const ja: Messages = {
     editProfile: "直す",
     saveProfile: "保存",
     removeProfile: "消す",
+    moveStatement: (name) => `「${name}」へ移動`,
     confirmRemoveProfile: (name) =>
       `プロファイル「${name}」を消します。台帳に書いたものはそのまま残ります。`,
     name: "名前",

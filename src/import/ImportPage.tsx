@@ -28,7 +28,7 @@ import {
   type RuleCondition,
   type RuleMatch,
 } from "./profile";
-import { currentImport, rememberImport, type ImportSession } from "./session";
+import { currentImport, rememberImport, type ImportFile, type ImportSession } from "./session";
 import { useImportSettings } from "./useImportSettings";
 
 /**
@@ -130,12 +130,33 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   };
 
   /**
-   * 明細をそのプロファイルのフォルダに置く。読み方が決まっていなければ待つ
-   * (置き場所が決まらない)。置けば履歴に残り、別の端末にも渡る。
+   * まだどこにも置いていない明細を、そのプロファイルのフォルダに置く。読み方が
+   * 決まっていなければ待つ (置き場所が決まらない)。置けば履歴に残り、別の端末にも
+   * 渡る。置いてある明細は動かさない (移すのは `move` だけ)。
    */
-  const keep = async (next: ImportSession, from?: string) => {
-    if (next.file === undefined || next.profileName === "") return;
-    await keepFile(sidecar, next.profileName, next.file, from);
+  const place = async (next: ImportSession) => {
+    if (next.file === undefined || next.file.folder !== undefined) return;
+    if (next.profileName === "") return;
+    await keepFile(sidecar, next.profileName, next.file);
+    settle(next.file, next.profileName);
+  };
+
+  /** 開いている明細を、いま選んでいるプロファイルのフォルダへ移す。 */
+  const move = async () => {
+    const opened = currentImport()?.file;
+    const from = opened?.folder;
+    if (opened === undefined || from === undefined || profile === undefined) return;
+    await keepFile(sidecar, profile.name, opened, from);
+    settle(opened, profile.name);
+  };
+
+  /**
+   * 置き終えた明細の置き場所を覚える。書いているあいだに別の明細を開いていたら、
+   * そちらを上書きしない。
+   */
+  const settle = (placed: ImportFile, folder: string) => {
+    const now = currentImport();
+    if (now?.file === placed) remember({ ...now, file: { ...placed, folder } });
     setGeneration((count) => count + 1);
   };
 
@@ -146,7 +167,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     remember(next);
     // まだ読み方を知らない明細なら、作るところから始める
     setEditing(settings.profiles.length === 0 ? "new" : undefined);
-    await keep(next);
+    await place(next);
   };
 
   /** 溜めてある明細を開く。バイト列は置いたときのまま。 */
@@ -154,15 +175,19 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     if (profile === undefined) return;
     const bytes = await sidecar.readBytes(importPath(profile.name, name));
     if (bytes === undefined) return;
-    remember({ profileName: profile.name, file: { name, bytes } });
+    remember({ profileName: profile.name, file: { name, bytes, folder: profile.name } });
   };
 
-  const choose = async (profileName: string) => {
-    const before = session?.profileName;
-    const next: ImportSession = { ...session, profileName };
+  /**
+   * 読み方を選び直す。開いている明細はそのプロファイルで読むだけで、動かさない。
+   *
+   * 明細は描いた時点のものではなく、いま覚えているものを見る。置き終えた置き場所が
+   * 描き直しより先に届くことがあり、古いほうを見ると置いてある明細をもう一度置く。
+   */
+  const choose = async (profileName: string, current = currentImport()?.file) => {
+    const next: ImportSession = { profileName, file: current };
     remember(next);
-    // 読み方を選び直したら、明細もそのフォルダへ移す。二つのフォルダに残さない
-    if (before !== profileName) await keep(next, before);
+    await place(next);
   };
 
   /** 記入フォームへ一件持っていく。書き込み先もプロファイルの決めたところに。 */
@@ -249,7 +274,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
             <label>
               {m.csvImport.statement}
               <select
-                value={file?.name ?? ""}
+                // 別のフォルダにある明細を開いているときは、ここからは選んでいない
+                value={file?.folder === profile.name ? file.name : ""}
                 onChange={(event) => void open(event.target.value)}
               >
                 <option value="" />
@@ -261,6 +287,14 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
               </select>
             </label>
           )}
+          {profile !== undefined &&
+            editing === undefined &&
+            file?.folder !== undefined &&
+            file.folder !== profile.name && (
+              <button type="button" onClick={() => void move()}>
+                {m.csvImport.moveStatement(profile.name)}
+              </button>
+            )}
           {profile !== undefined && editing === undefined && file !== undefined && (
             <>
               <button type="button" onClick={() => setEditing("edit")}>
@@ -298,8 +332,13 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
             );
             setEditing(undefined);
             // 改名は、溜めた明細のフォルダの改名でもある
-            if (before !== undefined) await moveKeptFiles(sidecar, before.name, made.name);
-            await choose(made.name);
+            if (before === undefined) return await choose(made.name);
+            await moveKeptFiles(sidecar, before.name, made.name);
+            const opened = currentImport()?.file;
+            await choose(
+              made.name,
+              opened?.folder === before.name ? { ...opened, folder: made.name } : opened,
+            );
           }}
         />
       )}
