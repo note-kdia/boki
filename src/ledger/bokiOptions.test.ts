@@ -49,7 +49,6 @@ describe("台帳に書いた設定を読む", () => {
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
       { key: "currency_column", value: "38", status: "default" },
-      { key: "import_tag", value: "imported", status: "default" },
     ]);
   });
 
@@ -91,7 +90,6 @@ describe("読めない設定の扱い", () => {
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
-      { key: "import_tag", status: "default" },
     ]);
     // 直し方は画面側で訳せるよう、理由を符号で返す
     expect(rows[0].reason).toBe("format_sample");
@@ -109,7 +107,6 @@ describe("読めない設定の扱い", () => {
       { key: "language", status: "default" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
-      { key: "import_tag", status: "default" },
       { key: "sidebar_width", value: "20rem", status: "ignored" },
     ]);
     expect(rows.at(-1)?.reason).toBe("unknown_key");
@@ -139,7 +136,6 @@ describe("読めない設定の扱い", () => {
       { key: "language", value: "fr", status: "ignored", reason: "unknown_language" },
       { key: "default_file", status: "default" },
       { key: "currency_column", status: "default" },
-      { key: "import_tag", status: "default" },
     ]);
   });
 
@@ -155,7 +151,6 @@ describe("読めない設定の扱い", () => {
       { key: "language", value: "en", status: "default" },
       { key: "default_file", value: "", status: "default" },
       { key: "currency_column", value: "38", status: "default" },
-      { key: "import_tag", value: "imported", status: "default" },
     ]);
   });
 });
@@ -187,38 +182,6 @@ describe("posting 行を揃える桁", () => {
         reason: "not_a_column",
       });
     }
-  });
-});
-
-describe("取り込んだ取引に付けるタグ", () => {
-  const tagOf = (written: string) =>
-    readBokiOptions(build(`2026-09-01 custom "boki-option" "import_tag" "${written}"\n`));
-
-  it("書いた名前が効く", () => {
-    expect(tagOf("csv").options.importTag).toBe("csv");
-  });
-
-  it("`#` を書き添えても、タグの名前だけを採る", () => {
-    // 台帳では `#imported` と書くので、そのまま写す人がいる
-    expect(tagOf("#csv").options.importTag).toBe("csv");
-  });
-
-  it("書かなければ imported", () => {
-    expect(readBokiOptions(build("")).options.importTag).toBe("imported");
-  });
-
-  it("beancount が受けない綴りは無視され、既定のまま動く", () => {
-    // 非 ASCII のタグはパースエラー (P0012) になる。設定のせいで台帳が
-    // 壊れることのないように、既定に落として無視したことを出す
-    const { options, rows } = tagOf("日用品");
-
-    expect(options.importTag).toBe("imported");
-    expect(rows.find((row) => row.key === "import_tag")).toEqual({
-      key: "import_tag",
-      value: "日用品",
-      status: "ignored",
-      reason: "not_a_label",
-    });
   });
 });
 

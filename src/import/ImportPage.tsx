@@ -6,7 +6,6 @@ import { collectSuggestions } from "../entry/suggestions";
 import { isForecast } from "../ledger/forecast";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
-import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
@@ -61,7 +60,6 @@ export function ImportPage() {
 
 function Import({ ledger }: { ledger: ReadyLedger }) {
   const { settings, ignored, save } = useImportSettings();
-  const { options } = useBokiOptions();
   const { save: saveLedger } = useLedger();
   const m = useMessages();
   const navigate = useNavigate();
@@ -122,10 +120,9 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
         profile,
         rules: settings.rules,
         directives: snapshot.directives,
-        tag: options.importTag,
       }),
     );
-  }, [table, profile, settings.rules, snapshot, options.importTag]);
+  }, [table, profile, settings.rules, snapshot]);
 
   const remember = (next: ImportSession) => {
     rememberImport(next);

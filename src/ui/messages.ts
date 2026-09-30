@@ -512,7 +512,6 @@ const en = {
       "Write 1987-06-24 without its year (6/24 / 06.24. / 06-24).",
     unknownLanguage: "boki speaks en and ja.",
     notAColumn: "Write a column between 1 and 200.",
-    notALabel: "A tag can only use A-Z a-z 0-9 - _ / . (Beancount rejects the rest).",
     unknownKey: "boki does not know this setting.",
     ledgersHeading: "Ledgers",
     ledgersHint:
@@ -902,8 +901,6 @@ const ja: Messages = {
       "1987-06-24 から年を省いた形を書いてください (6/24 / 06.24. / 6月24日)。",
     unknownLanguage: "boki が話せるのは en と ja です。",
     notAColumn: "1 から 200 のあいだの桁を書いてください。",
-    notALabel:
-      "タグに使えるのは A-Z a-z 0-9 - _ / . だけです (beancount がそれ以外を受けません)。",
     unknownKey: "boki が知らない設定です。",
     ledgersHeading: "台帳",
     ledgersHint:

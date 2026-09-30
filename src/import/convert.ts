@@ -34,11 +34,6 @@ export type ImportOptions = {
   rules: readonly ImportRule[];
   /** 台帳の directive。取り込み済みの判定と、過去の科目を引くのに使う。 */
   directives: readonly DirectiveJson[];
-  /**
-   * 取り込んだ取引に付けるタグ。非 ASCII のタグはパースエラー (P0012) になるので、
-   * 受け取る前に確かめておく (`import_tag` を読むところの仕事)。
-   */
-  tag: string;
 };
 
 /** 明細の一行。台帳に書けない行も、理由を添えて返す (黙って落とさない)。 */
@@ -168,7 +163,7 @@ function convertRow(
   cells: string[],
   line: number,
   layout: DateLayout | undefined,
-  { profile, rules, directives, tag }: ImportOptions,
+  { profile, rules, directives }: ImportOptions,
 ): ImportedRow {
   const date = layout && readDate(cells[profile.columns.date] ?? "", layout);
   if (date === undefined) return { line, cells, problem: "date" };
@@ -209,7 +204,7 @@ function convertRow(
       flag: "*",
       payee: withPayee,
       narration,
-      tags: [tag, ...(outcome?.tags ?? [])].filter(unique),
+      tags: outcome?.tags ?? [],
       links: [],
       // 確定している口座の増減を先に書き、相手科目は額を持たせずに添える
       postings: [
@@ -468,8 +463,4 @@ export function pastAccount(
     if (other !== undefined) found = other.account;
   }
   return found;
-}
-
-function unique<T>(value: T, index: number, values: T[]): boolean {
-  return values.indexOf(value) === index;
 }

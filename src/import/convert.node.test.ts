@@ -122,7 +122,6 @@ async function convert(
     profile,
     rules,
     directives: await directivesOf(journal),
-    tag: "imported",
   };
   return convertRows(table(name), options);
 }
@@ -148,13 +147,6 @@ describe("カードの明細", () => {
       { account: "Liabilities:Card", amount: "-200", currency: "JPY" },
       { account: "", amount: "", currency: "" },
     ]);
-  });
-
-  it("取り込んだ印を付ける", async () => {
-    const [first] = await convert("card.csv", CARD);
-
-    expect(first.draft?.tags).toEqual(["imported"]);
-    expect(first.draft?.flag).toBe("*");
   });
 
   it("桁区切りの付いた額も読む", async () => {
@@ -248,7 +240,6 @@ describe("見出しと明細のあいだに挟まる行", () => {
       profile: { ...profile, skipAfterHeader: 1 },
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     expect(rows.map((row) => row.key?.date)).toEqual(["2026-08-14"]);
@@ -271,7 +262,6 @@ describe("見出しと明細のあいだに挟まる行", () => {
       profile: settings.profiles[0],
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     // 名義の行も明細として読み、日付が読めない行として残る
@@ -295,7 +285,6 @@ describe("年月日で書かれた日付", () => {
       profile,
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     expect(rows[0].key?.date).toBe("2026-08-14");
@@ -386,7 +375,7 @@ describe("相手科目の決め方", () => {
 
     expect(first.draft?.payee).toBe("ミホンジハンキ");
     expect(first.draft?.postings[1].account).toBe("Expenses:Food");
-    expect(first.draft?.tags).toEqual(["imported", "drink"]);
+    expect(first.draft?.tags).toEqual(["drink"]);
   });
 
   it("摘要とは別の列にも条件を書ける", async () => {
@@ -581,7 +570,6 @@ describe("残高の宣言", () => {
         },
         rules: [],
         directives: await directivesOf(),
-        tag: "imported",
       },
     );
 
@@ -611,7 +599,6 @@ describe("読めない行", () => {
       profile,
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     expect(rows[0]).toMatchObject({ problem: "date" });
@@ -624,7 +611,6 @@ describe("読めない行", () => {
       profile,
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     expect(rows[0]).toMatchObject({ problem: "amount" });
@@ -635,7 +621,6 @@ describe("読めない行", () => {
       profile,
       rules: [],
       directives: await directivesOf(),
-      tag: "imported",
     });
 
     expect(rows).toHaveLength(1);

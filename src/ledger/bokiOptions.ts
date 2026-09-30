@@ -6,7 +6,6 @@ import {
   type DateFormat,
   type DateFormats,
 } from "./dateFormat";
-import { isLabelName } from "./labels";
 import type { DirectiveJson, TypedValueJson } from "./rustledger";
 
 /**
@@ -45,13 +44,6 @@ export type BokiOptions = {
   /** 見本から組み立てた日付の形。 */
   dates: DateFormats;
   /**
-   * CSV から取り込んだ取引に付けるタグ (`#` は含まない)。
-   *
-   * これが付いていれば、仕訳帳で機械が書いたものだけを絞れる。重なりの判定には
-   * 使わない (`src/import/matches.ts`)。
-   */
-  importTag: string;
-  /**
    * 新しい記入の書き込み先。空なら入口ファイルに書く。ここに書かれた値が
    * 台帳のファイルを指しているかは、台帳のテキストを見ないと分からないので
    * 確かめない。指していなければ書き込み先を選ぶ側が入口に落とす。
@@ -77,7 +69,6 @@ export const DEFAULT_BOKI_OPTIONS: BokiOptions = {
   dates: { full: ISO_DATE },
   defaultFile: "",
   currencyColumn: 38,
-  importTag: "imported",
 };
 
 /** 桁として受ける範囲。これを超える値は打ち間違いとして無視する。 */
@@ -100,8 +91,6 @@ export type BokiOptionProblem =
   | "date_sample_with_year"
   | "unknown_language"
   | "not_a_column"
-  /** タグとして書けない (非 ASCII は P0012 になる)。 */
-  | "not_a_label"
   | "unknown_key";
 
 export type BokiOptionsView = {
@@ -117,7 +106,6 @@ const KNOWN_KEYS = [
   "language",
   "default_file",
   "currency_column",
-  "import_tag",
 ] as const;
 
 export function readBokiOptions(
@@ -203,13 +191,6 @@ function apply(
       options.currencyColumn = column;
       return undefined;
     }
-    case "import_tag": {
-      // 台帳に書けないタグを既定に落とす。`#` を書き添えてあっても受ける
-      const tag = value.replace(/^#/, "");
-      if (!isLabelName(tag)) return "not_a_label";
-      options.importTag = tag;
-      return undefined;
-    }
   }
 }
 
@@ -257,8 +238,6 @@ function shownValue(key: (typeof KNOWN_KEYS)[number], options: BokiOptions) {
       return options.defaultFile;
     case "currency_column":
       return String(options.currencyColumn);
-    case "import_tag":
-      return options.importTag;
   }
 }
 
