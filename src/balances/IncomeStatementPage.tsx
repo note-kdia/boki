@@ -28,9 +28,8 @@ import { useStatementRows } from "./useStatementRows";
  * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、これから
  * 出ていくのは残りの 2 万で、予測は 4 万ではなく 3 万。
  *
- * 上の行はその予測そのもの (実績 + 使い残し) で、そのうちこれから出ていく分を
- * 下に `(20,000)` と添える。いくら見込んでいて、そのうちいくらがまだ先なのかを
- * 同じ行で読めるようにするため。
+ * 予測を含めたときは、メイン通貨の桁を 実績 と 予測 (実績 + 使い残し) に分けて
+ * 並べる。いくら済んでいて、いくら見込んでいるのかを同じ行で読めるようにするため。
  */
 
 /** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
@@ -92,9 +91,11 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
       ? undefined
       : // 計画だけがある勘定科目にも行が立つ。来月の家賃は実績がまだ無い
         incomeStatement(projectedRows(rows, remaining), roots);
-  // 内訳も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
-  const forecast =
-    remaining.length === 0 ? undefined : incomeStatement(remaining, roots);
+  // 実績も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
+  const actual =
+    rows === undefined || !includeForecast
+      ? undefined
+      : incomeStatement(rows, roots);
 
   const update = (key: "from" | "to", value: string) => {
     const next = new URLSearchParams(params);
@@ -179,12 +180,16 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
               (from === "" ? "" : `&from=${from}`) +
               (to === "" ? "" : `&to=${to}`)
             }
-            forecast={(account) => amountsOf(forecast, account)}
+            actual={
+              actual === undefined
+                ? undefined
+                : (account) => amountsOf(actual, account)
+            }
           />
           <NetRow
             label={m.statement.net}
             units={statement.net}
-            forecast={forecast?.net}
+            actual={actual?.net}
             mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
           />

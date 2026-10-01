@@ -872,11 +872,6 @@ button.row-rest {
   display: block;
 }
 
-/* 予測の内訳 (これから動く分)。上の数字より弱く出し、読む順を間違えないように */
-.line.forecast {
-  color: var(--muted);
-}
-
 .cell-cost {
   flex: 0 0 var(--col-cost);
   color: var(--muted);

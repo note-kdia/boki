@@ -20,9 +20,9 @@ import type { StatementSection } from "./statement";
  * 行から明細へ降りる先は画面ごとに違う (期間を持つ画面と、時点だけの画面が
  * ある) ので、リンクの組み立ては呼ぶ側から渡してもらう。
  *
- * 見込みを含めて見るときは、上の行が予測 (実績 + これから出ていく分) で、その
- * うちまだ先の分を括弧書きで下に添える (`(20,000)`)。予測だけでは、いくらが
- * 済んでいていくらがこれからなのかが読めなくなる。
+ * 見込みを含めて見るときは、メイン通貨の桁を 実績 と 予測 (実績 + 使い残し) の
+ * 二つに分ける。予測だけでは、いくらが済んでいていくらがこれからなのかが読めなく
+ * なる。その他の通貨は桁を分けず、予測を入れる。
  */
 
 export function StatementTable({
@@ -30,7 +30,7 @@ export function StatementTable({
   mainCurrency,
   separator,
   journalLink,
-  forecast,
+  actual,
 }: {
   sections: readonly StatementSection[];
   /** `operating_currency` の一つめ。書かれていない台帳では全部が「その他」に入る。 */
@@ -38,10 +38,15 @@ export function StatementTable({
   /** 桁区切り。台帳の `commodity_format` から決まる。 */
   separator: string;
   journalLink(account: string): string;
-  /** その勘定科目の予測のうち、これから出ていく分。無ければ空。 */
-  forecast?: (account: string) => readonly AmountValue[];
+  /**
+   * 予測を出すときだけ渡す、その勘定科目の実績。このとき `sections` の金額は予測で、
+   * 実績の桁が予測の前に立つ。
+   */
+  actual?: (account: string) => readonly AmountValue[];
 }) {
   const m = useMessages();
+  const withCurrency = (label: string) =>
+    mainCurrency === undefined ? label : `${label} ${mainCurrency}`;
 
   return (
     <div className="statement">
@@ -49,7 +54,18 @@ export function StatementTable({
         <section key={section.type} className="statement-section">
           <div className="row statement-head">
             <span className="cell-main" />
-            <span className="cell-number">{mainCurrency}</span>
+            {actual === undefined ? (
+              <span className="cell-number">{mainCurrency}</span>
+            ) : (
+              <>
+                <span className="cell-number cell-actual">
+                  {withCurrency(m.statement.actual)}
+                </span>
+                <span className="cell-number cell-forecast">
+                  {withCurrency(m.statement.forecast)}
+                </span>
+              </>
+            )}
             <span className="cell-other">{m.statement.otherCurrencies}</span>
           </div>
           <ol className="tree">
@@ -71,7 +87,7 @@ export function StatementTable({
                 </span>
                 <Units
                   units={node.amounts}
-                  forecast={forecast?.(node.account)}
+                  actual={actual?.(node.account)}
                   mainCurrency={mainCurrency}
                   separator={separator}
                 />
@@ -91,14 +107,15 @@ export function StatementTable({
 export function NetRow({
   label,
   units,
-  forecast,
+  actual,
   mainCurrency,
   separator,
 }: {
   label: string;
+  /** 予測を出すときは予測。 */
   units: readonly AmountValue[];
-  /** 締めの一行の予測のうち、これから動く分。 */
-  forecast?: readonly AmountValue[];
+  /** 予測を出すときだけ渡す、締めの一行の実績。 */
+  actual?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
 }) {
@@ -107,7 +124,7 @@ export function NetRow({
       <span className="cell-main">{label}</span>
       <Units
         units={units}
-        forecast={forecast}
+        actual={actual}
         mainCurrency={mainCurrency}
         separator={separator}
       />
@@ -116,54 +133,51 @@ export function NetRow({
 }
 
 /**
- * 金額の二つの桁。メイン通貨は数字だけ (通貨は列の見出しにある)、それ以外は
- * 通貨単位を添えて右端に積む。多通貨の口座は行の中で縦に並ぶ。
+ * 金額の桁。メイン通貨は数字だけ (通貨は列の見出しにある)、それ以外は通貨単位を
+ * 添えて右端に積む。多通貨の口座は行の中で縦に並ぶ。
+ *
+ * `actual` を渡すと、メイン通貨の桁が 実績 と 予測 (`units`) の二つになる。
  */
 export function Units({
   units,
-  forecast = [],
+  actual,
   mainCurrency,
   separator,
 }: {
   units: readonly AmountValue[];
-  /** 上の数字の内訳として括弧書きで添える、これから動く分。 */
-  forecast?: readonly AmountValue[];
+  /** 予測を出すときだけ渡す実績。 */
+  actual?: readonly AmountValue[];
   mainCurrency?: string;
   separator: string;
 }) {
   const isMain = (amount: AmountValue) => amount.currency === mainCurrency;
+  const mainCell = (amounts: readonly AmountValue[], className: string) => (
+    <span className={className}>
+      {amounts.filter(isMain).map((amount) => (
+        <span key={amount.currency} className="line">
+          {groupDigits(amount.number, separator)}
+        </span>
+      ))}
+    </span>
+  );
 
   return (
     <>
-      <span className="cell-number">
-        {units.filter(isMain).map((amount) => (
-          <span key={amount.currency} className="line">
-            {groupDigits(amount.number, separator)}
-          </span>
-        ))}
-        {forecast.filter(isMain).map((amount) => (
-          <span key={amount.currency} className="line forecast">
-            {bracketed(amount.number, separator)}
-          </span>
-        ))}
-      </span>
+      {actual === undefined ? (
+        mainCell(units, "cell-number")
+      ) : (
+        <>
+          {mainCell(actual, "cell-number cell-actual")}
+          {mainCell(units, "cell-number cell-forecast")}
+        </>
+      )}
       <span className="cell-other">
         {units.filter((amount) => !isMain(amount)).map((amount) => (
           <span key={amount.currency} className="line">
             {groupDigits(amount.number, separator)} {amount.currency}
           </span>
         ))}
-        {forecast.filter((amount) => !isMain(amount)).map((amount) => (
-          <span key={amount.currency} className="line forecast">
-            {bracketed(amount.number, separator)} {amount.currency}
-          </span>
-        ))}
       </span>
     </>
   );
-}
-
-/** 内訳として添える分。上の数字と見分けられるよう括弧に入れる。 */
-function bracketed(number: string, separator: string): string {
-  return `(${groupDigits(number, separator)})`;
 }

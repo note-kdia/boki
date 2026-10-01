@@ -123,6 +123,9 @@ const en = {
     otherCurrencies: "Other",
     /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
     includeForecast: "Forecasts",
+    /** 予測を含めたときの、メイン通貨の二つの桁の名前。 */
+    actual: "Actual",
+    forecast: "Forecast",
   },
   budget: {
     /** 枠の一覧に出す桁の名前。 */
@@ -606,6 +609,8 @@ const ja: Messages = {
     lastMonth: "先月",
     otherCurrencies: "その他",
     includeForecast: "予測取引",
+    actual: "実績",
+    forecast: "予測",
   },
   budget: {
     columns: {

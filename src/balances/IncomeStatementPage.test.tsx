@@ -74,9 +74,7 @@ async function listedRows(): Promise<string[]> {
     .filter((row) => row.classList.contains("tree-row"))
     .map((row) => {
       const account = row.querySelector(".cell-main")?.textContent ?? "";
-      const number =
-        row.querySelector(".cell-number .line:not(.forecast)")?.textContent ??
-        "";
+      const number = row.querySelector(".cell-number")?.textContent ?? "";
       return `${account} ${number}`;
     });
 }
@@ -89,13 +87,16 @@ function columnHeads(): { main: string; other: string }[] {
   }));
 }
 
-/** その口座の行に添えられた、予測のうちこれから動く分。 */
-function forecastOf(account: string): string {
+/** 予測を含めたときの、その口座の行を「実績 / 予測」で読み取る。 */
+function forecastOf(account: string): { actual: string; forecast: string } {
   const row = [...document.querySelectorAll(".tree-row")].find(
     (each) => each.querySelector(".cell-main")?.textContent === account,
   );
   if (row === undefined) throw new Error(`${account} の行が無い`);
-  return row.querySelector(".cell-number .line.forecast")?.textContent ?? "";
+  return {
+    actual: row.querySelector(".cell-actual")?.textContent ?? "",
+    forecast: row.querySelector(".cell-forecast")?.textContent ?? "",
+  };
 }
 
 /** その口座の行を「メイン通貨の金額 / その他の通貨」で読み取る。 */
@@ -164,10 +165,13 @@ describe("これから出ていくもの (予測)", () => {
     includeForecast();
 
     // 実績はまだ無いので、予測はまるごとこれから出ていく分
-    await waitFor(async () => {
-      expect(await listedRows()).toContain("Rent 85000");
-    });
-    expect(forecastOf("Rent")).toBe("(85000)");
+    await waitFor(() =>
+      expect(forecastOf("Rent")).toEqual({ actual: "", forecast: "85000" }),
+    );
+    // メイン通貨の桁が、実績と予測の二つに分かれる
+    const head = document.querySelector(".statement-head");
+    expect(head?.querySelector(".cell-actual")?.textContent).toBe("実績 JPY");
+    expect(head?.querySelector(".cell-forecast")?.textContent).toBe("予測 JPY");
   });
 
   it("枠を使った分は、予測に二重に立たない", async () => {
@@ -178,9 +182,24 @@ describe("これから出ていくもの (予測)", () => {
 
     includeForecast();
 
-    // 予測は 3 万 (4 万にはならない)。うち、これから出ていくのは残りの 2 万
-    await waitFor(() => expect(forecastOf("Food")).toBe("(20000)"));
-    expect(await listedRows()).toContain("Food 30000");
+    // 実績 1 万に、使い残しの 2 万を足して 3 万 (4 万にはならない)
+    await waitFor(() =>
+      expect(forecastOf("Food")).toEqual({ actual: "10000", forecast: "30000" }),
+    );
+  });
+
+  it("締めの一行も、実績と予測を並べる", async () => {
+    await openOn("2025-02-10", FEBRUARY, WITH_BUDGET);
+    await listedRows();
+
+    includeForecast();
+
+    // 収入は無いので、計は費用の分だけ負になる
+    const net = document.querySelector(".statement-net");
+    await waitFor(() =>
+      expect(net?.querySelector(".cell-forecast")?.textContent).toBe("-30000"),
+    );
+    expect(net?.querySelector(".cell-actual")?.textContent).toBe("-10000");
   });
 
   it("過ぎた見込みは予測に立たない", async () => {
