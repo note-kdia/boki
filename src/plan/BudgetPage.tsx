@@ -9,7 +9,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import type { DateFormats } from "../ledger/dateFormat";
 import { useRememberedParams } from "../ui/useRememberedParams";
-import { UNIT_NAMES, type UnitMeasure } from "./units";
+import { UNIT_NAMES, type UnitMeasure, type UnitName } from "./units";
 import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
 
 /**
@@ -177,10 +177,11 @@ function BudgetLine({
       {UNIT_NAMES.map((name) => {
         const unit = units[name];
         return unit === undefined ? (
-          // 枠の範囲に重ならない単位。桁の位置を揃えるため、空けて置く
-          <span key={name} className="budget-unit" />
+          // 枠の範囲に重ならない単位。桁 (縦に積んだときは段) の位置を揃える
+          // ため、空けて置く
+          <span key={name} className="budget-unit" data-unit={name} />
         ) : (
-          <Unit key={name} unit={unit} amount={amount} />
+          <Unit key={name} name={name} unit={unit} amount={amount} />
         );
       })}
     </li>
@@ -188,15 +189,18 @@ function BudgetLine({
 }
 
 /**
- * 一つの単位の桁。上段が「消化額 / 予算額」、下段がバー。
+ * 一つの単位の桁。上段が「消化額 / 予算額」、下段がバー。幅が足りないときは
+ * 一段にまとめ、月・週・日を行の中で縦に積む。
  *
  * バーの全体が予算額、塗りが消化額。100% を超えた分は色を変えてはみ出させる。
  * 週と月は縦の線で経過割合を示す。
  */
 function Unit({
+  name,
   unit,
   amount,
 }: {
+  name: UnitName;
   unit: UnitMeasure;
   amount: (number: string) => string;
 }) {
@@ -206,7 +210,7 @@ function Unit({
   const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 
   return (
-    <span className="budget-unit" data-pace={unit.pace}>
+    <span className="budget-unit" data-unit={name} data-pace={unit.pace}>
       <span className="budget-amounts">
         {amount(unit.spent)} / {amount(unit.budget)}
       </span>

@@ -3044,11 +3044,15 @@ button.row-rest {
  */
 .budget {
   --col-unit: 7rem;
+  /* 月は額が大きく桁が増えるので、少し広く取る */
+  --col-month: 10rem;
 }
 
 .budget .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, var(--col-unit));
+  /* 桁は 勘定科目・月・週・日 の順 (`UNIT_NAMES`) */
+  grid-template-columns:
+    minmax(0, 1fr) var(--col-month) var(--col-unit) var(--col-unit);
   align-items: center;
   padding: 0.3rem 0.4rem;
   border-bottom: 1px solid var(--line);
@@ -3097,6 +3101,11 @@ button.row-rest {
   text-align: right;
 }
 
+/* 月が主で、週・日はその内訳。並べたときに月が先に目に入るよう、字を薄くする */
+.budget-unit:not([data-unit="month"]) .budget-amounts {
+  color: var(--muted);
+}
+
 .budget-amounts {
   overflow: hidden;
   font-size: 0.8rem;
@@ -3116,10 +3125,15 @@ button.row-rest {
      左を単位どうしの余白にする */
   justify-self: end;
   width: 70%;
-  height: 0.5rem;
+  height: 0.7rem;
   overflow: hidden;
-  border-radius: 0.25rem;
+  border-radius: 0.35rem;
   background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+}
+
+/* 週・日は月より細くして、主が月、週・日はその内訳だと分かるようにする */
+.budget-unit:not([data-unit="month"]) .budget-bar {
+  height: 0.45rem;
 }
 
 .budget-fill {
@@ -3164,21 +3178,54 @@ button.row-rest {
 }
 
 /*
- * 手のひらの幅では、勘定科目を一段に取り、その下に月・週・日を三等分で並べる。
- * 四つを横に並べると、勘定科目か金額のどちらかが切られる。
+ * 幅が足りないとき (手のひらの幅や、狭いウィンドウ) は、月・週・日を行の中で
+ * 縦に積む。勘定科目の右に、段ごとに「消化額 / 予算額・バー」を並べる。
+ * 段どうしで金額とバーの位置が揃うよう、桁は行の格子を借りる (subgrid)。
+ * 段の高さは決めておく。枠に重ならない単位の段も、空けたまま高さを取る。
+ * 上の段が主で、下の段 (週・日) は字を小さくもする。
+ * 測るのは画面ではなく一覧の幅なので、コンテナクエリで切り替える。
  */
-@media (max-width: 40rem) {
+.budget {
+  container-type: inline-size;
+}
+
+/*
+ * 仕訳帳の折り返し (`@container (max-width: 46rem)`) は、器を名指ししないので
+ * この一覧にも効く。勘定科目を後ろへ回す並べ替えは、ここでは要らない。
+ */
+.budget .cell-main {
+  order: 0;
+}
+
+@container (max-width: 34rem) {
   .budget .row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto 4rem;
+    grid-auto-rows: 1.25rem;
     column-gap: 0.5rem;
-    row-gap: 0.25rem;
   }
 
-  .budget .row > .cell-main {
-    grid-column: 1 / -1;
+  .budget-row > .cell-main {
+    grid-row: 1 / span 3;
+    align-self: start;
   }
 
-  .budget-amounts {
+  .budget .row > .budget-unit {
+    grid-column: 2 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  /* 段は月・週・日の順に決まっているので、見出しの月・週・日は畳む */
+  .budget-head > .budget-unit {
+    display: none;
+  }
+
+  .budget-unit:not([data-unit="month"]) .budget-amounts {
     font-size: 0.75rem;
+  }
+
+  .budget-bar {
+    justify-self: stretch;
+    width: auto;
   }
 }
