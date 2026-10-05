@@ -188,6 +188,33 @@ describe("これから出ていくもの (予測)", () => {
     );
   });
 
+  it("見込みの日の外の実績は、見込みを食わない", async () => {
+    // 2/24 に 1 万の雑収入を見込んでいるところへ、2/3 に別口の 3,000 が入った
+    const files: FileMap = {
+      "main.beancount": `${LEDGER["main.beancount"]}
+2024-12-01 open Income:Misc JPY
+
+2025-02-03 * "フリマ" "不用品の売上"
+  Assets:Cash   3000 JPY
+  Income:Misc
+
+2025-02-24 # "謝礼"
+  Assets:Bank:Yucho   10000 JPY
+  Income:Misc
+`,
+    };
+    await openOn("2025-02-05", FEBRUARY, files);
+
+    expect(await listedRows()).toContain("Misc 3000");
+
+    includeForecast();
+
+    // 3,000 は 1 万の見込みとは別口なので、予測は両方を足した 13,000
+    await waitFor(() =>
+      expect(forecastOf("Misc")).toEqual({ actual: "3000", forecast: "13000" }),
+    );
+  });
+
   it("締めの一行も、実績と予測を並べる", async () => {
     await openOn("2025-02-10", FEBRUARY, WITH_BUDGET);
     await listedRows();

@@ -2,7 +2,11 @@ import { useMemo } from "react";
 
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { readExpectations } from "../plan/expectations";
-import { projectedRows, remainingRows } from "../plan/projection";
+import {
+  actualPeriods,
+  projectedRows,
+  remainingRows,
+} from "../plan/projection";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
@@ -10,6 +14,7 @@ import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
 import { isoDate, monthRange } from "./monthRange";
 import { amountsOf, incomeStatement } from "./statement";
+import { usePeriodRows } from "./usePeriodRows";
 import { useStatementRows } from "./useStatementRows";
 
 /**
@@ -73,24 +78,37 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     [ledger.snapshot],
   );
   // 期間を空にしたときは台帳の端まで。枠は自分の範囲の外には乗らない
+  const shown = useMemo(
+    () => ({
+      from: from === "" ? "0001-01-01" : from,
+      to: to === "" ? "9999-12-31" : to,
+    }),
+    [from, to],
+  );
+  // 枠を食うのは、その枠の範囲に入る実績だけ。範囲ごとに実績を問う。
+  // 予測を含めていなくても先に問っておき、切り替えたときに表を待たせない
+  const periods = useMemo(
+    () => actualPeriods(expectations, shown),
+    [expectations, shown],
+  );
+  const { rowsIn, failure: periodFailure } = usePeriodRows(
+    ledger.snapshot,
+    periods,
+  );
   const remaining =
-    rows === undefined || !includeForecast
-      ? []
-      : remainingRows(
-          expectations,
-          rows,
-          {
-            from: from === "" ? "0001-01-01" : from,
-            to: to === "" ? "9999-12-31" : to,
-          },
-          isoDate(new Date()),
-        );
+    rows === undefined || rowsIn === undefined || !includeForecast
+      ? undefined
+      : remainingRows(expectations, rowsIn, shown, isoDate(new Date()));
   const roots = ledger.snapshot.accountRoots;
   const statement =
     rows === undefined
       ? undefined
-      : // 計画だけがある勘定科目にも行が立つ。来月の家賃は実績がまだ無い
-        incomeStatement(projectedRows(rows, remaining), roots);
+      : !includeForecast
+        ? incomeStatement(rows, roots)
+        : remaining === undefined
+          ? undefined
+          : // 計画だけがある勘定科目にも行が立つ。来月の家賃は実績がまだ無い
+            incomeStatement(projectedRows(rows, remaining), roots);
   // 実績も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
   const actual =
     rows === undefined || !includeForecast
@@ -163,7 +181,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
         />
       </div>
 
-      <StatementNotices errors={errors} failure={failure} />
+      <StatementNotices errors={errors} failure={failure ?? periodFailure} />
 
       {statement === undefined ? (
         <p className="notice">{m.status.loading}</p>

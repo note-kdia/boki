@@ -32,49 +32,125 @@ import { massIn } from "./mass";
  * 符号は台帳のまま返す。計算書の向きに直すのは読む側 (`incomeStatement`)。
  */
 
+/**
+ * 実績を突き合わせる区間。勘定科目ごとに、枠の範囲を表示期間で切り、重なる
+ * ものをつないだもの。
+ *
+ * 実績が食うのは、自分の範囲に入る枠だけ。10/24 の見込みを、10/03 の実績は
+ * 食わない。月の枠とその中の日の見込みのように範囲が重なる枠は、一つの区間に
+ * まとめて同じ実績で食わせる。別々に食わせると、一つの実績が二度食うことになる。
+ */
+type Span = {
+  account: string;
+  period: DateRange;
+  expectations: Expectation[];
+};
+
+function spansOf(
+  expectations: readonly Expectation[],
+  window: DateRange,
+): Span[] {
+  const clipped = expectations.flatMap((expectation) => {
+    const period = overlap(window, rangeOf(expectation));
+    return period === undefined ? [] : [{ expectation, period }];
+  });
+  const accounts = [
+    ...new Set(clipped.map(({ expectation }) => expectation.account)),
+  ];
+
+  return accounts.flatMap((account) => {
+    const sorted = clipped
+      .filter(({ expectation }) => expectation.account === account)
+      .sort((a, b) => (a.period.from < b.period.from ? -1 : 1));
+
+    const spans: Span[] = [];
+    for (const { expectation, period } of sorted) {
+      const last = spans.at(-1);
+      if (last !== undefined && period.from <= last.period.to) {
+        last.period = {
+          from: last.period.from,
+          to: period.to > last.period.to ? period.to : last.period.to,
+        };
+        last.expectations.push(expectation);
+        continue;
+      }
+      spans.push({ account, period, expectations: [expectation] });
+    }
+    return spans;
+  });
+}
+
+/** 実績を問う期間。`remainingRows` は、この期間ごとの実績を引く。 */
+export function actualPeriods(
+  expectations: readonly Expectation[],
+  window: DateRange,
+): DateRange[] {
+  const periods = new Map<string, DateRange>();
+  for (const { period } of spansOf(expectations, window)) {
+    periods.set(periodKey(period), period);
+  }
+  return [...periods.values()];
+}
+
+function periodKey({ from, to }: DateRange): string {
+  return `${from}/${to}`;
+}
+
 /** 勘定科目ごとの使い残し。何も残っていない勘定科目は返さない。 */
 export function remainingRows(
   expectations: readonly Expectation[],
-  actuals: readonly AccountAmounts[],
+  actualsIn: (period: DateRange) => readonly AccountAmounts[],
   window: DateRange,
   today: string,
 ): AccountAmounts[] {
-  const inWindow = expectations.filter(
-    (each) => overlap(window, rangeOf(each)) !== undefined,
-  );
-  const accounts = [...new Set(inWindow.map((each) => each.account))];
+  const spans = spansOf(expectations, window);
+  const accounts = [...new Set(spans.map((span) => span.account))];
 
   const rows: AccountAmounts[] = [];
   for (const account of accounts) {
-    const mine = inWindow.filter((each) => each.account === account);
-    const expected = massOf(mine, window);
-    // まだ生きている枠。今日以降が残っていて、表示期間がそこに重なるもの
-    const alive = massOf(
-      mine.filter(
-        (each) =>
-          overlap(window, {
-            from: today > each.from ? today : each.from,
-            to: each.to,
-          }) !== undefined,
-      ),
-      window,
-    );
-    const spent = ownActual(account, accounts, actuals);
-
-    const amounts = expected
-      .map(({ number, currency }) => ({
-        number: clampToward(
-          add(number, negate(numberOf(spent, currency, number))),
-          numberOf(alive, currency, number),
+    const amounts = sumByCurrency(
+      spans
+        .filter((span) => span.account === account)
+        .flatMap((span) =>
+          remainingIn(span, accounts, actualsIn, window, today),
         ),
-        currency,
-      }))
-      .filter(({ number }) => !isZero(number));
+    ).filter(({ number }) => !isZero(number));
 
     if (amounts.length > 0) rows.push({ account, amounts });
   }
 
   return rows;
+}
+
+/** 一つの区間の使い残し。区間に入る実績だけで食う。 */
+function remainingIn(
+  span: Span,
+  accounts: readonly string[],
+  actualsIn: (period: DateRange) => readonly AccountAmounts[],
+  window: DateRange,
+  today: string,
+): AmountValue[] {
+  const expected = massOf(span.expectations, window);
+  // まだ生きている枠。今日以降が残っていて、表示期間がそこに重なるもの
+  const alive = massOf(
+    span.expectations.filter(
+      (each) =>
+        overlap(window, {
+          from: today > each.from ? today : each.from,
+          to: each.to,
+        }) !== undefined,
+    ),
+    window,
+  );
+  const spent = ownActual(span.account, accounts, actualsIn(span.period));
+
+  return expected.map(({ number, currency }) => ({
+    number: clampToward(
+      add(number, negate(numberOf(spent, currency, number))),
+      numberOf(alive, currency, number),
+    ),
+    currency,
+  }));
 }
 
 /** その勘定科目の枠が、表示期間に乗せる分。通貨ごと。 */
@@ -96,7 +172,8 @@ function massOf(
  * その勘定科目の枠に当たる実績。
  *
  * 枠は部分木に及ぶが、下にも枠があればそちらのもの。予算の画面と同じ分け方
- * (`shareActuals`) を、期間ではなく表示期間ぜんぶで行う。
+ * (`shareActuals`) を、区間の実績で行う。下の枠は、期間が同じでなくても
+ * 表示期間にあれば分け合う。
  */
 function ownActual(
   account: string,
