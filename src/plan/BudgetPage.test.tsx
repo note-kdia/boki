@@ -69,33 +69,49 @@ async function openBudget(files: FileMap = LEDGER, route = "/budget") {
 
 afterEach(() => vi.useRealTimers());
 
-/** 並んでいる枠を「勘定科目 実績 予算」(上の段、期間ぜんぶ) で読み取る。 */
+/**
+ * 並んでいる枠を「勘定科目 | 月 | 週 | 日」で読み取る。各桁は上段の
+ * 「消化額 / 予算額」で、枠の範囲に重ならない桁は「–」。
+ */
 async function listedFrames(): Promise<string[]> {
-  // 見出しの「予算」はナビゲーションにも同じ文言があるので、一覧の頭で待つ
+  // 見出しの「月」「日」は他にも出るので、一覧の頭で待つ
   await screen.findByText(
     (_, element) =>
       element?.parentElement?.classList.contains("budget-head") === true &&
-      element.textContent === MESSAGES.ja.budget.columns.budget,
+      element.textContent === MESSAGES.ja.budget.columns.month,
   );
   return [...document.querySelectorAll(".budget-row")].map((row) =>
     [
       row.querySelector(".cell-main a")?.textContent,
-      ...[...row.querySelectorAll(".cell-number")].map(
-        (cell) => cell.firstElementChild?.textContent,
+      ...[...row.querySelectorAll(".budget-unit")].map(
+        (cell) => cell.querySelector(".budget-amounts")?.textContent ?? "–",
       ),
-    ].join(" "),
+    ].join(" | "),
   );
 }
 
+/** その枠の、月・週・日の桁。 */
+function unitsOf(account: string): Element[] {
+  const row = [...document.querySelectorAll(".budget-row")].find(
+    (each) => each.querySelector(".cell-main a")?.textContent === account,
+  );
+  if (row === undefined) throw new Error(`${account} の行が無い`);
+  return [...row.querySelectorAll(".budget-unit")];
+}
+
 describe("予算", () => {
-  it("実績と、枠を使い切る前提の予算が並ぶ", async () => {
+  it("一つの枠が一行に、月・週・日の消化額と予算額で並ぶ", async () => {
     await openBudget();
 
-    // 食費は 60,000 のうち 36,000。旅行はまだ来ていないので実績が無い
+    // 今日は 9/20 (日曜)。食費は 9/19 までに 36,000 使い、残り 24,000
+    //   月: 月の頭の時点では使っていないので、枠そのもの
+    //   週: 週の頭 (9/14) の時点の残り 24,000 を 17 日で割り、7 日分
+    //   日: 24,000 を今日から月末までの 11 日で割る
+    // 9/25 からの旅行は、今日にも今週にも重ならない
     expect(await listedFrames()).toEqual([
-      "Expenses:Food 36000 60000",
-      "Expenses:Trip 0 30000",
-      "Expenses:Trip:Transport 0 20000",
+      "Expenses:Food | 36000 / 60000 | 0 / 9882 | 0 / 2181",
+      "Expenses:Trip | 0 / 30000 | – | –",
+      "Expenses:Trip:Transport | 0 / 20000 | – | –",
     ]);
 
     // 期間は桁を立てず、勘定科目の下に添える
@@ -108,7 +124,7 @@ describe("予算", () => {
     await openBudget();
     const frames = await listedFrames();
 
-    // 10/01 の家賃は期間を持たないので、経過割合に意味がない
+    // 10/01 の家賃は期間を持たないので、配り直す日数がない
     expect(frames.some((frame) => frame.includes("Expenses:Rent"))).toBe(false);
   });
 
@@ -128,18 +144,52 @@ describe("予算", () => {
     expect(frames.join()).not.toContain("Assets:Bank:Yucho");
     expect(frames.join()).not.toContain("Equity:Budget");
     // 旅行の親は 30,000 から 25,000 に減っただけで、枠としては残る
-    expect(frames).toContain("Expenses:Trip 0 25000");
+    expect(frames).toContain("Expenses:Trip | 0 / 25000 | – | –");
   });
 
-  it("経過より使っていれば、超えそうだと分かる", async () => {
-    await openBudget();
+  it("週と月は、経過より使っていれば超えそうだと分かる", async () => {
+    const spentMore: FileMap = {
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-09-15 * "スーパー" "食料品"
+  Expenses:Food       9000 JPY
+  Assets:Bank:Yucho
+`,
+    };
+    await openBudget(spentMore);
     await listedFrames();
 
-    // 9/20 の時点で 2/3 が経ち、6 割を使っている食費は間に合っている
-    const food = document.querySelector(".budget-row");
-    expect(food?.getAttribute("data-pace")).toBe("under");
-    expect(food?.querySelector(".budget-bar")?.getAttribute("aria-label")).toBe(
-      MESSAGES.ja.budget.pace("60%", "67%"),
+    const [month, week, day] = unitsOf("Expenses:Food");
+    // 月は 2/3 が経ったところで 3/4 を使っている。超えてはいないが、超えそう
+    expect(month.getAttribute("data-pace")).toBe("over_pace");
+    expect(month.querySelector(".budget-bar")?.getAttribute("aria-label")).toBe(
+      MESSAGES.ja.budget.unitPaceElapsed("45000", "60000", "67%"),
+    );
+    // 週は今日で終わる。9,882 のうち 9,000 なら収まっている
+    expect(week.getAttribute("data-pace")).toBe("under");
+    // 日は経過を比べないので、縦の線が無い
+    expect(day.querySelector(".budget-elapsed")).toBeNull();
+    expect(month.querySelector(".budget-elapsed")).not.toBeNull();
+  });
+
+  it("今日使っても今日の予算額は縮まず、超えたら超えたと分かる", async () => {
+    const spentToday: FileMap = {
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-09-20 * "レストラン" "夕食"
+  Expenses:Food       3000 JPY
+  Assets:Bank:Yucho
+`,
+    };
+    await openBudget(spentToday);
+
+    // 今日の予算額は、昨日までの残りで決まる。今日の 3,000 で縮まない
+    expect((await listedFrames())[0]).toBe(
+      "Expenses:Food | 39000 / 60000 | 3000 / 9882 | 3000 / 2181",
+    );
+    const day = unitsOf("Expenses:Food")[2];
+    expect(day.getAttribute("data-pace")).toBe("over");
+    expect(day.querySelector(".budget-over")).not.toBeNull();
+    expect(day.querySelector(".budget-bar")?.getAttribute("aria-label")).toBe(
+      MESSAGES.ja.budget.unitPace("3000", "2181"),
     );
   });
 
@@ -158,49 +208,15 @@ describe("予算", () => {
     };
     await openBudget(past);
 
-    expect((await listedFrames()).join()).not.toContain("40000");
+    const before = await listedFrames();
+    expect(before).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "完了した予算を含める" }));
 
-    // 終わった枠の予算は、使った分そのもの
-    expect((await listedFrames())[0]).toBe("Expenses:Trip 42000 42000");
-  });
-
-  it("今日を含む枠には、日割りの額と今日の使いぶんが出る", async () => {
-    const spentToday: FileMap = {
-      "main.beancount": `${LEDGER["main.beancount"]}
-2026-09-20 * "コンビニ" "昼食"
-  Expenses:Food       2000 JPY
-  Assets:Bank:Yucho
-`,
-    };
-    await openBudget(spentToday);
-    await listedFrames();
-
-    // 9/20 までに 38,000 を使い、残りは 22,000。今日を含めて 11 日あるので
-    // 今日使えるのは 2,000。今日はもうその 2,000 を使っている
-    const food = document.querySelector(".budget-row");
-    // 桁は増やさず、実績・予算の下の段に今日のぶんが並ぶ
-    expect(
-      [...(food?.querySelectorAll(".budget-today-number") ?? [])].map(
-        (cell) => cell.textContent,
-      ),
-    ).toEqual(["2000", "2000"]);
-    expect(
-      food?.querySelector(".budget-bar-today")?.getAttribute("aria-label"),
-    ).toBe("今日は 2000 のうち 2000 を使用");
-  });
-
-  it("今日が期間の外にある枠には、今日のバーを出さない", async () => {
-    await openBudget();
-    await listedFrames();
-
-    // 9/25 からの旅行はまだ来ていない。今日使える額は無い
-    const trip = [...document.querySelectorAll(".budget-row")].find((row) =>
-      row.textContent?.includes("Expenses:Trip"),
-    );
-    expect(trip?.querySelector(".budget-bar-today")).toBeNull();
-    expect(trip?.querySelector(".budget-today-number")).toBeNull();
+    // 終わった枠は今日にも今週にも今月にも重ならないので、桁は空く
+    const after = await listedFrames();
+    expect(after[0]).toBe("Expenses:Trip | – | – | –");
+    expect(after).toHaveLength(4);
   });
 
   it("枠が一件も無ければ、書き方の見本を出す", async () => {

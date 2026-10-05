@@ -3,26 +3,25 @@ import { Link } from "react-router-dom";
 import { isoDate } from "../balances/monthRange";
 import { showDate } from "../ledger/dateFormat";
 import { StatementNotices } from "../balances/statementView";
-import { groupDigits, isZero } from "../journal/amounts";
+import { groupDigits } from "../journal/amounts";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useMessages } from "../ui/useMessages";
 import type { DateFormats } from "../ledger/dateFormat";
 import { useRememberedParams } from "../ui/useRememberedParams";
+import { UNIT_NAMES, type UnitMeasure } from "./units";
 import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
 
 /**
- * 予算。枠をどれだけ使ったかと、期間がどれだけ経ったかを並べる。
+ * 予算。今日・今週・今月にいくらまで使えて、いくら使ったかを並べる。
  *
  * 並ぶのは `until:` を書いた見込みの取引 (`plans/budget_forecast.md`)。日付の
- * 決まった見込みは経過割合に意味がないので、ここには出さない。
+ * 決まった見込みは配り直す日数がないので、ここには出さない。
  *
- * 消費率だけでは、超えそうなのか超えなさそうなのかが分からない。バーの塗りが
- * 消費率、縦の線が経過割合で、線より塗りが手前なら間に合っている。
- *
- * その下に今日の一本を積む。期間ぜんぶの一本では、今日いくらまで使えるのかが
- * 読めない。全体が日割りの額 (残額 / 今日を含む残日数) で、塗りが今日の実績。
- * 今日が期間の外にある枠には出さない。
+ * 枠が増えても一覧で読めるよう、一つの枠を一行にして、月・週・日の桁を並べる。
+ * 桁の上段が「消化額 / 予算額」、下段がバー。予算額は区間の頭の時点の残額を
+ * 配り直したもの (`units.ts`)。週と月のバーには経過割合の縦の線を引き、線より
+ * 塗りが手前なら間に合っている。枠の範囲に重ならない桁は空ける。
  *
  * 既定では今日を含む枠とこれからの枠だけを出す。終わった枠は数が増える一方で、
  * いま気にするものではないため。
@@ -110,17 +109,18 @@ function Budget({ ledger }: { ledger: ReadyLedger }) {
         <div className="budget">
           <div className="row budget-head">
             <span className="cell-main">{m.budget.columns.account}</span>
-            <span className="cell-number">{m.budget.columns.actual}</span>
-            <span className="cell-number">{m.budget.columns.budget}</span>
-            {/* バーのぶんを空ける。見出しと行で桁の位置がずれないように */}
-            <span className="budget-spacer" />
+            {UNIT_NAMES.map((name) => (
+              <span key={name} className="budget-unit">
+                {m.budget.columns[name]}
+              </span>
+            ))}
           </div>
           <ol>
             {shown.map((row) => (
               <BudgetLine
                 key={
                   `${row.expectation.account}/${row.expectation.from}` +
-                  `/${row.expectation.to}/${row.measured.currency}`
+                  `/${row.expectation.to}/${row.currency}`
                 }
                 row={row}
                 dates={options.dates}
@@ -147,17 +147,16 @@ function BudgetLine({
   separator: string;
   mainCurrency?: string;
 }) {
-  const m = useMessages();
-  const { expectation, measured, progress, daily } = row;
+  const { expectation, currency, units } = row;
   // 今年の日付なら年を省く形がある。何年として描くかは仕訳帳と同じ決め方
   const thisYear = new Date().getFullYear();
 
   const amount = (number: string) =>
     groupDigits(number, separator) +
-    (measured.currency === mainCurrency ? "" : ` ${measured.currency}`);
+    (currency === mainCurrency ? "" : ` ${currency}`);
 
   return (
-    <li className="row budget-row" data-pace={progress.pace}>
+    <li className="row budget-row">
       <span className="cell-main">
         {/* 枠から、その期間のその科目の明細へ降りる */}
         <Link
@@ -175,107 +174,72 @@ function BudgetLine({
           {showDate(expectation.to, dates, thisYear)}
         </span>
       </span>
-      {/* 今日のぶんは桁を増やさず、同じ桁の下の段に置く。上が期間ぜんぶ、
-          下が今日。今日が期間の外にある枠では下の段が無い */}
-      <span className="cell-number">
-        <span>{amount(measured.actual)}</span>
-        {daily !== undefined && (
-          <span className="budget-today-number">{amount(daily.spent)}</span>
-        )}
-      </span>
-      <span className="cell-number">
-        <span>{amount(measured.projected)}</span>
-        {daily !== undefined && (
-          <span className="budget-today-number">{amount(daily.allowance)}</span>
-        )}
-      </span>
-      <span className="budget-bars">
-        <Bar progress={progress} label={m.budget.pace} />
-        {daily !== undefined && <Today daily={daily} amount={amount} />}
-      </span>
+      {UNIT_NAMES.map((name) => {
+        const unit = units[name];
+        return unit === undefined ? (
+          // 枠の範囲に重ならない単位。桁の位置を揃えるため、空けて置く
+          <span key={name} className="budget-unit" />
+        ) : (
+          <Unit key={name} unit={unit} amount={amount} />
+        );
+      })}
     </li>
   );
 }
 
 /**
- * 今日の一本。全体が日割りの額 (残額 / 今日を含む残日数)、塗りが今日の実績。
+ * 一つの単位の桁。上段が「消化額 / 予算額」、下段がバー。
  *
- * 期間ぜんぶのバーだけでは、今日いくらまで使えるのかが読めない。額は実績・予算の
- * 桁の下の段に並ぶので、ここはバーだけを描く。
+ * バーの全体が予算額、塗りが消化額。100% を超えた分は色を変えてはみ出させる。
+ * 週と月は縦の線で経過割合を示す。
  */
-function Today({
-  daily,
+function Unit({
+  unit,
   amount,
 }: {
-  daily: NonNullable<BudgetRow["daily"]>;
+  unit: UnitMeasure;
   amount: (number: string) => string;
 }) {
   const m = useMessages();
-  // 日割りの額が 0 なら比が出ない。使った分はすべてはみ出しとして描く
-  const spent = daily.ratio ?? (isZero(daily.spent) ? 0 : 2);
-
-  return (
-    <span
-      className="budget-bar budget-bar-today"
-      role="img"
-      aria-label={m.budget.todayPace(
-        amount(daily.spent),
-        amount(daily.allowance),
-      )}
-    >
-      <span
-        className="budget-fill"
-        style={{ width: `${Math.min(spent, 1) * 100}%` }}
-      />
-      {spent > 1 && (
-        <span
-          className="budget-over"
-          style={{ width: `${Math.min(spent - 1, 1) * 100}%` }}
-        />
-      )}
-    </span>
-  );
-}
-
-/**
- * 進み具合の一本。塗りが消費率、縦の線が経過割合。
- *
- * 100% を超えた分は色を変えてはみ出させる。数字だけでは、超えたことに気づくのに
- * 二つの桁を見比べる必要がある。
- */
-function Bar({
-  progress,
-  label,
-}: {
-  progress: BudgetRow["progress"];
-  label: (spent: string, elapsed: string) => string;
-}) {
-  const spent = progress.spentRatio ?? 0;
+  // 予算額が 0 なら比が出ない。使った分はすべてはみ出しとして描く
+  const spent = unit.ratio ?? (unit.pace === "over" ? 2 : 0);
   const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 
   return (
-    <span
-      className="budget-bar"
-      role="img"
-      aria-label={label(
-        progress.spentRatio === undefined ? "–" : percent(spent),
-        percent(progress.elapsedRatio),
-      )}
-    >
+    <span className="budget-unit" data-pace={unit.pace}>
+      <span className="budget-amounts">
+        {amount(unit.spent)} / {amount(unit.budget)}
+      </span>
       <span
-        className="budget-fill"
-        style={{ width: `${Math.min(spent, 1) * 100}%` }}
-      />
-      {spent > 1 && (
+        className="budget-bar"
+        role="img"
+        aria-label={
+          unit.elapsedRatio === undefined
+            ? m.budget.unitPace(amount(unit.spent), amount(unit.budget))
+            : m.budget.unitPaceElapsed(
+                amount(unit.spent),
+                amount(unit.budget),
+                percent(unit.elapsedRatio),
+              )
+        }
+      >
         <span
-          className="budget-over"
-          style={{ width: `${Math.min(spent - 1, 1) * 100}%` }}
+          className="budget-fill"
+          style={{ width: `${Math.min(spent, 1) * 100}%` }}
         />
-      )}
-      <span
-        className="budget-elapsed"
-        style={{ left: `${progress.elapsedRatio * 100}%` }}
-      />
+        {spent > 1 && (
+          <span
+            className="budget-over"
+            style={{ width: `${Math.min(spent - 1, 1) * 100}%` }}
+          />
+        )}
+        {unit.elapsedRatio !== undefined && (
+          <span
+            className="budget-elapsed"
+            style={{ left: `${unit.elapsedRatio * 100}%` }}
+          />
+        )}
+      </span>
     </span>
   );
 }

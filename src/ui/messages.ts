@@ -128,21 +128,21 @@ const en = {
     forecast: "Forecast",
   },
   budget: {
-    /** 枠の一覧に出す桁の名前。 */
+    /** 枠の一覧に出す桁の名前。今日・今週・今月の単位で並べる。 */
     columns: {
       account: "Account",
-      actual: "Spent",
-      /** 実績 + 残り。枠は使い切る前提なので、これが予算そのものになる。 */
-      budget: "Budget",
+      day: "Day",
+      week: "Week",
+      month: "Month",
     },
     /** 終わった枠も並べる。既定は今日を含む枠とこれからの枠だけ。 */
     showPast: "Include completed budgets",
-    /** バーの読み上げ。塗りが消費率、縦の線が経過割合。 */
-    pace: (spent: string, elapsed: string) =>
-      `${spent} spent, ${elapsed} of the period elapsed`,
-    /** 今日のバーの読み上げ。塗りが今日の実績、全体が日割りの額。 */
-    todayPace: (spent: string, allowance: string) =>
-      `${spent} spent today of ${allowance} available`,
+    /** 日のバーの読み上げ。塗りが消化額、全体が予算額。 */
+    unitPace: (spent: string, budget: string) =>
+      `${spent} spent of ${budget}`,
+    /** 週・月のバーの読み上げ。縦の線が経過割合。 */
+    unitPaceElapsed: (spent: string, budget: string, elapsed: string) =>
+      `${spent} spent of ${budget}, ${elapsed} of the period elapsed`,
     empty: "No budget plans.",
     /** 日付として読めなかった until:。その日だけの見込みとして扱っている。 */
     ignoredUntil: (value: string) =>
@@ -615,14 +615,15 @@ const ja: Messages = {
   budget: {
     columns: {
       account: "勘定科目",
-      actual: "実績",
-      budget: "予算",
+      day: "日",
+      week: "週",
+      month: "月",
     },
     showPast: "完了した予算を含める",
-    pace: (spent: string, elapsed: string) =>
-      `${spent} 使用、期間は ${elapsed} 経過`,
-    todayPace: (spent: string, allowance: string) =>
-      `今日は ${allowance} のうち ${spent} を使用`,
+    unitPace: (spent: string, budget: string) =>
+      `${budget} のうち ${spent} を使用`,
+    unitPaceElapsed: (spent: string, budget: string, elapsed: string) =>
+      `${budget} のうち ${spent} を使用、期間は ${elapsed} 経過`,
     empty: "予算計画がありません。",
     ignoredUntil: (value: string) =>
       `until: ${value} は日付として読めないので、その日だけとして扱いました。`,

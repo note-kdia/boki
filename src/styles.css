@@ -3039,15 +3039,17 @@ button.row-rest {
 }
 
 /*
- * 予算の一覧。桁は 勘定科目・実績・予測 と、右端のバー。期間は桁を
+ * 予算の一覧。一つの枠を一行にして、桁は 勘定科目・月・週・日。期間は桁を
  * 立てず、勘定科目の下に添える。桁にすると、枠の名前と数字の両方が入らない。
  */
 .budget {
-  --col-number: 5.5rem;
-  --col-gap: 0.5rem;
+  --col-unit: 7rem;
 }
 
 .budget .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--col-unit));
+  align-items: center;
   padding: 0.3rem 0.4rem;
   border-bottom: 1px solid var(--line);
 }
@@ -3084,43 +3086,39 @@ button.row-rest {
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * 進み具合の一本。塗りが消費率、縦の線が経過割合。線より塗りが手前なら
- * 間に合っている、追い越していれば超えそう、が並べただけで読める。
- *
- * その下に今日の一本を積む。期間ぜんぶのバーでは、今日いくらまで使えるのかが
- * 読めないため。
- */
-.budget-bars,
-.budget-spacer {
-  flex: 0 1 6rem;
-}
-
-/*
- * 上の段が期間ぜんぶ、下の段が今日。実績・予算の桁とバーで段の高さを揃えて、
- * 横に読めば今日の実績と今日使える額が並ぶようにする。
- */
-.budget .cell-number,
-.budget-bars {
+/* 一つの単位の桁。上段が「消化額 / 予算額」、下段がバー */
+.budget-unit {
   display: grid;
-  grid-auto-rows: 1.25rem;
-  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
 }
 
-.budget .cell-number {
-  justify-items: end;
+.budget-head .budget-unit {
+  text-align: right;
 }
 
-.budget-today-number {
-  color: var(--muted);
+.budget-amounts {
+  overflow: hidden;
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/*
+ * 全体が予算額、塗りが消化額。週と月は縦の線が経過割合で、線より塗りが手前なら
+ * 間に合っている、追い越していれば超えそう、が並べただけで読める。
+ */
 .budget-bar {
   position: relative;
-  height: 0.7rem;
+  /* 桁の幅いっぱいに引くと、隣の単位のバーと地続きに見える。右に寄せて、
+     左を単位どうしの余白にする */
+  justify-self: end;
+  width: 70%;
+  height: 0.5rem;
   overflow: hidden;
-  border-radius: 0.35rem;
+  border-radius: 0.25rem;
   background: color-mix(in srgb, var(--fg) 10%, var(--bg));
 }
 
@@ -3133,11 +3131,11 @@ button.row-rest {
 }
 
 /* 経過を追い越したら、そのままの色で置かない。まだ超えてはいないので警告の色 */
-.budget-row[data-pace="over_pace"] .budget-fill {
+.budget-unit[data-pace="over_pace"] .budget-fill {
   background: var(--warn);
 }
 
-.budget-row[data-pace="over"] .budget-fill {
+.budget-unit[data-pace="over"] .budget-fill {
   background: var(--error);
 }
 
@@ -3156,18 +3154,6 @@ button.row-rest {
   );
 }
 
-/*
- * 今日の一本。期間ぜんぶの一本より細くして、主が上、従が下だと分かるようにする。
- * 塗りの色は期間ぜんぶの進み具合につられない (別の日の話なので)。
- */
-.budget-bar-today {
-  height: 0.45rem;
-}
-
-.budget-row .budget-bar-today .budget-fill {
-  background: var(--accent);
-}
-
 /* 今日の位置。塗りとは別の意味なので、色ではなく線で出す */
 .budget-elapsed {
   position: absolute;
@@ -3178,16 +3164,21 @@ button.row-rest {
 }
 
 /*
- * 手のひらの幅では、金額の桁を中身の幅にする。5.5rem を固定で取ると、桁数の
- * 少ない台帳では左が空いたままなのに勘定科目のほうが切られる。
+ * 手のひらの幅では、勘定科目を一段に取り、その下に月・週・日を三等分で並べる。
+ * 四つを横に並べると、勘定科目か金額のどちらかが切られる。
  */
 @media (max-width: 40rem) {
-  .budget .cell-number {
-    flex: 0 1 auto;
+  .budget .row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
   }
 
-  .budget-bars,
-  .budget-spacer {
-    flex: 0 1 4rem;
+  .budget .row > .cell-main {
+    grid-column: 1 / -1;
+  }
+
+  .budget-amounts {
+    font-size: 0.75rem;
   }
 }

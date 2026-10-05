@@ -5,19 +5,26 @@ import {
   readAccountAmounts,
   type AccountAmounts,
 } from "../balances/balanceQuery";
-import { isPositive, sumByCurrency } from "../journal/amounts";
+import { isPositive, scaleOf, sumByCurrency } from "../journal/amounts";
 import { isUnder } from "../ledger/accountRoots";
 import { useLedger } from "../ledger/ledgerContext";
 import type { AmountValue, BeancountError } from "../ledger/rustledger";
 import type { LedgerSnapshot } from "../ledger/worker/protocol";
-import { measure, shareActuals, type Measured } from "./consume";
-import { dailyOf, type Daily } from "./daily";
+import { measure, shareActuals } from "./consume";
 import {
   readExpectations,
   type Expectation,
   type IgnoredUntil,
 } from "./expectations";
-import { progressOf, type Progress } from "./progress";
+import {
+  measureUnit,
+  MONDAY,
+  UNIT_NAMES,
+  unitQueries,
+  type UnitMeasure,
+  type UnitName,
+  type Weekday,
+} from "./units";
 
 /**
  * 予算の画面に並べる行。
@@ -26,17 +33,17 @@ import { progressOf, type Progress } from "./progress";
  * 今月の食費では見る範囲が違い、一つの問い合わせでは足りない。同じ期間の枠は
  * まとめて一度で採る。
  *
- * 測るのは枠自身の期間。損益計算書のように表示期間で切ることはしない
+ * 測るのは日・週・月の単位 (`units.ts`)。単位ごとに、区間の前までと、区間の
+ * 頭から今日までの実績を問う。損益計算書のように表示期間で切ることはしない
  * (`plans/budget_forecast.md`)。
  */
 
 export type BudgetRow = {
   expectation: Expectation;
-  /** 一つの通貨についての、枠と実績。 */
-  measured: Measured;
-  progress: Progress;
-  /** 今日の一日分。今日が期間の外にある枠では undefined。 */
-  daily?: Daily;
+  /** 行は通貨ごとに一つ。 */
+  currency: string;
+  /** 今日・今週・今月。枠の範囲に重ならない単位は持たない。 */
+  units: Partial<Record<UnitName, UnitMeasure>>;
 };
 
 export type BudgetRows = {
@@ -53,6 +60,7 @@ export type BudgetRows = {
 export function useBudgetRows(
   snapshot: LedgerSnapshot,
   today: string,
+  weekStart: Weekday = MONDAY,
 ): BudgetRows {
   const { query } = useLedger();
 
@@ -72,15 +80,32 @@ export function useBudgetRows(
   }, [snapshot]);
 
   const periods = useMemo(() => distinctPeriods(frames), [frames]);
-  // 今日の実績も一度だけ問う。今日を含む枠があるときだけ要る
-  const needsToday = useMemo(
-    () => frames.some((frame) => frame.from <= today && today <= frame.to),
-    [frames, today],
+  // 日・週・月を測るのに要る期間。枠の期間ごとに決まる
+  const unitPlans = useMemo(
+    () =>
+      new Map(
+        periods.map((period) => [
+          periodKey(period),
+          unitQueries(period, today, weekStart),
+        ]),
+      ),
+    [periods, today, weekStart],
   );
-  const asked = useMemo(
-    () => (needsToday ? [...periods, { from: today, to: today }] : periods),
-    [periods, needsToday, today],
-  );
+  const asked = useMemo(() => {
+    const all = new Map<string, { from: string; to: string }>();
+    const ask = (period: { from: string; to: string } | undefined) => {
+      if (period !== undefined) all.set(periodKey(period), period);
+    };
+    // 枠の期間ぜんぶの実績も問う。実績にだけある通貨の行を立てるため
+    periods.forEach(ask);
+    for (const plan of unitPlans.values()) {
+      for (const query of Object.values(plan)) {
+        ask(query.before);
+        ask(query.upToToday);
+      }
+    }
+    return [...all.values()];
+  }, [periods, unitPlans]);
   const [actuals, setActuals] = useState<
     | { rows: Map<string, AccountAmounts[]>; errors: BeancountError[] }
     | undefined
@@ -124,41 +149,68 @@ export function useBudgetRows(
   const rows = useMemo(() => {
     if (actuals === undefined) return undefined;
 
-    const todayRows = actuals.rows.get(periodKey({ from: today, to: today }));
-
     return periods.flatMap((period) => {
       const inPeriod = frames.filter(
         (frame) => periodKey(frame) === periodKey(period),
       );
-      const spent = actuals.rows.get(periodKey(period)) ?? [];
-      const shared = shareActuals(inPeriod, (account) =>
-        subtreeTotal(spent, account),
-      );
-      // 今日の実績も、同じ期間の枠どうしで同じように分け合う
-      const sharedToday = shareActuals(inPeriod, (account) =>
-        subtreeTotal(todayRows ?? [], account),
-      );
+      // 同じ期間の枠どうしで実績を分け合う。問うていない期間 (区間が枠の頭から
+      // 始まる、まだ来ていない) は実績 0
+      const sharedIn = (asked: { from: string; to: string } | undefined) => {
+        if (asked === undefined) return undefined;
+        const found = actuals.rows.get(periodKey(asked)) ?? [];
+        return shareActuals(inPeriod, (account) =>
+          subtreeTotal(found, account),
+        );
+      };
+      const whole = sharedIn(period);
+      const plan = unitPlans.get(periodKey(period)) ?? {};
+      const unitActuals = UNIT_NAMES.flatMap((name) => {
+        const asked = plan[name];
+        if (asked === undefined) return [];
+        return [
+          {
+            name,
+            period: asked.period,
+            before: sharedIn(asked.before),
+            upToToday: sharedIn(asked.upToToday),
+          },
+        ];
+      });
 
       return inPeriod.flatMap((expectation) =>
-        measure(
-          expectation,
-          period,
-          shared.get(expectation) ?? [],
-          today,
-        ).amounts.map((measured) => ({
-          expectation,
-          measured,
-          progress: progressOf(measured, period, today),
-          daily: dailyOf(
-            measured,
-            period,
-            sharedToday.get(expectation) ?? [],
-            today,
-          ),
-        })),
+        // 通貨は枠にあるものと、実績にだけあるものの両方
+        measure(expectation, period, whole?.get(expectation) ?? [], today)
+          .amounts.map(({ currency, frame }) => {
+            const numberIn = (
+              shared: Map<Expectation, AmountValue[]> | undefined,
+            ) =>
+              shared
+                ?.get(expectation)
+                ?.find((each) => each.currency === currency)?.number ??
+              (0).toFixed(scaleOf(frame));
+
+            return {
+              expectation,
+              currency,
+              units: Object.fromEntries(
+                unitActuals.map(({ name, period: unit, before, upToToday }) => [
+                  name,
+                  measureUnit({
+                    name,
+                    period: unit,
+                    range: period,
+                    frame,
+                    spentBefore: numberIn(before),
+                    spent: numberIn(upToToday),
+                    today,
+                  }),
+                ]),
+              ),
+            };
+          }),
       );
     });
-  }, [actuals, periods, frames, today]);
+  }, [actuals, periods, frames, today, unitPlans]);
 
   return { rows, ignored, errors: actuals?.errors ?? [], failure };
 }
