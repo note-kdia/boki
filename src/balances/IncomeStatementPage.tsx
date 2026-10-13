@@ -12,7 +12,7 @@ import { useMessages } from "../ui/useMessages";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import { NetRow, StatementTable } from "./StatementTable";
 import { ForecastToggle, StatementNotices } from "./statementView";
-import { isoDate, monthRange } from "./monthRange";
+import { monthRange } from "./monthRange";
 import { amountsOf, incomeStatement } from "./statement";
 import { usePeriodRows } from "./usePeriodRows";
 import { useStatementRows } from "./useStatementRows";
@@ -98,7 +98,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
   const remaining =
     rows === undefined || rowsIn === undefined || !includeForecast
       ? undefined
-      : remainingRows(expectations, rowsIn, shown, isoDate(new Date()));
+      : remainingRows(expectations, rowsIn, shown);
   const roots = ledger.snapshot.accountRoots;
   const statement =
     rows === undefined

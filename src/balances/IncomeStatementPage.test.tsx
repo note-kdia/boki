@@ -137,7 +137,7 @@ const WITH_BUDGET: FileMap = {
 };
 
 describe("これから出ていくもの (予測)", () => {
-  /** 今日を決めて開く。まだ来ていない見込みだけが予測に立つ。 */
+  /** 今日を決めて開く。 */
   const openOn = async (today: string, route: string, files: FileMap) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${today}T00:00:00`));
@@ -227,18 +227,6 @@ describe("これから出ていくもの (予測)", () => {
       expect(net?.querySelector(".cell-forecast")?.textContent).toBe("-30000"),
     );
     expect(net?.querySelector(".cell-actual")?.textContent).toBe("-10000");
-  });
-
-  it("過ぎた見込みは予測に立たない", async () => {
-    // 二月を過ぎてから見ると、出ていく予定はもう出ていったか、消えたか
-    await openOn("2025-03-01", FEBRUARY, WITH_FORECAST);
-    await screen.findByText(MESSAGES.ja.statement.empty);
-
-    includeForecast();
-
-    // 数字が変わらないことを見るので、少し待ってから確かめる
-    await new Promise((done) => setTimeout(done, 0));
-    expect(screen.getByText(MESSAGES.ja.statement.empty)).toBeTruthy();
   });
 });
 

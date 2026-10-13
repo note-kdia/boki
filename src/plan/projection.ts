@@ -26,8 +26,7 @@ import { massIn } from "./mass";
  * 表示期間で測る。期間が枠を割れば期待は日割りで切られ、その期間に重なる枠だけが
  * 数に入る。3 日で 30,000 の旅行を 2 日目までで見れば 20,000。
  *
- * 使い残しは、まだ生きている枠の分までしか立たない。終わった枠の食べ残しは、
- * もう出ていかないため。
+ * 使い残しは、枠の分までしか立たない。終わった枠も、これからの枠と同じに扱う。
  *
  * 符号は台帳のまま返す。計算書の向きに直すのは読む側 (`incomeStatement`)。
  */
@@ -101,7 +100,6 @@ export function remainingRows(
   expectations: readonly Expectation[],
   actualsIn: (period: DateRange) => readonly AccountAmounts[],
   window: DateRange,
-  today: string,
 ): AccountAmounts[] {
   const spans = spansOf(expectations, window);
   const accounts = [...new Set(spans.map((span) => span.account))];
@@ -112,7 +110,7 @@ export function remainingRows(
       spans
         .filter((span) => span.account === account)
         .flatMap((span) =>
-          remainingIn(span, accounts, actualsIn, window, today),
+          remainingIn(span, accounts, actualsIn, window),
         ),
     ).filter(({ number }) => !isZero(number));
 
@@ -128,26 +126,14 @@ function remainingIn(
   accounts: readonly string[],
   actualsIn: (period: DateRange) => readonly AccountAmounts[],
   window: DateRange,
-  today: string,
 ): AmountValue[] {
   const expected = massOf(span.expectations, window);
-  // まだ生きている枠。今日以降が残っていて、表示期間がそこに重なるもの
-  const alive = massOf(
-    span.expectations.filter(
-      (each) =>
-        overlap(window, {
-          from: today > each.from ? today : each.from,
-          to: each.to,
-        }) !== undefined,
-    ),
-    window,
-  );
   const spent = ownActual(span.account, accounts, actualsIn(span.period));
 
   return expected.map(({ number, currency }) => ({
     number: clampToward(
       add(number, negate(numberOf(spent, currency, number))),
-      numberOf(alive, currency, number),
+      number,
     ),
     currency,
   }));
@@ -211,18 +197,18 @@ function subtreeTotal(
   );
 }
 
-/** 使い残し。0 と、まだ生きている枠のあいだに収める。 */
-function clampToward(unspent: string, alive: string): string {
+/** 使い残し。0 と枠のあいだに収める。 */
+function clampToward(unspent: string, expected: string): string {
   const none = (0).toFixed(scaleOf(unspent));
-  if (isZero(alive)) return none;
+  if (isZero(expected)) return none;
 
-  if (isPositive(alive)) {
+  if (isPositive(expected)) {
     if (!isPositive(unspent)) return none;
-    return isPositive(add(unspent, negate(alive))) ? alive : unspent;
+    return isPositive(add(unspent, negate(expected))) ? expected : unspent;
   }
   // 収入の見込みは負で立つ。向きが逆なだけで、収める先は同じ
   if (!isPositive(negate(unspent))) return none;
-  return isPositive(add(unspent, negate(alive))) ? unspent : alive;
+  return isPositive(add(unspent, negate(expected))) ? unspent : expected;
 }
 
 function numberOf(
