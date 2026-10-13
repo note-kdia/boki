@@ -30,7 +30,7 @@ import { useStatementRows } from "./useStatementRows";
  * 符号は計算書の作法に合わせ、収入も正で出す。締めの一行は 収入 − 費用。
  *
  * 予測を含めるときは、見込みをただ足すのではなく、実績に使い残しを足す
- * (`plans/budget_forecast.md`)。食費の枠 3 万を書いて 1 万使っていれば、これから
+ * (`plans/budget_forecast.md`)。食費の予算枠 3 万を書いて 1 万使っていれば、これから
  * 出ていくのは残りの 2 万で、予測は 4 万ではなく 3 万。
  *
  * 予測を含めたときは、メイン通貨の桁を 実績 と 予測 (実績 + 使い残し) に分けて
@@ -77,7 +77,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     () => readExpectations(ledger.snapshot.directives).expectations,
     [ledger.snapshot],
   );
-  // 期間を空にしたときは台帳の端まで。枠は自分の範囲の外には乗らない
+  // 期間を空にしたときは台帳の端まで。予算枠は自分の範囲の外には乗らない
   const shown = useMemo(
     () => ({
       from: from === "" ? "0001-01-01" : from,
@@ -85,7 +85,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     }),
     [from, to],
   );
-  // 枠を食うのは、その枠の範囲に入る実績だけ。範囲ごとに実績を問う。
+  // 予算枠から差し引くのは、その予算枠の範囲に入る実績だけ。範囲ごとに実績を問う。
   // 予測を含めていなくても先に問っておき、切り替えたときに表を待たせない
   const periods = useMemo(
     () => actualPeriods(expectations, shown),
@@ -107,7 +107,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
         ? incomeStatement(rows, roots)
         : remaining === undefined
           ? undefined
-          : // 計画だけがある勘定科目にも行が立つ。来月の家賃は実績がまだ無い
+          : // 計画だけがある勘定科目にも行を出す。来月の家賃は実績がまだ無い
             incomeStatement(projectedRows(rows, remaining), roots);
   // 実績も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
   const actual =

@@ -116,7 +116,7 @@ export type LedgerContextValue = {
     tracking: GitStatus["tracking"];
     /**
      * 相手とやり取りしている最中か (fetch・pull・push)。押した操作も、保存の
-     * あとに自分で走った分も同じように立つ。上のバーが印を回すのに使う。
+     * あとに自分で走った分も同じように true になる。上のバーが印を回すのに使う。
      */
     syncing: boolean;
     status(): Promise<GitStatus>;

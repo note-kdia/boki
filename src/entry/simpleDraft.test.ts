@@ -41,7 +41,7 @@ function written(state: SimpleState): string {
 }
 
 describe("支出を打つ", () => {
-  it("費用の科目に金額が立ち、出金元は空けて帳尻を台帳に任せる", () => {
+  it("費用の科目に金額が入り、出金元は空けて帳尻を台帳に任せる", () => {
     const text = written(
       typed({
         direction: "expense",
@@ -64,7 +64,7 @@ describe("支出を打つ", () => {
 });
 
 describe("収入を打つ", () => {
-  it("入金先に金額が立ち、収入の科目を空ける (符号は打たない)", () => {
+  it("入金先に金額が入り、収入の科目を空ける (符号は打たない)", () => {
     const text = written(
       typed({
         direction: "income",
@@ -142,7 +142,7 @@ describe("詳細から簡易へ戻す", () => {
     });
   });
 
-  it("収入の形は、金額の立っている口座が入金先になる", () => {
+  it("収入の形は、金額の入っている口座が入金先になる", () => {
     const { state, lost } = simpleFrom(
       detailedTransaction({
         postings: [

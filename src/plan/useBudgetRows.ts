@@ -29,8 +29,8 @@ import {
 /**
  * 予算の画面に並べる行。
  *
- * 枠は勘定科目ごとに期間を持つので、実績は期間ごとに問い直す。旅行の 3 日と
- * 今月の食費では見る範囲が違い、一つの問い合わせでは足りない。同じ期間の枠は
+ * 予算枠は勘定科目ごとに期間を持つので、実績は期間ごとに問い直す。旅行の 3 日と
+ * 今月の食費では見る範囲が違い、一つの問い合わせでは足りない。同じ期間の予算枠は
  * まとめて一度で採る。
  *
  * 測るのは日・週・月の単位 (`units.ts`)。単位ごとに、区間の前までと、区間の
@@ -42,7 +42,7 @@ export type BudgetRow = {
   expectation: Expectation;
   /** 行は通貨ごとに一つ。 */
   currency: string;
-  /** 今日・今週・今月。枠の範囲に重ならない単位は持たない。 */
+  /** 今日・今週・今月。予算枠の範囲に重ならない単位は持たない。 */
   units: Partial<Record<UnitName, UnitMeasure>>;
 };
 
@@ -64,8 +64,8 @@ export function useBudgetRows(
 ): BudgetRows {
   const { query } = useLedger();
 
-  // 並べるのは期間のある費用の枠だけ。日付の決まった見込みは仕訳帳で見る。
-  // 負で立つもの (収入の見込み、親を書き忘れた付け替え) は枠にしない
+  // 並べるのは期間のある費用の予算枠だけ。日付の決まった見込みは仕訳帳で見る。
+  // 負の額のもの (収入の見込み、親を書き忘れた付け替え) は予算枠にしない
   const { frames, ignored } = useMemo(() => {
     const view = readExpectations(snapshot.directives);
     return {
@@ -80,7 +80,7 @@ export function useBudgetRows(
   }, [snapshot]);
 
   const periods = useMemo(() => distinctPeriods(frames), [frames]);
-  // 日・週・月を測るのに要る期間。枠の期間ごとに決まる
+  // 日・週・月を測るのに要る期間。予算枠の期間ごとに決まる
   const unitPlans = useMemo(
     () =>
       new Map(
@@ -96,7 +96,7 @@ export function useBudgetRows(
     const ask = (period: { from: string; to: string } | undefined) => {
       if (period !== undefined) all.set(periodKey(period), period);
     };
-    // 枠の期間ぜんぶの実績も問う。実績にだけある通貨の行を立てるため
+    // 予算枠の期間ぜんぶの実績も問う。実績にだけある通貨の行も出すため
     periods.forEach(ask);
     for (const plan of unitPlans.values()) {
       for (const query of Object.values(plan)) {
@@ -153,8 +153,8 @@ export function useBudgetRows(
       const inPeriod = frames.filter(
         (frame) => periodKey(frame) === periodKey(period),
       );
-      // 同じ期間の枠どうしで実績を分け合う。問うていない期間 (区間が枠の頭から
-      // 始まる、まだ来ていない) は実績 0
+      // 同じ期間の予算枠どうしで実績を分け合う。問うていない期間 (区間が予算枠の
+      // 頭から始まる、まだ来ていない) は実績 0
       const sharedIn = (asked: { from: string; to: string } | undefined) => {
         if (asked === undefined) return undefined;
         const found = actuals.rows.get(periodKey(asked)) ?? [];
@@ -178,7 +178,7 @@ export function useBudgetRows(
       });
 
       return inPeriod.flatMap((expectation) =>
-        // 通貨は枠にあるものと、実績にだけあるものの両方
+        // 通貨は予算枠にあるものと、実績にだけあるものの両方
         measure(expectation, period, whole?.get(expectation) ?? [], today)
           .amounts.map(({ currency, frame }) => {
             const numberIn = (
@@ -227,7 +227,7 @@ function subtreeTotal(
   );
 }
 
-/** 枠の期間。同じ期間のものは一度の問い合わせで足りる。 */
+/** 予算枠の期間。同じ期間のものは一度の問い合わせで足りる。 */
 function distinctPeriods(
   frames: readonly Expectation[],
 ): { from: string; to: string }[] {

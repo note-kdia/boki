@@ -6,8 +6,8 @@ import type { Expectation } from "./expectations";
 /**
  * 期待と実績の突き合わせ。
  *
- * 旅行の枠を例に、まだ来ていないとき・途中のとき・終わったときで、残りと
- * 予測がどうなるかを見る。予測は「枠は使い切る」前提で、ペースからの外挿では
+ * 旅行の予算枠を例に、まだ来ていないとき・途中のとき・終わったときで、残りと
+ * 予測がどうなるかを見る。予測は「予算枠は使い切る」前提で、ペースからの外挿では
  * ない (月末にまとめて払う固定費で、計画の数字が勝手に縮まないように)。
  */
 
@@ -21,7 +21,7 @@ const TRIP: Expectation = {
 
 const SEPTEMBER = { from: "2026-09-01", to: "2026-09-30" };
 
-/** 枠自身の期間で測る (予算の画面と同じ見方)。 */
+/** 予算枠自身の期間で測る (予算の画面と同じ見方)。 */
 function inFrame(actual: string, today: string) {
   const window = { from: TRIP.from, to: TRIP.to };
   const yen = [{ number: actual, currency: "JPY" }];
@@ -29,37 +29,37 @@ function inFrame(actual: string, today: string) {
 }
 
 describe("期待と実績の突き合わせ", () => {
-  it("まだ来ていない枠は、期待がそのまま予測になる", () => {
+  it("まだ来ていない予算枠は、期待がそのまま予測になる", () => {
     const yen = inFrame("0", "2026-09-01");
 
     expect(yen.remaining).toBe("50000");
     expect(yen.projected).toBe("50000");
   });
 
-  it("途中で使い残していても、予測は枠のまま", () => {
-    // 3 日のうち 2 日目で 5,000。ペースは遅いが、枠は使い切る前提で読む
+  it("途中で使い残していても、予測は予算枠のまま", () => {
+    // 3 日のうち 2 日目で 5,000。ペースは遅いが、予算枠は使い切る前提で読む
     const yen = inFrame("5000", "2026-09-13");
 
     expect(yen.remaining).toBe("45000");
     expect(yen.projected).toBe("50000");
   });
 
-  it("実績が枠を超えたら、予測は実績になる", () => {
+  it("実績が予算枠を超えたら、予測は実績になる", () => {
     const yen = inFrame("62000", "2026-09-13");
 
     expect(yen.remaining).toBe("0");
     expect(yen.projected).toBe("62000");
   });
 
-  it("終わった枠に残りは立たない", () => {
+  it("終わった予算枠の使い残しは計上しない", () => {
     const yen = inFrame("42000", "2026-09-20");
 
     expect(yen.remaining).toBe("0");
     expect(yen.projected).toBe("42000");
   });
 
-  it("過ぎた期間を見ているあいだは、枠が生きていても残りは立たない", () => {
-    // 9/25 まである枠を、9/15 までの損益計算書で見る。今日は 9/20
+  it("過ぎた期間を見ているあいだは、予算枠の期間が残っていても使い残しは計上しない", () => {
+    // 9/25 まである予算枠を、9/15 までの損益計算書で見る。今日は 9/20
     const long = { ...TRIP, to: "2026-09-25" };
     const window = { from: "2026-09-01", to: "2026-09-15" };
     const yen = measure(
@@ -74,7 +74,7 @@ describe("期待と実績の突き合わせ", () => {
     expect(yen.projected).toBe("3000");
   });
 
-  it("表示期間が枠を割ると、期待も残りもその期間の分になる", () => {
+  it("表示期間が予算枠を割ると、期待も残りもその期間の分になる", () => {
     // 9/12 と 9/13 の 2 日分 = 33,333。実績はまだ無い
     const window = { from: "2026-09-01", to: "2026-09-13" };
     const yen = measure(TRIP, window, [], "2026-09-01").amounts[0];
@@ -84,7 +84,7 @@ describe("期待と実績の突き合わせ", () => {
     expect(yen.projected).toBe("33333");
   });
 
-  it("枠を書いていない通貨の実績も、行に並ぶ", () => {
+  it("予算枠を書いていない通貨の実績も、行に並ぶ", () => {
     const measured = measure(
       TRIP,
       SEPTEMBER,
@@ -99,7 +99,7 @@ describe("期待と実績の突き合わせ", () => {
       "JPY",
       "USD",
     ]);
-    // 枠の無い通貨は、使った分がそのまま予測になる
+    // 予算枠の無い通貨は、使った分がそのまま予測になる
     expect(measured.amounts[1]).toMatchObject({
       frame: "0",
       expected: "0",
@@ -110,8 +110,8 @@ describe("期待と実績の突き合わせ", () => {
   });
 });
 
-describe("同じ期間の枠どうしで実績を分け合う", () => {
-  /** 旅行の枠 50,000 のうち、20,000 を交通費の内訳として書いてある。 */
+describe("同じ期間の予算枠どうしで実績を分け合う", () => {
+  /** 旅行の予算枠 50,000 のうち、20,000 を交通費の内訳として書いてある。 */
   const parent: Expectation = {
     ...TRIP,
     amounts: [{ number: "30000", currency: "JPY" }],
@@ -134,21 +134,21 @@ describe("同じ期間の枠どうしで実績を分け合う", () => {
       : [{ number: spent[account], currency: "JPY" }];
   };
 
-  it("枠のある子の実績は子のもので、親には残りが当たる", () => {
+  it("予算枠のある子の実績は子の予算枠から差し引き、親の予算枠からは残りを差し引く", () => {
     const shared = shareActuals([parent, child], subtreeOf);
 
-    // 交通費に枠があるので、親が見るのは宿の 25,000 だけ
+    // 交通費に予算枠があるので、親が見るのは宿の 25,000 だけ
     expect(shared.get(parent)).toEqual([{ number: "25000", currency: "JPY" }]);
     expect(shared.get(child)).toEqual([{ number: "18000", currency: "JPY" }]);
   });
 
-  it("子に枠が無ければ、親が部分木ぜんぶを見る", () => {
+  it("子に予算枠が無ければ、親が部分木ぜんぶを見る", () => {
     const shared = shareActuals([parent], subtreeOf);
 
     expect(shared.get(parent)).toEqual([{ number: "43000", currency: "JPY" }]);
   });
 
-  it("期間が違う枠とは分け合わない", () => {
+  it("期間が違う予算枠とは分け合わない", () => {
     const otherWeek = { ...child, from: "2026-09-20", to: "2026-09-21" };
     const shared = shareActuals([parent, otherWeek], subtreeOf);
 

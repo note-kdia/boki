@@ -48,7 +48,7 @@ export type JournalEntry = {
   tags: readonly string[];
   links: readonly string[];
   /**
-   * 期間の終わり (`until:`)。予算の枠に書くもの (`plans/budget_forecast.md`)。
+   * 期間の終わり (`until:`)。予算枠に書くもの (`plans/budget_forecast.md`)。
    * 台帳に書いてあれば、意味の分かる形かどうかに関わらずそのまま持つ。
    */
   until?: string;

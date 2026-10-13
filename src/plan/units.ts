@@ -5,22 +5,23 @@ import { plainNumber, scaleOf } from "../journal/amounts";
 import { dayCount, elapsedRatio, overlap } from "./days";
 
 /**
- * 枠を、日・週・月の単位で読む。
+ * 予算枠を、日・週・月の単位で読む。
  *
  * 期間ぜんぶの消費率だけでは、今日・今週・今月にいくらまで使えるのかが読めない。
- * 枠の範囲を今日・今週・今月で切り、それぞれに予算額と消化額を立てる。
+ * 予算枠の範囲を今日・今週・今月で切り、それぞれに予算額と消化額を求める。
  *
  * 予算額は、区間の頭の時点の残額を配り直したもの。
  *
- *     予算額 = 区間の前までの残額 ÷ 区間の頭から枠の終わりまでの日数 × 区間の日数
+ *     予算額 = 区間の前までの残額 ÷ 区間の頭から予算枠の終わりまでの日数 × 区間の日数
  *
  * 区間の頭で決まるので、区間のあいだは動かない。前の区間で使いすぎれば、次の
  * 区間の予算額が縮む。
  *
- * 区間は枠の範囲で切る。月をまたぐ週で 10 月の枠を見れば、週は 10/1 からになる。
+ * 区間は予算枠の範囲で切る。月をまたぐ週で 10 月の予算枠を見れば、週は 10/1
+ * からになる。
  * 範囲に重ならない単位は無い (今日が範囲の外なら日は無い)。
  *
- * 予算の画面に並ぶのは費用の枠なので、枠は正で立つ前提。
+ * 予算の画面に並ぶのは費用の予算枠なので、予算枠は正の額である前提。
  */
 
 export type UnitName = "day" | "week" | "month";
@@ -43,7 +44,7 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const MONDAY: Weekday = 1;
 
 /**
- * 今日を含む日・週・月を、枠の範囲で切ったもの。範囲に重ならない単位は持たない。
+ * 今日を含む日・週・月を、予算枠の範囲で切ったもの。範囲に重ならない単位は持たない。
  */
 export function unitPeriods(
   range: DateRange,
@@ -73,7 +74,7 @@ export type UnitQuery = {
   /** `unitPeriods` が返した区間。 */
   period: DateRange;
   /**
-   * 枠の始まりから、区間の前日まで。区間が枠の始まりから始まるなら無い
+   * 予算枠の始まりから、区間の前日まで。区間が予算枠の始まりから始まるなら無い
    * (実績は 0)。
    */
   before?: DateRange;
@@ -81,7 +82,7 @@ export type UnitQuery = {
   upToToday?: DateRange;
 };
 
-/** 枠の日・週・月を測るのに要る実績の期間。範囲に重ならない単位は持たない。 */
+/** 予算枠の日・週・月を測るのに要る実績の期間。範囲に重ならない単位は持たない。 */
 export function unitQueries(
   range: DateRange,
   today: string,
@@ -135,11 +136,11 @@ export function measureUnit({
   name: UnitName;
   /** `unitPeriods` が返した区間。 */
   period: DateRange;
-  /** 枠の範囲。 */
+  /** 予算枠の範囲。 */
   range: DateRange;
-  /** 枠の金額。 */
+  /** 予算枠の金額。 */
   frame: string;
-  /** 枠の始まりから、区間の前日までの実績。 */
+  /** 予算枠の始まりから、区間の前日までの実績。 */
   spentBefore: string;
   /** 区間の頭から今日までの実績。 */
   spent: string;
@@ -152,7 +153,7 @@ export function measureUnit({
   const budget = remaining
     .times(dayCount(period))
     .dividedBy(dayCount({ from: period.from, to: range.to }))
-    // 端数を足す側に丸めると、毎回使い切ったときに枠を超える
+    // 端数を足す側に丸めると、毎回使い切ったときに予算枠を超える
     .toFixed(scale, Decimal.ROUND_DOWN);
 
   const used = new Decimal(plainNumber(spent));

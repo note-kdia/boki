@@ -274,7 +274,7 @@ describe("スマホで一件書く", () => {
     );
   });
 
-  it("収入では、選んだ入金先に金額が立つ", async () => {
+  it("収入では、選んだ入金先に金額が入る", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });

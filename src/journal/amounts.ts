@@ -35,7 +35,7 @@ export function add(left: string, right: string): string {
 /**
  * 正の金額か。
  *
- * 0 と負を落とすところで使う。予算の枠は、勘定科目ごとに posting を足し上げた
+ * 0 と負を落とすところで使う。予算枠は、勘定科目ごとに posting を足し上げた
  * 合計で決まるので、内訳の付け替えだけが書かれていると合計が負になる
  * (`src/plan/expectations.ts`)。
  */
@@ -51,8 +51,8 @@ export function isZero(number: string): boolean {
 /**
  * 符号を反転する。桁は `add` と同じく落とさない。
  *
- * 台帳では収入・負債・純資産が負で立つ。計算書として読むときだけ正に直す
- * (`src/balances/statement.ts`)。台帳の数字そのものは動かさない。
+ * 台帳では収入・負債・純資産が負の額で記録される。計算書として読むときだけ正に
+ * 直す (`src/balances/statement.ts`)。台帳の数字そのものは動かさない。
  */
 export function negate(number: string): string {
   const value = plainNumber(number);

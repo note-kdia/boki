@@ -49,7 +49,7 @@ describe("保存が落ち着いたら送る", () => {
     auto.notify();
     await vi.advanceTimersByTimeAsync(3000);
     auto.notify();
-    // 送りが重ならない。二本目は立てない
+    // 送りが重ならない。二本目の送りは開始しない
     expect(send).toHaveBeenCalledTimes(1);
 
     finish();

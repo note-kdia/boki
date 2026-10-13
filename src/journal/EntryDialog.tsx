@@ -276,7 +276,7 @@ export function EntryDialog({
             >
               {m.journal.remove}
             </button>
-            {/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で立てる */}
+            {/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で強調する */}
             <button
               type="button"
               className="primary"

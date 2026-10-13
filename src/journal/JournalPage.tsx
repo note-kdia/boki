@@ -544,7 +544,7 @@ function EntryRow({
       {!grouped && <span className="cell-flag">{flag}</span>}
       <span className="cell-main">
         <Title entry={entry} />
-        {/* 予算の枠は期間を持つ。終わりはタグと同じ並びで、摘要の右に出す */}
+        {/* 予算枠は期間を持つ。終わりはタグと同じ並びで、摘要の右に出す */}
         {until !== undefined && (
           <span className="until">{m.journal.until(until)}</span>
         )}

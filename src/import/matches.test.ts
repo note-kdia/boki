@@ -122,7 +122,7 @@ describe("口座ごとに数える", () => {
 `);
 
     // 先に銀行の明細から取り込んであれば、電子マネー側の同じ行も済みとして出る。
-    // どちらから作っても、二つの口座に posting が立つため
+    // どちらから作っても、二つの口座それぞれに posting が書かれるため
     const wallet = matched(
       [{ account: WALLET, date: "2026-08-01", number: "3000", currency: "JPY" }],
       indexLedger(directives, [WALLET]),

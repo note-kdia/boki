@@ -223,8 +223,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("予算の枠を仕訳帳で見る", () => {
-  /** 期間を持つ枠と、日付だけの見込みを書いた台帳。 */
+describe("予算枠を仕訳帳で見る", () => {
+  /** 期間を持つ予算枠と、日付だけの見込みを書いた台帳。 */
   const WITH_FRAME: FileMap = {
     ...LEDGER,
     "main.beancount": `${LEDGER["main.beancount"]}
@@ -250,7 +250,7 @@ describe("予算の枠を仕訳帳で見る", () => {
     return row.querySelector(".until")?.textContent;
   };
 
-  it("until を書いた枠は、摘要の右に期間の終わりが出る", async () => {
+  it("until を書いた予算枠は、摘要の右に期間の終わりが出る", async () => {
     await openJournal(WITH_FRAME);
 
     expect(untilOf("箱根の旅行")).toBe("until: 2026-09-14");

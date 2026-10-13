@@ -18,13 +18,14 @@ import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
  * 並ぶのは `until:` を書いた見込みの取引 (`plans/budget_forecast.md`)。日付の
  * 決まった見込みは配り直す日数がないので、ここには出さない。
  *
- * 枠が増えても一覧で読めるよう、一つの枠を一行にして、月・週・日の桁を並べる。
+ * 予算枠が増えても一覧で読めるよう、一つの予算枠を一行にして、月・週・日の桁を
+ * 並べる。
  * 桁の上段が「消化額 / 予算額」、下段がバー。予算額は区間の頭の時点の残額を
  * 配り直したもの (`units.ts`)。週と月のバーには経過割合の縦の線を引き、線より
- * 塗りが手前なら間に合っている。枠の範囲に重ならない桁は空ける。
+ * 塗りが手前なら間に合っている。予算枠の範囲に重ならない桁は空ける。
  *
- * 既定では今日を含む枠とこれからの枠だけを出す。終わった枠は数が増える一方で、
- * いま気にするものではないため。
+ * 既定では今日を含む予算枠とこれからの予算枠だけを出す。終わった予算枠は数が
+ * 増える一方で、いま気にするものではないため。
  */
 
 /** 前回の絞り込み。URL のクエリ文字列をそのまま覚える。 */
@@ -158,7 +159,7 @@ function BudgetLine({
   return (
     <li className="row budget-row">
       <span className="cell-main">
-        {/* 枠から、その期間のその科目の明細へ降りる */}
+        {/* 予算枠から、その期間のその科目の明細へ降りる */}
         <Link
           to={
             `/journal?account=${encodeURIComponent(expectation.account)}` +
@@ -167,8 +168,8 @@ function BudgetLine({
         >
           {expectation.account}
         </Link>
-        {/* 期間は桁を立てず、勘定科目の下に添える。桁にすると、枠の名前と
-            数字の両方が入らなくなる */}
+        {/* 期間は専用の桁を設けず、勘定科目の下に添える。桁にすると、予算枠の
+            名前と数字の両方が入らなくなる */}
         <span className="budget-period">
           {showDate(expectation.from, dates, thisYear)} –{" "}
           {showDate(expectation.to, dates, thisYear)}
@@ -177,7 +178,7 @@ function BudgetLine({
       {UNIT_NAMES.map((name) => {
         const unit = units[name];
         return unit === undefined ? (
-          // 枠の範囲に重ならない単位。桁 (縦に積んだときは段) の位置を揃える
+          // 予算枠の範囲に重ならない単位。桁 (縦に積んだときは段) の位置を揃える
           // ため、空けて置く
           <span key={name} className="budget-unit" data-unit={name} />
         ) : (

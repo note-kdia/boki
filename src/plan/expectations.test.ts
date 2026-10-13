@@ -50,7 +50,7 @@ function frame(view: ExpectationsView, account: string) {
 }
 
 describe("期待への射影", () => {
-  it("until: を書いた見込みは、その期間の枠になる", () => {
+  it("until: を書いた見込みは、その期間の予算枠になる", () => {
     const view = expectationsOf(`
 2026-09-12 # "箱根の旅行"
   until: 2026-09-14
@@ -130,7 +130,7 @@ describe("期待への射影", () => {
   Equity:Budget
 `);
 
-    // 符号はそのまま返し、枠として並べるかどうかは読む側が決める
+    // 符号はそのまま返し、予算枠として並べるかどうかは読む側が決める
     expect(frame(view, "Assets:Bank:Yucho")).toEqual([
       { from: "2026-09-12", to: "2026-09-14", amount: "-50000" },
     ]);
@@ -142,7 +142,7 @@ describe("期待への射影", () => {
     ]);
   });
 
-  it("付け替えだけを書いて親の枠が無ければ、親は負のまま残る", () => {
+  it("付け替えだけを書いて親の予算枠が無ければ、親は負のまま残る", () => {
     const view = expectationsOf(`
 2026-09-12 # "箱根 交通費"
   until: 2026-09-14
@@ -174,7 +174,7 @@ describe("期待への射影", () => {
     expect(frame(view, "Expenses:Trip")).toEqual([]);
   });
 
-  it("期間の違う枠は、足し合わさらずに別々の期待になる", () => {
+  it("期間の違う予算枠は、足し合わさらずに別々の期待になる", () => {
     const view = expectationsOf(`
 2026-09-01 # "9月の食費"
   until: 2026-09-30

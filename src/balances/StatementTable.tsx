@@ -40,7 +40,7 @@ export function StatementTable({
   journalLink(account: string): string;
   /**
    * 予測を出すときだけ渡す、その勘定科目の実績。このとき `sections` の金額は予測で、
-   * 実績の桁が予測の前に立つ。
+   * 実績の桁を予測の桁の前に並べる。
    */
   actual?: (account: string) => readonly AmountValue[];
 }) {

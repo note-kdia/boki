@@ -122,7 +122,7 @@ const WITH_FORECAST: FileMap = {
 
 const FEBRUARY = "/income-statement?from=2025-02-01&to=2025-02-28";
 
-/** 二月の食費に 3 万の枠を置き、そのうち 1 万を使った台帳。 */
+/** 二月の食費に 3 万の予算枠を置き、そのうち 1 万を使った台帳。 */
 const WITH_BUDGET: FileMap = {
   "main.beancount": `${LEDGER["main.beancount"]}
 2025-02-01 # "2月の食費"
@@ -174,8 +174,8 @@ describe("これから出ていくもの (予測)", () => {
     expect(head?.querySelector(".cell-forecast")?.textContent).toBe("予測 JPY");
   });
 
-  it("枠を使った分は、予測に二重に立たない", async () => {
-    // 3 万の枠のうち 1 万を使っている。予測は 4 万ではなく 3 万
+  it("予算枠のうち使った分は、予測に二重に計上されない", async () => {
+    // 3 万の予算枠のうち 1 万を使っている。予測は 4 万ではなく 3 万
     await openOn("2025-02-10", FEBRUARY, WITH_BUDGET);
 
     expect(await listedRows()).toContain("Food 10000");
@@ -188,7 +188,7 @@ describe("これから出ていくもの (予測)", () => {
     );
   });
 
-  it("見込みの日の外の実績は、見込みを食わない", async () => {
+  it("見込みの日の外の実績は、見込みから差し引かれない", async () => {
     // 2/24 に 1 万の雑収入を見込んでいるところへ、2/3 に別口の 3,000 が入った
     const files: FileMap = {
       "main.beancount": `${LEDGER["main.beancount"]}

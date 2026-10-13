@@ -12,8 +12,9 @@ import { MESSAGES } from "../ui/messages";
  * 予算の画面。「今月の食費はあとどれだけ使えるか」「旅行の予算に収まりそうか」を
  * 見にくる場面をなぞる。
  *
- * 台帳には枠を `until:` 付きの見込みとして書く。実績はその枠を食い、食い残しが
- * 予測になる。今日は 9/20 に固定する (経過割合が動くと読めないため)。
+ * 台帳には予算枠を `until:` 付きの見込みとして書く。実績をその予算枠から
+ * 差し引き、使い残しを実績に足したものが予測になる。今日は 9/20 に固定する
+ * (経過割合が動くと読めないため)。
  */
 
 const LEDGER: FileMap = {
@@ -70,8 +71,8 @@ async function openBudget(files: FileMap = LEDGER, route = "/budget") {
 afterEach(() => vi.useRealTimers());
 
 /**
- * 並んでいる枠を「勘定科目 | 月 | 週 | 日」で読み取る。各桁は上段の
- * 「消化額 / 予算額」で、枠の範囲に重ならない桁は「–」。
+ * 並んでいる予算枠を「勘定科目 | 月 | 週 | 日」で読み取る。各桁は上段の
+ * 「消化額 / 予算額」で、予算枠の範囲に重ならない桁は「–」。
  */
 async function listedFrames(): Promise<string[]> {
   // 見出しの「月」「日」は他にも出るので、一覧の頭で待つ
@@ -90,7 +91,7 @@ async function listedFrames(): Promise<string[]> {
   );
 }
 
-/** その枠の、月・週・日の桁。 */
+/** その予算枠の、月・週・日の桁。 */
 function unitsOf(account: string): Element[] {
   const row = [...document.querySelectorAll(".budget-row")].find(
     (each) => each.querySelector(".cell-main a")?.textContent === account,
@@ -100,11 +101,11 @@ function unitsOf(account: string): Element[] {
 }
 
 describe("予算", () => {
-  it("一つの枠が一行に、月・週・日の消化額と予算額で並ぶ", async () => {
+  it("一つの予算枠が一行に、月・週・日の消化額と予算額で並ぶ", async () => {
     await openBudget();
 
     // 今日は 9/20 (日曜)。食費は 9/19 までに 36,000 使い、残り 24,000
-    //   月: 月の頭の時点では使っていないので、枠そのもの
+    //   月: 月の頭の時点では使っていないので、予算枠そのもの
     //   週: 週の頭 (9/14) の時点の残り 24,000 を 17 日で割り、7 日分
     //   日: 24,000 を今日から月末までの 11 日で割る
     // 9/25 からの旅行は、今日にも今週にも重ならない
@@ -114,7 +115,7 @@ describe("予算", () => {
       "Expenses:Trip:Transport | 0 / 20000 | – | –",
     ]);
 
-    // 期間は桁を立てず、勘定科目の下に添える
+    // 期間は専用の桁を設けず、勘定科目の下に添える
     expect(document.querySelector(".budget-period")?.textContent).toBe(
       "2026-09-01 – 2026-09-30",
     );
@@ -128,7 +129,7 @@ describe("予算", () => {
     expect(frames.some((frame) => frame.includes("Expenses:Rent"))).toBe(false);
   });
 
-  it("負で立つものは枠として並ばない", async () => {
+  it("負の額のものは予算枠として並ばない", async () => {
     const moved: FileMap = {
       "main.beancount": `${LEDGER["main.beancount"]}
 2026-09-25 # "箱根 追加の交通費"
@@ -139,11 +140,11 @@ describe("予算", () => {
     };
     await openBudget(moved);
 
-    // 金の出どころ (銀行・プラグ勘定) も、付け替えで減った親も枠ではない
+    // 金の出どころ (銀行・プラグ勘定) も、付け替えで減った親も予算枠ではない
     const frames = await listedFrames();
     expect(frames.join()).not.toContain("Assets:Bank:Yucho");
     expect(frames.join()).not.toContain("Equity:Budget");
-    // 旅行の親は 30,000 から 25,000 に減っただけで、枠としては残る
+    // 旅行の親は 30,000 から 25,000 に減っただけで、予算枠としては残る
     expect(frames).toContain("Expenses:Trip | 0 / 25000 | – | –");
   });
 
@@ -193,7 +194,7 @@ describe("予算", () => {
     );
   });
 
-  it("終わった枠は、押したときだけ並ぶ", async () => {
+  it("終わった予算枠は、押したときだけ並ぶ", async () => {
     const past: FileMap = {
       "main.beancount": `${LEDGER["main.beancount"]}
 2026-08-10 # "夏の旅行"
@@ -213,13 +214,13 @@ describe("予算", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "完了した予算を含める" }));
 
-    // 終わった枠は今日にも今週にも今月にも重ならないので、桁は空く
+    // 終わった予算枠は今日にも今週にも今月にも重ならないので、桁は空く
     const after = await listedFrames();
     expect(after[0]).toBe("Expenses:Trip | – | – | –");
     expect(after).toHaveLength(4);
   });
 
-  it("枠が一件も無ければ、書き方の見本を出す", async () => {
+  it("予算枠が一件も無ければ、書き方の見本を出す", async () => {
     const plain: FileMap = {
       "main.beancount": `option "operating_currency" "JPY"
 

@@ -555,7 +555,7 @@ body {
   cursor: pointer;
 }
 
-/* 出している種別は、押されているものとして色で立てる */
+/* 出している種別は、押されているものとして色で強調する */
 .toggle[aria-pressed="true"] {
   border-color: var(--toggle-on);
   background: var(--toggle-on);
@@ -1392,7 +1392,7 @@ button.row-rest {
   font-weight: 400;
 }
 
-/* 押せるときは、押されているトグルと同じ青で立てる */
+/* 押せるときは、押されているトグルと同じ青で強調する */
 .editor-bar button {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--toggle-on);
@@ -2344,7 +2344,7 @@ button.row-rest {
   color: color-mix(in srgb, var(--fg) 65%, var(--bg));
 }
 
-/* 計算書の締めの一行。ツリーと同じ桁組みのまま、二重線で区切って立てる */
+/* 計算書の締めの一行。ツリーと同じ桁組みのまま、二重線で区切って強調する */
 .statement-net {
   margin-top: 0.5rem;
   /* 上の表と桁の位置をそろえる */
@@ -2646,7 +2646,7 @@ button.row-rest {
   color: var(--error);
 }
 
-/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で立てる */
+/* 保存はこの窓の主たる行き先。記入の画面の保存と同じ色で強調する */
 .entry-source footer button.primary {
   border-color: var(--toggle-on);
   background: var(--toggle-on);
@@ -2657,7 +2657,7 @@ button.row-rest {
   border-color: var(--toggle-on);
 }
 
-/* 書きかけが無いあいだは押せない。色も立てず、他のボタンと同じ地に置く */
+/* 書きかけが無いあいだは押せない。色でも強調せず、他のボタンと同じ地に置く */
 .entry-source footer button.primary:disabled {
   border-color: var(--line);
   background: color-mix(in srgb, var(--fg) 8%, var(--bg));
@@ -3039,8 +3039,8 @@ button.row-rest {
 }
 
 /*
- * 予算の一覧。一つの枠を一行にして、桁は 勘定科目・月・週・日。期間は桁を
- * 立てず、勘定科目の下に添える。桁にすると、枠の名前と数字の両方が入らない。
+ * 予算の一覧。一つの予算枠を一行にして、桁は 勘定科目・月・週・日。期間は専用の
+ * 桁を設けず、勘定科目の下に添える。桁にすると、予算枠の名前と数字の両方が入らない。
  */
 .budget {
   --col-unit: 7rem;
@@ -3181,7 +3181,7 @@ button.row-rest {
  * 幅が足りないとき (手のひらの幅や、狭いウィンドウ) は、月・週・日を行の中で
  * 縦に積む。勘定科目の右に、段ごとに「消化額 / 予算額・バー」を並べる。
  * 段どうしで金額とバーの位置が揃うよう、桁は行の格子を借りる (subgrid)。
- * 段の高さは決めておく。枠に重ならない単位の段も、空けたまま高さを取る。
+ * 段の高さは決めておく。予算枠に重ならない単位の段も、空けたまま高さを取る。
  * 上の段が主で、下の段 (週・日) は字を小さくもする。
  * 測るのは画面ではなく一覧の幅なので、コンテナクエリで切り替える。
  */

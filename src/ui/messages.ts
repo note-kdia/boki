@@ -63,7 +63,7 @@ const en = {
     },
     account: "Account",
     /**
-     * 予算の枠の、期間の終わり。摘要の右にタグと並べて出す。
+     * 予算枠の、期間の終わり。摘要の右にタグと並べて出す。
      *
      * 台帳に書いた綴りをそのまま出す。言い換えると、どのメタデータのことか
      * 分からなくなる。
@@ -128,14 +128,14 @@ const en = {
     forecast: "Forecast",
   },
   budget: {
-    /** 枠の一覧に出す桁の名前。今日・今週・今月の単位で並べる。 */
+    /** 予算枠の一覧に出す桁の名前。今日・今週・今月の単位で並べる。 */
     columns: {
       account: "Account",
       day: "Day",
       week: "Week",
       month: "Month",
     },
-    /** 終わった枠も並べる。既定は今日を含む枠とこれからの枠だけ。 */
+    /** 終わった予算枠も並べる。既定は今日を含む予算枠とこれからの予算枠だけ。 */
     showPast: "Include completed budgets",
     /** 日のバーの読み上げ。塗りが消化額、全体が予算額。 */
     unitPace: (spent: string, budget: string) =>

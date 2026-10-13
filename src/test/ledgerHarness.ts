@@ -12,7 +12,7 @@ import { openLedgerCache } from "../storage/ledgerCache";
 /**
  * 画面のテストから台帳一式を用意する。
  *
- * 実 Worker は立てず、worker の中身を transport で直結する。保存領域は
+ * 実 Worker は起動せず、worker の中身を transport で直結する。保存領域は
  * fake-indexeddb の本物を使い、テストごとに別の名前で開く。
  */
 
