@@ -16,12 +16,11 @@ import { SAMPLE_ENTRY_POINT, SAMPLE_LEDGER } from "./sampleLedger";
  * boki が保存するのは beancount のテキストと、どのファイルが入口かだけ。
  * パース結果・残高・集計はここには置かず、常にテキストから作り直す。
  *
- * 置き場所は fs (`fs.ts`)。台帳一式を一つのディレクトリとして持つので、
- * 履歴を git で持てるし、そのディレクトリだけで台帳として完結する。
- * 入口ファイルもディレクトリの中の `boki.json` に書く。
+ * 置き場所は fs (`fs.ts`)。台帳一式を一つのディレクトリとして持ち、入口
+ * ファイルもディレクトリの中の `boki.json` に書く。
  *
- * 書き込みはそのまま履歴の一こまになる (`repository.ts`)。呼ぶ側から見れば
- * ただの保存で、git は履歴を見にいくまで表に出ない。
+ * 書き込みはそのままコミットになる (`repository.ts`)。呼ぶ側から見ればただの
+ * 保存。
  */
 
 export type LedgerFile = {
@@ -64,9 +63,8 @@ export type FileStore = {
   /** `Ledger.fromFiles` にそのまま渡せる形で全ファイルを返す。 */
   readAll(): Promise<FileMap>;
   /**
-   * `note` は履歴に残す言葉。省くと操作から作る。履歴に残る言葉は英語で
-   * 書く。画面の文言ではなく、台帳と一緒に持ち歩く記録なので、表示言語で
-   * 揺れないほうがよい。
+   * `note` はコミットメッセージ。省くと操作から作る。コミットメッセージは
+   * 英語で書く。
    */
   write(path: string, content: string, note?: string): Promise<void>;
   /** 複数ファイルをまとめて書く。インポートと初期投入で使う。 */
@@ -89,8 +87,8 @@ export type FileStoreOptions = {
    */
   openHistory?: (fs: LedgerFs) => Repository;
   /**
-   * 履歴を残せなかったときに呼ばれる。保存そのものは成功しているので、処理は
-   * 続ける。履歴が一つ欠けるより、書いたテキストが消えるほうが損失が大きいため。
+   * 履歴を残せなかったときに呼び出す関数。テキストの保存は成功していることを
+   * 前提に、処理を継続する。
    */
   onHistoryFailure?: (error: unknown) => void;
 };
@@ -138,7 +136,7 @@ function createFileStore(
       if (isNotFound(error)) return {};
       throw error;
     }
-    // 人が直せるファイルなので、壊れていることはある。既定で動かす
+    // 読めなければ既定の設定で動かす
     try {
       const parsed: unknown = JSON.parse(text);
       return typeof parsed === "object" && parsed !== null
@@ -224,7 +222,7 @@ function createFileStore(
       try {
         await files.unlink(`/${path}`);
       } catch (error) {
-        // 消したいものが無いのは、消えている状態に変わりないので通す
+        // 消す対象が無くても成功として通す
         if (!isNotFound(error)) throw error;
       }
       await record(note ?? `delete ${path}`);
@@ -267,9 +265,8 @@ async function readFile(
 /**
  * 台帳を成すファイルのパスを、ディレクトリを辿って集める。
  *
- * 台帳の拡張子のものだけを拾う。`.git` や `boki.json`、将来ディレクトリに
- * 置かれる README のようなものを、台帳のテキストとして rustledger に
- * 渡さないため。
+ * 台帳の拡張子のものだけを拾い、`.git` や `boki.json`、README のようなものは
+ * 拾わない。
  */
 async function ledgerPaths(
   files: LedgerFs["promises"],
@@ -292,9 +289,8 @@ async function ledgerPaths(
 /**
  * そのディレクトリの下にあるファイルのパスを、拡張子で選ばずに集める。
  *
- * `ledgerPaths` と分けてあるのは、見たいものが違うため。あちらは台帳を成す
- * テキストで、こちらは台帳ディレクトリに置いた付属ファイル (明細の CSV) を
- * そのまま並べる。
+ * `ledgerPaths` が台帳を成すテキストを集めるのに対し、こちらは台帳ディレクトリに
+ * 置いた付属ファイル (明細の CSV) をそのまま並べる。
  */
 async function anyPaths(
   files: LedgerFs["promises"],
@@ -341,8 +337,8 @@ async function makeParents(
 /**
  * fs に移る前の保存領域 (IndexedDB の `files` store) から一度だけ移す。
  *
- * 移し終えたら元は消す。台帳のテキストが二箇所にある状態を残さないため。
- * 途中で止まっても、fs に何か入っていれば移送済みとみなして触らない。
+ * 移し終えたら元は消す。途中で止まっても、fs に何か入っていれば移送済みと
+ * みなして触らない。
  */
 async function migrateFromDatabase(
   store: FileStore,
@@ -425,9 +421,7 @@ export async function adoptEntryPoint(
 /**
  * サンプル家計簿を入れる。
  *
- * 台帳が一つしか無かったころは「手つかずなら入れ替える」という判定をしていたが、
- * 台帳を複数持てるようになったので、サンプルもただの台帳の一つになった。空の
- * 台帳に入れるだけで、要らなければ台帳ごと消せる。
+ * サンプルも台帳の一つとして、空の台帳に入れる。要らなければ台帳ごと消せる。
  */
 export async function installSampleLedger(store: FileStore): Promise<void> {
   await store.replaceAll(SAMPLE_LEDGER, "add the sample ledger");

@@ -49,7 +49,7 @@ export function collectSuggestions(
 
   return {
     accounts: sorted(accounts),
-    // 運用通貨は打つ回数がいちばん多いので先に出す
+    // 運用通貨を先に出す
     currencies: [
       ...(options?.operating_currencies ?? []),
       ...sorted(currencies).filter(

@@ -13,14 +13,13 @@ import {
 /**
  * 台帳ディレクトリの `imports.json` を読み書きする。
  *
- * 台帳のテキストではないので `save` (組み直し) は通らず、付属ファイルの口
- * (`sidecar`) を使う。書けば履歴には残るので、ルールを足したことも git で
- * 追える。
+ * 台帳のテキストではないので、`save` (組み直し) ではなく、付属ファイルを
+ * 読み書きする `sidecar` を使う。書くとコミットされる。
  */
 
 export type ImportSettingsState = {
   settings: ImportSettings;
-  /** 読めずに捨てたもの。設定を直してもらうために画面に出す。 */
+  /** 読めずに捨てた設定。画面に出す。 */
   ignored: IgnoredEntry[];
   /** まだ読んでいる途中。 */
   loading: boolean;

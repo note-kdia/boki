@@ -17,8 +17,7 @@ import type {
  *
  * 描くのは `snapshot.directives` そのままで、ここでは表示と絞り込みに必要な
  * 分だけを取り出す。集計はしない (残高や合計は BQL に寄せる)。
- * transaction 以外の directive も同じ時系列に混ぜる。open や balance が
- * 仕訳の間に見えることが、beancount の台帳を読むうえでの手掛かりになるため。
+ * transaction 以外の directive も同じ時系列に混ぜる。
  */
 
 export type JournalEntry = {
@@ -112,16 +111,14 @@ export type JournalCriteria = {
 };
 
 /**
- * directive を仕訳帳の行に均し、新しいものが上に来るように向きを反転する。
- * 家計簿で真っ先に見たいのは直近の出入りだから。
+ * directive を仕訳帳の行に直し、新しいものが上に来るように向きを反転する関数。
  *
- * 並べ替えはしない。並びを決めるのは rustledger で、`Ledger.fromFiles` は
- * 日付順に並べたものを返す。それはパースエラーのある台帳でも変わらない
- * (include をまたいでも日付順になることを @rustledger/wasm 0.22.0 で確かめた)。
- * ここで並べ直すと順序を決める場所が二つになるので、向きを返すだけにする。
- * 仕訳帳の並びが崩れたら、原因はこの関数ではなく台帳の組み立て側にある。
+ * `Ledger.fromFiles` が日付順に並べたものを返す (パースエラーのある台帳でも、
+ * include をまたいでも。@rustledger/wasm 0.22.0 で確かめた) ことを前提に、
+ * 並べ替えはせず、向きを反転するだけにする。仕訳帳の並びが崩れたら、原因は
+ * この関数ではなく台帳の組み立て側にある。
  *
- * boki 自身の設定 (boki-option) は台帳の記録ではなくアプリの設定なので外す。
+ * アプリの設定である boki 自身の設定 (boki-option) は外す。
  *
  * 反転なので、日付が同じ行はその日のなかで台帳に書いた順の逆に並ぶ。beancount は
  * 同日内の順序に意味を与えないので、これは見え方の選択にすぎない。日付の順は
@@ -189,8 +186,7 @@ export type JournalDay = {
  * 並んでいる行を日付でまとめる。並べ替えはしないので、隣り合う同じ日付だけが
  * 一つになる (並びを決めるのは `toJournalEntries` と同じく台帳の側)。
  *
- * 合計に足すのは取引の金額 (損益) だけ。balance の残高や price の値段は
- * 「その日の出入り」ではないので、足すと意味の違う数どうしが混ざる。
+ * 合計に足すのは取引の金額 (損益) だけ。
  */
 export function groupByDay(entries: readonly JournalEntry[]): JournalDay[] {
   const days = entries.reduce<{ date: string; entries: JournalEntry[] }[]>(
@@ -325,8 +321,7 @@ function customValueText(value: TypedValueJson): string {
 /**
  * 取引の損益。支出と収入の posting だけを通貨ごとに足す。
  *
- * 口座間の振替のように支出も収入も動かない取引では空になる。0 と出すと、
- * 損益がゼロなのか対象外なのかが見分けられなくなるため。
+ * 口座間の振替のように支出も収入も動かない取引では、0 ではなく空になる。
  *
  * 符号は beancount のまま。支出が正 (流出)、収入が負 (流入) で、展開した
  * posting と符号が一致する。
@@ -427,7 +422,7 @@ export function filterEntries(
  *
  * 取引は `txn` を切ると flag によらず全部消える。`txn` が入ったままなら、
  * flag ごとのトグル (`*` `!` `#`) で選ぶ。どれにも当たらない flag の取引は、
- * それを切る手立てが無いので出したままにする。
+ * 切るトグルが無いので常に出す。
  */
 function isShownKind(
   entry: JournalEntry,

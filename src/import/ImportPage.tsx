@@ -88,7 +88,10 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const profile = settings.profiles.find((entry) => entry.name === selected);
   const file = session?.file;
 
-  /** 文字コードと区切りはプロファイルが決めるので、選び直すたびに開き直す。 */
+  /**
+   * 明細の表。文字コードと区切りをプロファイルが決めることを前提に、プロファイルを
+   * 選び直すたびに開き直す。
+   */
   const table = useMemo(() => {
     if (file === undefined) return [];
     const encoding = profile?.encoding ?? guessEncoding(file.bytes);
@@ -182,8 +185,9 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
    * 読み方を選び直す。開いている明細は、いまのフォルダに置いたまま、選んだ
    * プロファイルで読み直す。
    *
-   * 明細は描いた時点のものではなく、いま覚えているものを見る。置き終えた置き場所が
-   * 描き直しより先に届くことがあり、古いほうを見ると置いてある明細をもう一度置く。
+   * 明細は描画した時点の値ではなく、いま覚えている最新の値を見る。置き場所の保存
+   * 完了が再描画より先に届くことがあり、古い値を見ると、保存済みの明細をもう一度
+   * 保存してしまう。
    */
   const choose = async (profileName: string, current = currentImport()?.file) => {
     const next: ImportSession = { profileName, file: current };
@@ -197,8 +201,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   };
 
   /**
-   * ルールを一件足す。頭に足すのは、いま足したものが効くようにするため
-   * (当たるのは上から見て最初の一件)。
+   * ルールを一件、先頭に足す関数。ルールは上から見て最初に当たった一件が効く
+   * ことを前提にする。
    */
   const addRule = (rule: ImportRule) =>
     save({ ...settings, rules: [rule, ...settings.rules] }, "add import rule");
@@ -210,8 +214,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     );
 
   /**
-   * プロファイルを消す。ルールは残す。ルールは明細の形ではなく店と科目の
-   * 対応なので、別の明細でも当たる。
+   * プロファイルを消す関数。ルールは残す。
    */
   const removeProfile = async () => {
     if (profile === undefined) return;
@@ -376,7 +379,8 @@ type WrittenEntry = { file: string; before: string; after: string };
 /**
  * 記入フォームから渡ってきた、いま書いた一件。
  *
- * 履歴に残る値なので (リロードでも戻ってくる) 素性を確かめてから使う。
+ * 履歴に残る値 (リロードでも戻ってくる) であることを前提に、形を確かめてから
+ * 使う。
  */
 function writtenFrom(state: unknown): WrittenEntry | undefined {
   if (typeof state !== "object" || state === null) return undefined;
@@ -473,7 +477,7 @@ function Rows({
   onAddRule: (rule: ImportRule) => Promise<void>;
   m: Messages;
 }) {
-  // 隠すのは実績と重なった行だけ。見込みと重なった行は、実績をこれから書く
+  // 隠すのは実績と重なった行だけ。見込みと重なった行は、実績をこれから書く行として残す
   const shown = hideImported
     ? rows.filter((row) => row.match === undefined || isForecast(row.match))
     : rows;
@@ -524,7 +528,7 @@ function Rows({
                 )}
               </td>
               <td className="cell-number">{row.key?.number ?? ""}</td>
-              {/* 一枚の明細が複数の口座を混ぜるので、その行がどこへ入るかを出す */}
+              {/* 一枚の明細が複数の口座を混ぜることを前提に、その行が入る口座を出す */}
               <td>{row.key?.account ?? ""}</td>
               <td>{row.draft?.postings[1].account ?? ""}</td>
               <td className="import-actions">
@@ -994,8 +998,7 @@ function ProfileForm({
   const [accounts, setAccounts] = useState<AccountMapping[]>(profile?.accounts ?? []);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
-  // 見本は、いま選んでいる文字コードで開き直す。取り違えていれば字が化けるので、
-  // 選び直したその場で直るようにする
+  // 見本は、いま選んでいる文字コードで開き直す
   const table = useMemo(
     () => parseCsv(decodeCsv(bytes, encoding), profile?.delimiter ?? ","),
     [bytes, encoding, profile],
@@ -1011,7 +1014,7 @@ function ProfileForm({
    *
    * その列に出てくる値を多い順に並べて、口座を選ぶだけにする。値は打てるので、
    * カード番号のように揺れる末尾はその場で削れる。口座を選んでいない値は、
-   * 保存のときに落ちる (何も決めない振り分けは要らない)。
+   * 保存のときに落ちる。
    */
   const startAccounts = (column: number) =>
     setAccounts((current) => {
@@ -1267,8 +1270,8 @@ function buildProfile(
     ...DEFAULT_PROFILE,
     name: name.trim(),
     account,
-    // 値か口座の決まっていない振り分けは、当たっても何も決まらないので落とす。
-    // 列が無ければ振り分けそのものが効かない
+    // 値か口座の決まっていない振り分けは落とす。列が無ければ振り分けそのものが
+    // 効かない
     accounts:
       accountColumn === undefined
         ? []
@@ -1332,10 +1335,10 @@ function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | und
 }
 
 /**
- * その列に出てくる値を、多い順に。
+ * その列に出てくる値を、多い順に返す関数。
  *
- * 口座を決める列は取引方法や決済手段なので、種類は数個しかない。念のため数を
- * 切るが、切られたぶんは人が手で足せる。
+ * 口座を決める列が取引方法や決済手段で、値の種類が数個であることを前提に、
+ * 返す数を切る。切られた値は利用者が手で足せる。
  */
 function columnValues(
   table: readonly string[][],

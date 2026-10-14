@@ -84,9 +84,10 @@ export function LedgerProvider({
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [tracking, setTracking] = useState<GitStatus["tracking"]>(undefined);
-  // 相手とやり取りしている最中か。上のバーの印を回すためだけに配る
+  // リモートとやり取りしている最中か。上のバーの印を回すのに使う
   const [syncing, setSyncing] = useState(false);
-  // 走っているやり取りの数。重なることがあるので、数えてから下ろす
+  // 進行中のやり取りの数。やり取りが重なることを前提に、数が 0 になってから
+  // `syncing` を下ろす
   const remoteWork = useRef(0);
   // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
   const [remote, rememberRemote] = useState<string | undefined>(undefined);
@@ -120,8 +121,8 @@ export function LedgerProvider({
    */
   const sidecar = useMemo<LedgerContextValue["sidecar"]>(() => {
     /**
-     * 台帳を開く前に付属ファイルは触れない。まだ何も書いていない状態と同じには
-     * 扱わない (書いてあるものを空と見て上書きしないため)。
+     * 開いている台帳の付属ファイルの読み書き口を返す関数。台帳を開く前に呼ぶと、
+     * まだ何も書いていない状態とは区別して、例外にする。
      */
     const opened = () => {
       const io = sideFiles.current;
@@ -228,8 +229,8 @@ export function LedgerProvider({
       };
 
       /**
-       * 左の柱に出す進み遅れを読み直す。見せるためだけのものなので、読めなく
-       * ても止めない (台帳そのものの誤りは、git の画面が知らせる)。
+       * 左の柱に出す進み遅れを読み直す関数。読めなくても処理は続ける (台帳
+       * そのものの誤りは、git の画面が知らせる)。
        */
       const countAgain = () => {
         files.history
@@ -240,8 +241,8 @@ export function LedgerProvider({
           .catch((error: unknown) => console.error(error));
       };
 
-      // 履歴が伸びたら数え直す。保存も、画面の Commit も、取り込みの締めくくり
-      // も同じ一本を通るので、書いた場所ごとに数え直しを足さなくて済む
+      // 保存も、画面の Commit も、取り込みの締めくくりも同じ経路を通ることを
+      // 前提に、履歴が伸びたらここで数え直す
       unlisten = files.history.onCommitted(countAgain);
 
       // 働く木が動いたら、そのテキストで組み直す
@@ -256,8 +257,8 @@ export function LedgerProvider({
         log: () => files.history.log(),
         restore: async (oid) => {
           const at = await files.history.readLedger(oid);
-          // 戻すのは台帳のテキストだけ。入口ファイルの設定 (boki.json) は今の
-          // ままにする。読み込み時に決めたものなので、ここで変えても効かない
+          // 入口ファイルの設定 (boki.json) が読み込み時に決まることを前提に、
+          // 戻すのは台帳のテキストだけにし、boki.json は今のままにする
           const text = Object.fromEntries(
             Object.entries(at).filter(([path]) => isLedgerFile(path)),
           );

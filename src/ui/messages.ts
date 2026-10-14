@@ -87,7 +87,7 @@ const en = {
     add: "Add",
     /** 日付の桁のボタン。押すと台帳の該当箇所が出る。 */
     openEntry: (date: string) => `Open the ${date} entry in the ledger`,
-    /** 開いた箇所の名前。ファイルと行なので、訳さず綴りのまま出す。 */
+    /** 開いた箇所の名前。ファイルと行を、訳さず綴りのまま出す。 */
     entryAt: (file: string, from: number, to: number) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
     /** その名前に添える見出し。beancount の綴りのままにして訳さない。 */
@@ -224,12 +224,11 @@ const en = {
     save: "Save",
     saving: "Saving…",
     /**
-     * 保存しても欄を空けずに残し、日付から打ち直せるようにする。同じような
-     * 記入を続けて打つときのためのもの。
+     * 保存しても欄を空けずに残し、日付から打ち直せるようにする。
      */
     keep: "Keep the fields",
     savedTo: (file: string) => `Saved to ${file}.`,
-    /** 保存したものと重なる記入が台帳にあった。誤りではないので知らせるだけ。 */
+    /** 保存したものと重なる記入が台帳にあった。誤りではなく、知らせるだけ。 */
     duplicateFound: (count: number) =>
       count === 1
         ? "An entry like this was already in the ledger."

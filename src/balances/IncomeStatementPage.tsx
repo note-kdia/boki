@@ -21,8 +21,7 @@ import { useStatementRows } from "./useStatementRows";
  * 損益計算書。その期間にいくら入って、いくら出ていったか。
  *
  * 時点ではなく期間なので、欄は `from` と `to`。どちらも既定では空にして、
- * 台帳の全部を見せる。こちらが今月などを決め打ちにすると、それ以外の期間を
- * 見にきた人が、まず条件を消すところから始めることになる。
+ * 台帳の全部を見せる。
  *
  * 期間は URL に置き、前回のものを覚えておく (`useRememberedParams`)。他の画面へ
  * 行って戻っても、見ていた期間のままになる。
@@ -34,7 +33,7 @@ import { useStatementRows } from "./useStatementRows";
  * 出ていくのは残りの 2 万で、予測は 4 万ではなく 3 万。
  *
  * 予測を含めたときは、メイン通貨の桁を 実績 と 予測 (実績 + 使い残し) に分けて
- * 並べる。いくら済んでいて、いくら見込んでいるのかを同じ行で読めるようにするため。
+ * 並べる。
  */
 
 /** 前回の期間。URL のクエリ文字列をそのまま覚える。 */
@@ -63,7 +62,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
 
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
-  // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
+  // 見込みを数字に入れるか。期間と同じく URL のクエリに置く
   const includeForecast = params.get("forecast") === "1";
   // 実績はいつも実績だけ。予測はそこに使い残しを足して作る
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
@@ -122,7 +121,7 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     setParams(next);
   };
 
-  // 期間を空にすると台帳の全部が出る。予測を含めるかどうかは期間の話ではないので残す
+  // 期間を空にして台帳の全部を出す。予測を含めるかどうか (`forecast`) は残す
   const clearPeriod = () => {
     const next = new URLSearchParams(params);
     next.delete("from");

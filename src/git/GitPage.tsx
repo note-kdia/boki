@@ -18,9 +18,8 @@ import { fetched, pulled, pushed } from "./outcomes";
  * 競合・変更・ログを上から順に置く。
  *
  * 上のバー (`SyncBar`) は「取り込んでから送る」を一つのボタンにしているが、
- * こちらには fetch・pull・push を一つずつ置く。git の操作をそのままの単位で
- * 出す画面なので、片方だけしたいとき (送らずに取り込む、競合を直してから送る)
- * はここで押す。
+ * こちらには fetch・pull・push を一つずつ置き、片方だけの操作 (送らずに取り込む、
+ * 競合を直してから送る) はこの画面で行う。
  *
  * git の用語をそのまま出す。ログの行はコミットで、頭には短い oid が付き、
  * 先頭は HEAD。保存がそのままコミットになるので、通常は競合と変更の節が
@@ -43,9 +42,8 @@ export function GitPage() {
   const [result, setResult] = useState<string | undefined>(undefined);
 
   /**
-   * この画面がまだ出ているか。git の操作は遅く、返ってくる前に画面を離れて
-   * いることがある。離れたあとに state を書きに行っても書く先が無いので、
-   * 遅れて届いた結果は捨てる。
+   * この画面がまだ表示されているかを表す ref。git の操作の結果が、画面を離れた
+   * あとに届いたら、その結果は捨てる。
    */
   const onScreen = useRef(true);
   useEffect(() => {

@@ -12,8 +12,7 @@ import { useStatementRows } from "./useStatementRows";
  * 貸借対照表。その日の時点で、何をどれだけ持っていて、どれだけ借りているか。
  *
  * 期間ではなく時点なので、欄は `to` だけ。数字は台帳の最初からその日までの
- * 累計になる。`to` が無ければ、開いた日の今日を時点にする。まず見たいのは今の
- * 残高で、こちらが月末などを決め打ちにすると、書いたばかりの記録が消えて見える。
+ * 累計になる。`to` が無ければ、開いた日の今日を時点にする。
  *
  * 時点は URL に置き、前回のものを覚えておく (`useRememberedParams`)。他の画面へ
  * 行って戻っても、見ていた時点のままになる。「今日」は日付ではなく `to` を
@@ -52,7 +51,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const chosen = params.get("to") ?? "";
   // 選んでいなければ今日。描くたびに読むので、開いた日の今日になる
   const to = chosen === "" ? isoDate(new Date()) : chosen;
-  // 見込みを数字に入れるか。閲覧者の都合なので台帳には書かず、期間と同じ入れ物に置く
+  // 見込みを数字に入れるか。時点と同じく URL のクエリに置く
   const includeForecast = params.get("forecast") === "1";
   const { rows, errors, failure } = useStatementRows(ledger.snapshot, {
     to,
@@ -113,7 +112,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
             sections={statement.sections}
             mainCurrency={mainCurrency}
             separator={options.thousandsSeparator}
-            // 残高は累計なので、明細も期間で切らずにその日までを見せる
+            // 残高が累計であることに合わせ、明細も台帳の最初からその日までを見せる
             journalLink={(account) =>
               `/journal?account=${encodeURIComponent(account)}&to=${to}`
             }

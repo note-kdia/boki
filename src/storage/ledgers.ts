@@ -8,7 +8,7 @@ import { requestResult, transactionDone } from "./idb";
  * 「いまどれを開いているか」だけ。
  *
  * これは clone や書き出しで台帳と一緒に持ち出す情報ではなく、この端末だけの記録
- * なので、`boki.json` ではなく台帳の外の別のデータベースに置く。
+ * として、`boki.json` ではなく台帳の外の別のデータベースに置く。
  */
 
 export type LedgerEntry = {
@@ -128,7 +128,7 @@ export async function openLedgerRegistry(): Promise<LedgerRegistry> {
 /**
  * リモートの URL から、一覧に出す仮の名前を作る。
  *
- * 開いて題名が分かれば、その題名で覚え直される (`rename`)。それまでの繋ぎ。
+ * 開いて題名が分かれば、その題名で覚え直される (`rename`)。それまでの仮の名前。
  */
 export function nameFromUrl(url: string): string {
   const path = url.replace(/\/+$/, "").split("/");
@@ -165,13 +165,13 @@ function openRegistry(): Promise<IDBDatabase> {
   });
 }
 
-/** 消す。開いたままの繋ぎがあれば、閉じたときに消えるので待たない。 */
+/** データベースを消す関数。開いたままの接続があっても待たない。 */
 function deleteDatabase(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
-    // 開いたままの繋ぎがあると待たされる。消す要求は残るので、閉じたときか
-    // 次に開いたときに消える。ここで待ち続けても仕方がないので先へ進む
+    // 開いたままの接続があっても、消す要求は残り、接続を閉じたときか次に
+    // 開いたときに消えることを前提に、待たずに先へ進む
     request.onblocked = () => resolve();
     request.onerror = () =>
       reject(

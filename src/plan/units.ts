@@ -7,7 +7,6 @@ import { dayCount, elapsedRatio, overlap } from "./days";
 /**
  * 予算枠を、日・週・月の単位で読む。
  *
- * 期間ぜんぶの消費率だけでは、今日・今週・今月にいくらまで使えるのかが読めない。
  * 予算枠の範囲を今日・今週・今月で切り、それぞれに予算額と消化額を求める。
  *
  * 予算額は、区間の頭の時点の残額を配り直したもの。
@@ -115,7 +114,7 @@ export type UnitMeasure = {
   budget: string;
   /** 区間の頭から今日までの実績。 */
   spent: string;
-  /** 消化額 / 予算額。予算額が 0 なら undefined (割れないので比を出さない)。 */
+  /** 消化額 / 予算額。予算額が 0 なら undefined。 */
   ratio?: number;
   /**
    * 区間のうち、今日までが占める割合。日の区間では経過を比べないので持たない。
@@ -182,7 +181,7 @@ function paceOf(
   return "under";
 }
 
-/** 台帳の日付は暦の日付なので、時差で日がずれないよう UTC で数える。 */
+/** 台帳の日付が暦の日付であることを前提に、時差で日がずれないよう UTC で数える。 */
 function dayOfWeek(text: string): number {
   return new Date(`${text}T00:00:00Z`).getUTCDay();
 }

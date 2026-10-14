@@ -16,19 +16,18 @@ import type { SimpleState } from "./simpleDraft";
  * 込み画面からの一行) をフォームに渡し、書けたあとの行き先を決めるだけにする。
  *
  * どちらで始めるかは URL が決める (`?form=simple` / `?form=full`)。指していない
- * ときだけ画面の広さで決め、柱が畳まれる狭さなら簡易から始める。判定が外れても
- * 種別の右肩のリンクで行き来できるし、URL を人に渡したときはその通りに開く。
+ * ときだけ画面の広さで決め、柱が畳まれる狭さなら簡易から始める。簡易と詳細は、
+ * 種別の右肩のリンクで行き来できる。
  *
- * 簡易の段 (金額 → 詳細選択 → 勘定科目を選ぶ) も URL に持つ
- * (`?step=details`、`?step=account`、`?step=funding`)。端末の戻る操作で一つ前の
- * 段に戻れるようにするため。
+ * 簡易の段 (金額 → 詳細選択 → 勘定科目を選ぶ) も URL に持ち
+ * (`?step=details`、`?step=account`、`?step=funding`)、端末の戻る操作で一つ前の
+ * 段に戻れるようにする。
  *
- * 打ちかけの値は URL に載せない。共有しても意味が無いうえ、打つたびに履歴が
- * 積もる。値はフォームが持ったままで、段を移っても同じ部品が出続ける。簡易から
- * 詳細へ移るときだけ、draft にしてこの画面が預かる。
+ * 打ちかけの値は URL に載せず、フォームが持つ。段を移っても同じ部品が出続ける。
+ * 簡易から詳細へ移るときだけ、打ちかけの値を draft にしてこの画面が預かる。
  *
- * 複製や取り込みから来たときは、いつも詳細で開く。渡ってくる記入 (明細が三つ、
- * 残高の宣言) は簡易では表せないため。
+ * 渡ってくる記入 (明細が三つ、残高の宣言) が簡易では表せないことを前提に、
+ * 複製や取り込みから来たときは、いつも詳細で開く。
  */
 
 export function EntryFormPage() {
@@ -63,20 +62,19 @@ export function EntryFormPage() {
         step={stepOf(params.get("step"))}
         onStep={(step, { replace = false } = {}) => {
           const next = new URLSearchParams(params);
-          // 金額の段は入口なので、印を付けない (`/new` がその段)
+          // 金額の段は入口で、URL に段の印を付けない (`/new` がその段)
           if (step === "amount") next.delete("step");
           else next.set("step", step);
           setParams(next, { replace });
         }}
         onDetailed={(draft) => {
           setCarried(draft);
-          // 履歴は置き換える。簡易と詳細はリンクで行き来できるため
+          // 履歴は置き換える
           setParams({ form: "full" }, { replace: true });
         }}
         /*
-         * 記入をやめたら仕訳帳へ。段を移るたびに履歴が積もるので、一つ戻る
-         * (`navigate(-1)`) では記入の画面の中で行き来するだけになる。書いた
-         * ものは仕訳帳に出るので、やめたときの行き先もそこにする。
+         * 段を移るたびに履歴が積もることを前提に、記入をやめたら一つ戻る
+         * (`navigate(-1)`) のではなく仕訳帳へ移る。
          */
         onClose={() => navigate("/journal")}
       />
@@ -96,9 +94,8 @@ export function EntryFormPage() {
         setParams({ form: "simple" }, { replace: true });
       }}
       onSaved={(saved) => {
-        // 取り込みから来た一件は、保存したら取り込み画面へ戻る。利用者が次に
-        // 記入するのは明細の次の行のため。取り込み画面で取り消せるよう、保存した
-        // もの (`saved`) を渡す
+        // 取り込みから来た一件は、保存したら取り込み画面へ戻る。取り消しに使う
+        // 保存結果 (`saved`) も渡す
         if (fromImport === undefined) return;
         navigate("/import", { state: { saved } });
       }}
@@ -121,9 +118,8 @@ function stepOf(written: string | null): SimpleStep {
 /**
  * 取り込み画面から渡ってきた、明細一行分の記入。
  *
- * 渡すのはこちらの画面同士だが、履歴に残る値なので (リロードでも戻ってくる)
- * 素性を確かめてから使う。確かめるのは形だけで、中身の正しさは
- * `validateDraft` がいつもどおり見る。
+ * 渡すのはこちらの画面同士だが、履歴に残る値 (リロードでも戻ってくる) である
+ * ことを前提に、形を確かめてから使う。中身の正しさは `validateDraft` が確かめる。
  */
 function carriedDraft(state: unknown): TransactionDraft | BalanceDraft | undefined {
   if (typeof state !== "object" || state === null) return undefined;
@@ -155,8 +151,8 @@ function carriedFile(state: unknown): string | undefined {
 /**
  * 仕訳帳の窓から渡ってきた、複製したい directive。
  *
- * 渡すのはこちらの画面同士なので形は分かっているが、履歴に残る値なので
- * (リロードでも戻ってくる) 素性を確かめてから使う。
+ * 渡すのはこちらの画面同士だが、履歴に残る値 (リロードでも戻ってくる) である
+ * ことを前提に、形を確かめてから使う。
  */
 function duplicated(state: unknown): DirectiveJson | undefined {
   if (typeof state !== "object" || state === null) return undefined;

@@ -42,7 +42,7 @@ export function OptionsPage() {
 
   const { options: ledgerOptions, entryPoint } = state.snapshot;
 
-  /** 台帳を消す。テキストも履歴も一緒に消えるので、必ず確かめる。 */
+  /** 台帳を消す関数。消す前に必ず利用者に確かめる。 */
   const remove = ({ id, name }: { id: string; name: string }) => {
     if (!window.confirm(m.options.confirmRemove(name))) return;
     setFailure(undefined);

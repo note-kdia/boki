@@ -6,10 +6,10 @@ import { isNotFound, type LedgerFs } from "./fs";
 /**
  * 台帳の git。
  *
- * git に触るのはここだけ。isomorphic-git は保存のときにだけ要るので、動的
- * import で取り込む (初期表示のバンドルに入れないため)。
+ * git に触るのはここだけ。isomorphic-git が保存のときにだけ要ることを前提に、
+ * 動的 import で取り込む。
  *
- * 口は git の操作をそのままの単位で並べる (stage・commit・fetch・merge・
+ * API は git の操作をそのままの単位で並べる (stage・commit・fetch・merge・
  * push・pull)。それを束ねた boki の振る舞い — 保存したら stage して commit
  * する — は、一段上の `fileStore.ts` が持つ。
  *
@@ -62,8 +62,8 @@ export type GitStatus = {
 };
 
 /**
- * 送った結果。届かなかったことも弾かれたことも普通に起きるので、例外ではなく
- * 値で返す。文言を作るのは画面の側。
+ * 送った結果。届かなかったことも弾かれたことも、例外ではなく値で返す。文言を
+ * 作るのは画面の側。
  */
 export type PushOutcome =
   /** 送り先が受け取った。相手が既に持っていたときもここに来る。 */
@@ -136,12 +136,11 @@ export type Repository = {
    */
   commit(message: string): Promise<string | undefined>;
   /**
-   * コミットができたら呼ばれる。返るのは聞くのをやめる手。
+   * コミットができたら呼び出す関数を登録する関数。返り値は登録を解除する関数。
    *
-   * 履歴が伸びたことは、保存 (`fileStore`) からも画面の Commit からも取り込み
-   * からも起きる。どこから起きたかは聞く側の関心ではないので、起きたことだけ
-   * をここから配る。聞いた側が何をするか (進み遅れを数え直す、送る) は上の層
-   * が決める。この口から先へは呼び返さない。
+   * 保存 (`fileStore`)・画面の Commit・取り込みのどれでコミットができても、
+   * ここから知らせる。知らせを受けた側が何をするか (進み遅れを数え直す、送る)
+   * は上の層が決め、この関数から上の層を呼び返すことはしない。
    */
   onCommitted(listener: (oid: string) => void): () => void;
   /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
@@ -191,8 +190,8 @@ const CONFLICT_MARKER = "<<<<<<<";
 
 export type RepositoryOptions = {
   /**
-   * HTTP の口。既定はブラウザの fetch を使うもので、送るときにだけ読み込む。
-   * テストからは、届かない口や偽の送り先を差し込む。
+   * HTTP クライアント。既定はブラウザの fetch を使うもので、送るときにだけ
+   * 読み込む。テストからは、届かないクライアントや偽の送り先を差し込む。
    */
   openHttp?: () => Promise<HttpClient>;
 };
@@ -360,7 +359,8 @@ export function openRepository(
       });
       if (result.alreadyMerged === true) return { status: "up-to-date" };
 
-      // merge は ref と index までしか動かさないので、働く木は自分で揃える
+      // merge が ref と index までしか動かさないことを前提に、working tree は
+      // ここで揃える
       await checkout({ fs, dir, ref: branch, force: true });
       const oid = await resolveRef({ fs, dir, ref: branch });
       return result.fastForward === true
@@ -572,15 +572,13 @@ export function openRepository(
  * 書き換える操作を一列に並べる。
  *
  * isomorphic-git は index も working tree も同じ fs の上で書き換えるので、
- * 二つが重なると互いの途中を踏む。保存が落ち着いたら自分で送るようになって
- * から、人が押した操作 (取り込み・復元) と自動の送りが重なりうるので、入口で
- * 一本にする。待たせるのは同じ台帳への次の書き換えだけで、順は来た順。前の
- * 操作が失敗しても列は止めない (失敗はそれを呼んだ側の話で、あとから来た
- * ものには関わりない)。
+ * 二つが重なると互いの途中を書き換えてしまう。利用者が押した操作 (取り込み・
+ * 復元) と自動の送信が重なりうることを前提に、書き換える操作を入口で一列に
+ * 並べる。待たせるのは同じ台帳への次の書き換えだけで、順は来た順。前の操作が
+ * 失敗しても列は止めない。
  *
  * 読むだけの操作 (status・log・readLedger・getRemote) は列に並ばせず、すぐに
- * 実行する。画面はこれを絶えず呼ぶので、書き換えの後ろで待たせると表示が遅れる。
- * 書き換えの途中の状態を読むことはあるが、そのときは書き換えが済んだところで
+ * 実行する。書き換えの途中の状態を読むことはあるが、そのときは書き換えが済んだところで
  * 画面が読み直す。git 自身も、index.lock で止めるのは書くほうだけにしている。
  *
  * 並べたものの中では、もとの操作どうしを直に呼ぶ (`pull` の中の fetch と
@@ -636,8 +634,7 @@ function toChange([path, head, workdir]: StatusRow): FileChange {
 /**
  * 送れなかった理由を、画面が扱える形に読み替える。
  *
- * 名前の付いた失敗だけを値にし、それ以外はそのまま投げる。台帳の誤りを例外に
- * しないのと同じ切り分けで、こちらが解せない失敗を握りつぶさないため。
+ * 名前の付いた失敗だけを値にし、それ以外はそのまま投げる。
  */
 function describePushFailure(error: unknown): PushOutcome {
   const code = codeOf(error);

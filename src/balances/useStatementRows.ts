@@ -6,10 +6,10 @@ import type { LedgerSnapshot } from "../ledger/worker/protocol";
 import { balanceQuery, readAccountAmounts, type AccountAmounts } from "./balanceQuery";
 
 /**
- * 期間 (または時点) の集計を BQL から採る。
+ * 期間 (または時点) の集計を BQL から取得するフック。
  *
- * 台帳が組み直されたら問い直し、遅れて届いた応答は捨てる。組み直しの最中に
- * 前の台帳の数字が画面に残らないようにするため。
+ * 台帳が組み直されたら BQL を問い直し、前の台帳に対する応答が遅れて届いたら
+ * その応答を捨てる。
  *
  * `from` を省くと `to` までの累計 (貸借対照表)、渡すとその期間の増減
  * (損益計算書) になる。どちらを採るかは呼ぶ側が決める。日付そのものも任意で、

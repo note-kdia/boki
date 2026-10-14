@@ -7,7 +7,7 @@ import { isUnder, rootNames, type AccountRoots } from "../ledger/accountRoots";
  * にせず、`snapshot.accountRoots` から採ったものだけを使う。
  */
 
-/** その根の下にある勘定科目だけ。選べるものを、いま要る側に絞るため。 */
+/** その根の下にある勘定科目だけを返す関数。 */
 export function under(
   accounts: readonly string[],
   roots: readonly string[],
@@ -20,7 +20,7 @@ export function under(
 export type AccountBranch = {
   /** 完全な勘定科目名。選んだときに台帳へ書かれるのはこちら。 */
   account: string;
-  /** 末尾の区分だけ。親は上に出ているので、表示にはこれだけでよい。 */
+  /** 末尾の区分だけ。表示に使う。 */
   name: string;
   /** 台帳にある勘定科目か。中継ぎだけの節 (`費用:食費`) は選べない。 */
   selectable: boolean;

@@ -46,8 +46,8 @@ export type LedgerContextValue = {
    */
   save(path: string, content: string): Promise<void>;
   /**
-   * 書きかけのテキストの誤りを見る。保存はせず、仕訳帳の見ている台帳も
-   * 変えない。エディタが下線を引くためだけのもの。
+   * 書きかけのテキストの誤りを見る関数。保存はせず、仕訳帳の見ている台帳も
+   * 変えない。エディタが下線を引くのに使う。
    */
   check(path: string, content: string): Promise<BeancountError[]>;
   /**
@@ -71,8 +71,8 @@ export type LedgerContextValue = {
     read(path: string): Promise<string | undefined>;
     write(path: string, content: string, note: string): Promise<void>;
     /**
-     * バイト列のまま。取り込んだ明細の CSV は文字コードをプロファイルが決める
-     * ので、ここでデコードしない (推測を外したら原本に戻せなくなる)。
+     * バイト列のまま扱う。取り込んだ明細の CSV の文字コードをプロファイルが
+     * 決めることを前提に、ここではデコードしない。
      */
     readBytes(path: string): Promise<Uint8Array | undefined>;
     writeBytes(path: string, bytes: Uint8Array, note: string): Promise<void>;
@@ -96,7 +96,7 @@ export type LedgerContextValue = {
      */
     clone(url: string): Promise<CloneOutcome>;
     /**
-     * 台帳を消す。テキストも履歴も一緒に消えるので、取り返しがつかない。
+     * 台帳を消す関数。テキストも履歴も一緒に消え、元に戻せない。
      * いま開いている台帳は消せない (先に別のものへ切り替える)。
      */
     remove(id: string): Promise<void>;
@@ -120,15 +120,15 @@ export type LedgerContextValue = {
     syncing: boolean;
     status(): Promise<GitStatus>;
     log(): Promise<LedgerCommit[]>;
-    /** ある時点に戻す。戻すこと自体もコミットなので、戻しすぎたらまた戻せる。 */
+    /** ある時点に戻す関数。戻すこと自体もコミットになる。 */
     restore(oid: string): Promise<void>;
     /** 変更をすべて stage してコミットする。 */
     commit(message: string): Promise<string | undefined>;
     /** そのファイルの変更を捨て、HEAD の中身に戻す。 */
     discard(path: string): Promise<void>;
     /**
-     * 登録済みのリモートリポジトリ。まだ無ければ undefined。上のバーが
-     * 押せるかどうかもこれで決まるので、`tracking` と同じく画面に配る。
+     * 登録済みのリモートリポジトリ。まだ無ければ undefined。`tracking` と同じく
+     * 画面に配り、上のバーが押せるかどうかもこれで決まる。
      */
     remote: string | undefined;
     setRemote(url: string): Promise<void>;

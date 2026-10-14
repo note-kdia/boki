@@ -11,7 +11,7 @@ import type {
 /**
  * メインスレッドと Ledger worker のあいだでやり取りするメッセージ。
  *
- * wasm の読み込みと台帳の再構築は重いので worker に隔離する。UI 側は
+ * wasm の読み込みと台帳の再構築が重いことを前提に、worker に隔離する。UI 側は
  * この型だけを見て、`@rustledger/wasm` には触らない。
  */
 

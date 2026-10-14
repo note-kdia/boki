@@ -29,18 +29,16 @@ import { chooseTarget, TARGET_KEY } from "./target";
  *
  * 画面ではなく部品にしてある。記入の画面のほかに、仕訳帳の頭と、どの画面からでも
  * 開ける窓に同じものが出る。置く側から渡すのは、書き始める中身 (`seed`) と、
- * 書けたときの知らせ (`onSaved`) だけ。台帳の読み込み待ちもこの中で見るので、
- * どこに置いても単体で成り立つ。
+ * 書けたときに呼び出す関数 (`onSaved`) だけ。台帳の読み込み待ちもこの部品の中で
+ * 扱う。
  *
- * 台帳に書き足すのは `addEntry` の仕事で、ここは欄を並べて draft を組み立てる
- * だけにする。将来の簡易入力フォームも同じ draft を作るところまでが仕事になり、
- * 下の層は変わらない。
+ * 台帳への書き足しは `addEntry` が行い、この部品は欄を並べて draft を組み立てる
+ * ところまでを受け持つ。
  *
- * 種別 (取引・残高・残高調整・口座を開く・閉じる) は先に選ぶ。選ぶと欄が入れ替わる
- * ので、四つが常に見えていて、いま何を書いているかも分かるタブにする。
+ * 種別 (取引・残高・残高調整・口座を開く・閉じる) は先に選び、タブで切り替える。
  *
  * 保存後もフォームは開いたままにし、日付・種別・書き込み先を残して、ほかの欄を
- * 空にする。家計簿では続けて何件も記入するのが普通なため。
+ * 空にする。
  */
 
 /** 書き始める中身。仕訳帳からの複製や、取り込み画面からの一行が渡ってくる。 */
@@ -113,8 +111,8 @@ function keyOf(problem: DraftProblem): string {
 /**
  * 画面の状態。種別ごとの欄をまとめて持つ。
  *
- * 種別を切り替えても打ったものが消えないようにするため、欄は消さずに持ったまま
- * にして、draft を組むときに種別の要る欄だけを読む。
+ * 種別を切り替えても、打った欄は消さずに持ち、draft を組むときに種別の要る欄
+ * だけを読む。
  */
 type FormState = {
   kind: Kind;
@@ -186,8 +184,7 @@ function initialForm(currency: string): FormState {
  * 記入にするかは利用者が決める。
  *
  * フォームに無い種別 (price や note など) では undefined を返す。
- * 明細の原価や価格も落ちる (フォームに欄が無い)。複製は書き始める場所を用意する
- * ものなので、足りない分は人が書き足す。
+ * 明細の原価や価格も落ちる (フォームに欄が無い)。
  */
 function formFrom(
   directive: DirectiveJson,
@@ -288,7 +285,7 @@ function formFromDraft(
   };
 }
 
-/** 空白かカンマで区切って並びにする。打ちやすさのため両方を受ける。 */
+/** 空白かカンマで区切って並びにする関数。どちらの区切りも受ける。 */
 function split(text: string): string[] {
   return text.split(/[\s,]+/).filter((part) => part !== "");
 }
@@ -341,9 +338,9 @@ function toDraft(form: FormState): EntryDraft {
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
 /**
- * フォームは台帳が読めてから組み立てる。欄の初期値 (通貨) を台帳から採るので、
- * 台帳を待つコンポーネントと欄を持つコンポーネントを分け、欄を持つ側は台帳が
- * 読めてから描画する。
+ * フォームは台帳が読めてから組み立てる。欄の初期値 (通貨) を台帳から採ることを
+ * 前提に、台帳を待つコンポーネントと欄を持つコンポーネントを分け、欄を持つ側は
+ * 台帳が読めてから描画する。
  */
 export function EntryForm({ seed, onSaved, onSimple }: EntryFormProps) {
   const { state } = useLedger();
@@ -377,9 +374,9 @@ type EntryFormProps = {
    */
   onSimple?(state: SimpleState): void;
   /**
-   * 一件書けたときの知らせ。フォームはいつもどおり次の一件に備えるので、そこで
-   * 終わりにするか (窓を閉じる、別の画面へ移る) は置いた側が決める。連続入力に
-   * してあるかも渡す。続けて打つつもりかどうかは、閉じるかの判断に要る。
+   * 一件書けたときに呼び出す関数。フォームは次の一件に備えて開いたままになり、
+   * そこで終わりにするか (窓を閉じる、別の画面へ移る) は置いた側が決める。
+   * 連続入力にしてあるかも渡す。
    */
   onSaved?(saved: EntrySaved, context: { keep: boolean }): void;
 };
@@ -462,8 +459,7 @@ function LoadedEntryForm({
     const postings = form.postings.map((posting, at) =>
       at === index ? { ...posting, ...patch } : posting,
     );
-    // いちばん下の行に何か入ったら、その下に空の行を出す。明細の数を
-    // 先に決めなくても、続けて打てるようにするため
+    // いちばん下の行に何か入ったら、その下に空の行を出す
     if (index === postings.length - 1 && !isBlank(postings[index])) {
       postings.push(emptyPosting());
     }
@@ -482,8 +478,7 @@ function LoadedEntryForm({
   /**
    * いま誤りのある欄のうち、画面でいちばん早いものを指して吹き出しを出す。
    *
-   * 並び順は DOM から採る。種別によって欄の顔ぶれが変わるので、順番を別に
-   * 書き写すと、いつか画面とずれる。
+   * 並び順は DOM から採る。
    */
   const pointAtFirstProblem = () => {
     const form = formElement.current;
@@ -510,8 +505,7 @@ function LoadedEntryForm({
    * 保存のあと、次の一件を打ち始める欄に移る。
    *
    * 日付と種別は残るので、次に打つのはその次の欄 (取引なら支払先、それ以外なら
-   * 勘定科目)。どれがそれかは DOM の並びから採る。種別ごとに書き写すと、いつか
-   * 画面とずれる。
+   * 勘定科目)。どれがそれかは DOM の並びから採る。
    */
   const focusFirstAfterDate = () => {
     const element = formElement.current?.querySelector<HTMLElement>(
@@ -528,11 +522,11 @@ function LoadedEntryForm({
   };
 
   /**
-   * 書いた記入を取り消して、打っていた内容に戻す。
+   * 書いた記入を取り消して、フォームを打っていた内容に戻す関数。
    *
-   * 台帳のテキストを保存の直前のものに戻すだけ。差分を当てるのではなく本文ごと
-   * 戻すので、書き足したものが確実に消える。取り消せるのは、その後だれもその
-   * ファイルを触っていないとき (中身が書いたままのとき) だけ。
+   * 台帳のテキストは、差分を当てるのではなく保存の直前の本文に戻す。取り消せる
+   * のは、その後だれもそのファイルを触っていないとき (中身が書いたままのとき)
+   * だけ。
    */
   const cancelSaved = async (undo: {
     file: string;
@@ -585,8 +579,7 @@ function LoadedEntryForm({
       setResult({
         ...outcome,
         file: target,
-        // 書き足す前の台帳と突き合わせる。同じものを二度書いていないか、
-        // 保存した直後に気付けるようにするため
+        // 書き足す前の台帳と突き合わせ、同じ記入を二度書いていないかを調べる
         duplicates: countDuplicates(form, snapshot.directives),
       });
       setBubble(undefined);
@@ -918,7 +911,7 @@ function LoadedEntryForm({
       </div>
 
       <div className="entry-bar">
-        {/* 書き込み先はファイルの名前がそのまま出るので、見出しは置かない */}
+        {/* 書き込み先の欄には見出しを置かず、ファイルの名前だけを出す */}
         <select
           aria-label={m.entry.file}
           value={target}
@@ -936,7 +929,7 @@ function LoadedEntryForm({
         </select>
         {/* 保存と、その振る舞いを決めるトグルは、行の右端にまとめる */}
         <div className="entry-actions">
-          {/* 入り切りなので、仕訳帳の種別のトグルと同じ形にする */}
+          {/* 入り切りの設定は、仕訳帳の種別のトグルと同じ形にする */}
           <button
             type="button"
             className="toggle"

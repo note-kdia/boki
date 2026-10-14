@@ -3,9 +3,8 @@ import FS from "@isomorphic-git/lightning-fs";
 /**
  * 台帳を置くファイルシステム。
  *
- * ブラウザでは LightningFS が IndexedDB の上に fs を張る。ここを境界にして
- * おくのは、履歴を git で持つのに node の fs 互換のものが要るためで、将来
- * 実ファイルシステムに差し替える余地もここに残る。
+ * ブラウザでは LightningFS が IndexedDB の上に fs を張る。履歴を git で持つのに
+ * node の fs 互換のものが要ることを前提に、ここを境界にする。
  *
  * 台帳のテキストの正はこの fs の中にある。IndexedDB の `files` store は
  * 移行元として残っているだけで、もう原本ではない。

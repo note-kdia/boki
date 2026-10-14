@@ -7,8 +7,8 @@ import { useLedger } from "./ledgerContext";
  * 新しい台帳を増やす窓。
  *
  * 増やす道は二つ (ここに作る、リモートから clone) で、選んだほうに合わせて
- * 訊くことが変わる。clone は時間もかかるし失敗もするので、終わるまで窓は
- * 開けたままにして、駄目だった理由もここに出す。
+ * 訊くことが変わる。clone に時間がかかり、失敗もあり得ることを前提に、終わる
+ * まで窓は開けたままにし、失敗した理由もこの窓に出す。
  */
 
 export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
@@ -98,8 +98,8 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
             type={here ? "text" : "url"}
             value={value}
             autoFocus
-            // 台帳の名前も URL も、覚えさせたい類のものではない。
-            // パスワードマネージャが割り込まないよう、それぞれの印を置く
+            // 台帳の名前と URL の欄に、パスワードマネージャが自動入力しない
+            // ための印を置く
             autoComplete="off"
             data-1p-ignore
             data-lpignore="true"

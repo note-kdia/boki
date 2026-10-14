@@ -21,20 +21,18 @@ import { beancountEditor, toDiagnostics } from "./beancountEditor";
 /**
  * 台帳のテキストを直に書く画面。
  *
- * 保存は、利用者が保存を押したときだけ行う。書きかけのテキストを自動で保存すると、
- * 書きかけの状態が台帳の原本 (IndexedDB) に入り、仕訳帳に出てしまうため。
- * 台帳の組み直しは `save` が行い、この画面はテキストを `save` に渡すところまでを
- * 受け持つ。
+ * 保存は、利用者が保存を押したときだけ行う。台帳の組み直しは `save` が行い、
+ * この画面はテキストを `save` に渡すところまでを受け持つ。
  *
  * 開くテキストは context から受け取る (保存領域を直に開かない)。正はあくまで
  * IndexedDB のテキストで、エディタが持つのは書きかけの写しだけ。
  *
- * 誤りの下線は、いま画面にある文字に対して引く。利用者が書いた直後に誤りに
- * 気づけるよう、打鍵が止まったら書きかけのテキストで台帳を組み、誤りだけを
- * 取り出す (誤りの画面は保存済みの台帳の誤りを出す)。
+ * 誤りの下線は、いま画面にある文字に対して引く。打鍵が止まったら書きかけの
+ * テキストで台帳を組み、誤りだけを取り出す (誤りの画面は保存済みの台帳の誤りを
+ * 出す)。
  */
 
-/** 診断を出し直すまでの待ち時間。打鍵のたびに台帳を組み直さないため。 */
+/** 打鍵が止まってから診断を出し直すまでの待ち時間。 */
 const DIAGNOSTICS_DELAY_MS = 200;
 
 export function EditorPage() {
@@ -158,7 +156,8 @@ function FileEditor({
     try {
       await save(path, written);
       saved.current = written;
-      // 保存を待つあいだにも書き足せるので、今のテキストで判じ直す
+      // 保存を待つあいだにも利用者が書き足せることを前提に、未保存かどうかを
+      // 今のテキストで判定し直す
       const now = view.current?.state.doc.toString() ?? written;
       setUnsaved(now !== written);
       onUnsavedChange(now !== written);
@@ -210,7 +209,7 @@ function FileEditor({
     [check, isEntryPoint, path],
   );
 
-  // エディタは作り直さないので、外から来るものは ref 越しに最新を見る
+  // エディタを作り直さないことを前提に、外から渡る関数は ref 越しに最新を参照する
   const latestCommit = useRef(commit);
   const latestInspect = useRef(inspect);
   const latestComplete = useRef(complete);

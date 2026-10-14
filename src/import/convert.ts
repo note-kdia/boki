@@ -38,7 +38,7 @@ export type ImportOptions = {
 
 /** 明細の一行。台帳に書けない行も、理由を添えて返す (黙って落とさない)。 */
 export type ImportedRow = {
-  /** CSV の何行目か (1 始まり)。人に場所を指すためのもの。 */
+  /** CSV の何行目か (1 始まり)。利用者に場所を示すのに使う。 */
   line: number;
   /** 生のセル。画面の一覧はこれも見せる。 */
   cells: string[];
@@ -59,9 +59,8 @@ export type ImportedRow = {
   /**
    * その日の残高の宣言。残高の列があり、かつその日の最後の行のときだけ付く。
    *
-   * beancount の `balance` はその日の始まりで突き合わせるので、日付は明細の
-   * 翌日にする。明細の残高はその日が終わったところの額なので、そのまま同じ
-   * 日付で書くと、その日の取引の分だけ食い違う。
+   * beancount の `balance` がその日の始まりの残高と突き合わせることと、明細の残高が
+   * その日が終わったところの額であることを前提に、日付は明細の翌日にする。
    */
   balance?: BalanceDraft;
 };
@@ -72,7 +71,8 @@ export type RowProblem = "date" | "amount";
  * 表を明細の行に直す。
  *
  * 読み飛ばした次の行が見出しで、見出しの後の行をさらに読み飛ばした次からが
- * 明細。見出しと列数の違う行は落とす。明細の前後に、合計や口座情報のような別の形の行が混ざるため。
+ * 明細。明細の前後に、合計や口座情報のような別の形の行が混ざることを前提に、
+ * 見出しと列数の違う行は落とす。
  */
 export function convertRows(
   table: readonly string[][],
@@ -319,8 +319,7 @@ function readNumber(cell: string | undefined, profile: ImportProfile): Decimal |
 /**
  * 明細の文字列を、台帳に書ける形に整える。
  *
- * 全角の英数と半角のカナがそのまま出てくるので、NFKC で揃える。整えずに書くと
- * 同じ店が二通りの綴りになり、ルールにも過去の摘要にも当たらなくなる。
+ * 明細には全角の英数と半角のカナがそのまま出てくるので、NFKC で揃える。
  */
 export function normalize(text: string): string {
   return text.normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -368,8 +367,7 @@ function applies(rule: ImportRule, subject: RuleSubject): boolean {
 /**
  * その行がこのルールの条件に当たるか。
  *
- * 画面が「いま何行に当たるか」を数えるのに使う。条件の見方を画面に写すと必ず
- * ずれるので、当てるところはここに一つだけ置く。
+ * 画面が「いま何行に当たるか」を数えるのにも使う。
  */
 export function ruleApplies(
   rule: ImportRule,

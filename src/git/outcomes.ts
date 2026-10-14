@@ -57,7 +57,7 @@ export function pushed(outcome: PushOutcome, m: Messages): string {
 /**
  * 取り込んで送った結果。
  *
- * 通ったときは「同期完了」だけを出す。同期が済めば、利用者がすることは無いため。
+ * 通ったときは「同期完了」だけを出す。
  * 止まったときは、止まった段階 (取り込みか送信か) の理由をそのまま出す。
  */
 export function synced(outcome: SyncOutcome, m: Messages): string {

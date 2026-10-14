@@ -2,11 +2,11 @@ import { FORECAST_FLAG } from "../ledger/forecast";
 import type { AmountValue, QueryResult } from "../ledger/rustledger";
 
 /**
- * 残高を BQL から採るところ。文の組み立てと、返ってきた行の読み取り。
+ * 残高を BQL から取得するモジュール。BQL の文の組み立てと、返ってきた行の
+ * 読み取りを受け持つ。
  *
- * 自前で directives を足さないのは、`pad` の穴埋めが directives に現れないから。
- * 足すと誤りも出ないまま残高だけが台帳とずれる。BQL は帳簿として確定した
- * あとを見るので、台帳の数字とそろう。
+ * `pad` の穴埋めが directives には現れず、BQL の結果には反映されることを前提に、
+ * 残高は directives を自前で足し上げずに BQL から取得する。
  */
 
 /** 一つの口座と、その通貨ごとの金額。 */
@@ -22,10 +22,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  *
  * 日付はどちらも任意。`to` を省くと台帳の終わりまで、`from` を省くと台帳の
  * 最初からになる。両方省けば全期間の合計 (資産や負債なら現在の残高)。
- * 日付をそのまま文に混ぜるので、形は先に確かめる。
+ * 日付は、BQL の文に埋め込む前に形を確かめる。
  *
- * 見込み (`#` の取引) は既定で除く。期間の上限は既定で無いので、除かないと
- * 先の予定が黙って計算書の数字に入る (`plans/forecast.md`)。
+ * 見込み (`#` の取引) は既定で除く (`plans/forecast.md`)。
  */
 export function balanceQuery({
   from,
@@ -51,11 +50,10 @@ export function balanceQuery({
 }
 
 /**
- * `balanceQuery` の結果を読む。
+ * `balanceQuery` の結果を読む関数。
  *
- * 投げた文はこちらが決めているので、読めない形が返るのは boki の不具合。
- * 黙って飛ばさずに例外にする。台帳自体の誤り (`result.errors`) は別で、
- * それは呼び出し側が見せる。
+ * BQL の文を boki が組み立てていることを前提に、読めない形の行は boki の不具合
+ * として例外にする。台帳自体の誤り (`result.errors`) は、呼び出し側が表示する。
  */
 export function readAccountAmounts(result: QueryResult): AccountAmounts[] {
   return result.rows.map((row) => {

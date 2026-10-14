@@ -39,9 +39,9 @@ import { chooseTarget, TARGET_KEY } from "./target";
 /**
  * 狭い画面 (スマホ) の記入。金額を先に打ち、次にどこからどこへかを選ぶ。
  *
- * 詳細のフォームを狭い画面に押し込めるのではなく、順番を変える。片手で持って
- * いる端末で最初に分かっているのは金額なので、それをいちばん大きく、指の届く
- * ところで打てるようにする。勘定科目のような「選ぶもの」は次の段にまとめ、
+ * 詳細のフォームを狭い画面に押し込めるのではなく、順番を変える。片手で持った
+ * 端末で最初に分かっているのは金額であることを前提に、金額をいちばん大きく、
+ * 指の届くところで打てるようにする。勘定科目のような「選ぶもの」は次の段にまとめ、
  * 打たずに押して選べるようにする。
  *
  * 書けるのは家計簿でいちばん数の多い形だけ (支出・収入と、残高の宣言)。それ
@@ -49,8 +49,7 @@ import { chooseTarget, TARGET_KEY } from "./target";
  * 持っていく (`simpleDraft` が作る draft を seed として渡す)。
  *
  * 保存したら金額の段に戻る。次の一件のために空けるのは金額・科目・支払先で、
- * 日付と向きと出金元は残す。同じ日に同じ財布から続けて打つのが普通で、毎回
- * 選び直すほうが手数が多いため。
+ * 日付と向きと出金元は残す。
  *
  * 段を跨いでも状態はこの部品が持つ。段は URL (`?step=details`) にあるので、
  * 端末の戻る操作でも金額の段に戻れる。
@@ -118,15 +117,15 @@ export type SimpleEntryFormProps = {
   /** 段を移る。進むときは履歴に積み、戻るときは積まない。 */
   onStep(step: SimpleStep, options?: { replace?: boolean }): void;
   /**
-   * 詳細のフォームに移る。打ちかけの記入を渡すので、置いた側はそれを seed に
-   * して詳細を出す。
+   * 詳細のフォームに移るときに呼び出す関数。打ちかけの記入を draft で渡し、
+   * 置いた側はそれを seed にして詳細を出す。
    */
   onDetailed(draft: TransactionDraft | BalanceDraft): void;
   /** 記入をやめる。どこへ戻るかは置いた側が決める。 */
   onClose(): void;
 };
 
-/** 台帳が読めるまでは組み立てない。通貨を台帳から採るため (`EntryForm` と同じ)。 */
+/** 台帳が読めてから組み立てる。通貨を台帳から採ることが前提 (`EntryForm` と同じ)。 */
 export function SimpleEntryForm(props: SimpleEntryFormProps) {
   const { state } = useLedger();
   const m = useMessages();
@@ -194,8 +193,8 @@ function LoadedSimpleForm({
     update({ amount: pressKey(form.amount, key) });
 
   const draft = simpleDraft(form);
-  // 選ぶものは一覧から選ぶので、誤りようがあるのは「まだ選んでいない」だけ。
-  // 誤りの文言は出さず、揃うまで保存を押せなくする
+  // 勘定科目などを一覧から選ぶので、誤りは「まだ選んでいない」だけであることを
+  // 前提に、誤りの文言は出さず、揃うまで保存を押せなくする
   const ready = validateDraft(draft, roots).length === 0;
   const choices = accountRootsFor(form, roots);
 
@@ -406,8 +405,8 @@ function LoadedSimpleForm({
 
             {/* 打ち終わりの行。真ん中に次へ、右端に一字消す */}
             <div className="keypad-actions">
-              {/* 式を打っているあいだは「=」。一度畳んでから次の段へ進む。
-                  押す場所は同じなので、指を動かさずに計算して進める */}
+              {/* 式を打っているあいだは「=」。式を一つの数にしてから次の段へ
+                  進む。「=」は「次へ」と同じ場所に出す */}
               <button
                 type="button"
                 className={pending ? "simple-next simple-equals" : "simple-next"}
@@ -453,8 +452,8 @@ function LoadedSimpleForm({
 
           {/* 上から、打ってきたもの (額) と、この段で決めるものを一行ずつ */}
           <div className="simple-fields">
-            {/* 打ってきた額。金額の段と同じ見え方にして、同じものを見ていると
-                分かるようにする。ここでは読むだけで、直すのは戻ってから */}
+            {/* 打ってきた額。金額の段と同じ見え方にする。ここでは表示だけで、
+                額を直すのは金額の段に戻ってから */}
             <p className="simple-amount" aria-label={m.entry.amount}>
               <span className="currency">{form.currency}</span>
               <span className="number">
@@ -540,8 +539,7 @@ function LoadedSimpleForm({
 /**
  * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。
  *
- * 上のバーの直下に固定する (sticky)。長い一覧をスクロールした途中でも、戻る印が
- * 同じ場所にあるようにするため。
+ * 上のバーの直下に固定する (sticky)。
  */
 function StepHead({
   icon,
@@ -588,7 +586,7 @@ function CloseIcon() {
   );
 }
 
-/** 金額の段へ戻る印。絵文字は環境で絵が変わるので使わない (`SyncBar` と同じ)。 */
+/** 金額の段へ戻る印。SVG で描く (`SyncBar` と同じ)。 */
 function BackIcon() {
   return (
     <svg
@@ -640,9 +638,8 @@ const RECENT_SHOWN = 8;
 /**
  * 選べる勘定科目。画面いっぱいに並べ、押すと選んで元の段に戻る。
  *
- * 二段にする。上はこの端末で最近使ったもの (いつも打つ数個はここで足りる)、
- * 下は台帳にあるすべてで、こちらは根ごとに分ける。選べるのは台帳にある科目だけ。
- * 簡易は「いつもの記入を速く」するためのものなので、新しい科目を使う記入は詳細の
+ * 二段にする。上はこの端末で最近使ったもの、下は台帳にあるすべてで、こちらは
+ * 根ごとに分ける。選べるのは台帳にある科目だけで、新しい科目を使う記入は詳細の
  * フォームで行う。
  */
 function AccountPicker({
@@ -716,7 +713,7 @@ function AccountList({
 /**
  * 一覧の中身。親子のまま、字下げで並べる。
  *
- * 出すのは末尾の区分だけ。親はすぐ上に出ているので、繰り返さなくても分かる。
+ * 出すのは末尾の区分だけ。
  * 台帳に無い中継ぎの節は、押せない見出しとして置く。
  */
 function AccountTree({
@@ -729,8 +726,8 @@ function AccountTree({
   value: string;
   onChoose(account: string): void;
   /**
-   * 根からの深さ。子を持つ行は、たぐっているあいだ上に貼り付く。どの高さに
-   * 貼り付くかを深さで決めるので、CSS に渡す (`--depth`)。
+   * 根からの深さ。子を持つ行は、スクロールしているあいだ上に固定される (sticky)。
+   * 固定される高さを深さで決めるので、CSS に渡す (`--depth`)。
    */
   depth?: number;
 }) {

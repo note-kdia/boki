@@ -11,7 +11,7 @@ import type { AmountValue } from "../ledger/rustledger";
  *
  * 桁は落とさないだけでなく、書いた桁数も保つ。`1.50 + 2.5` は `4.00` と出す。
  * decimal.js は末尾の 0 を落とすので、足したもののうち最も細かい小数点以下の
- * 桁数に揃え直している。台帳に書いた金額と見比べられるようにするため。
+ * 桁数に揃え直している。
  */
 
 /** 通貨ごとに合計する。通貨の並びは最初に現れた順。 */
@@ -73,8 +73,7 @@ export function scaleOf(text: string): number {
 /**
  * 桁区切りを入れる。区切り文字が空なら台帳のテキストのまま返す。
  *
- * 足すのは千の位の区切りだけで、小数部は台帳のまま残す。利用者が台帳に書いてある
- * 数字と見比べられるようにするため。
+ * 足すのは千の位の区切りだけで、小数部は台帳のまま残す。
  */
 export function groupDigits(number: string, separator: string): string {
   if (separator === "") return number;

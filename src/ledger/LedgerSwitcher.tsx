@@ -7,8 +7,8 @@ import { NewLedgerDialog } from "./NewLedgerDialog";
 /**
  * 台帳の切り替え。見出し (台帳の題名) を押すと、この端末にある台帳が並ぶ。
  *
- * 一覧に出る名前は、その台帳を最後に開いたときの題名の控え。他の台帳の題名を
- * 出すためだけに、台帳を全部開いてパースはしない (`storage/ledgers.ts`)。
+ * 一覧に出る名前は、その台帳を最後に開いたときの題名の控え
+ * (`storage/ledgers.ts`)。
  */
 
 export function LedgerSwitcher({ title }: { title: string }) {

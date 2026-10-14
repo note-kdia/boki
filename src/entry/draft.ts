@@ -165,9 +165,8 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /**
  * テキストに直す前に分かる誤りを挙げる。
  *
- * ここで見るのは、この一つの directive だけで判じられること。未 open の勘定科目や
- * 貸借の不一致は他の directive を見ないと分からないので見ない。それらは台帳を
- * 組み直したあとの誤り一覧に出る。
+ * ここで見るのは、この一つの directive だけで判定できる誤り。未 open の勘定科目や
+ * 貸借の不一致は、台帳を組み直したあとの誤り一覧に出る。
  */
 export function validateDraft(
   draft: EntryDraft,
@@ -318,8 +317,8 @@ export function stripGrouping(text: string): string {
 }
 
 /**
- * 文字列にできない字が入っているか。beancount の文字列に改行は書けず、
- * ダブルクォートはエスケープが要る。家計簿で要ることは稀なので受けない。
+ * 文字列にできない字が入っているかを調べる関数。beancount の文字列に改行は
+ * 書けず、ダブルクォートはエスケープが要る。どちらも受けない。
  */
 function hasQuoteOrNewline(text: string): boolean {
   return /["\n\r]/.test(text);

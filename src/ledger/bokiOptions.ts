@@ -16,9 +16,9 @@ import type { DirectiveJson, TypedValueJson } from "./rustledger";
  * beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は
  * custom に載せる (Fava の `fava-option` と同じ方法)。
  *
- * 利用者が手で書くテキストなので、読めたものだけ効かせ、知らないキーや読めない
- * 値は台帳の誤りではなく、無視した記録として返す。同じキーが複数あれば後に
- * 書いたものを使う (directives は日付順で届く)。
+ * 利用者が手で書くテキストであることを前提に、読めたものだけ効かせ、知らない
+ * キーや読めない値は台帳の誤りではなく、無視した記録として返す。同じキーが複数
+ * あれば後に書いたものを使う (directives は日付順で届く)。
  */
 
 export const BOKI_OPTION_TYPE = "boki-option";
@@ -44,9 +44,9 @@ export type BokiOptions = {
   /** 見本から組み立てた日付の形。 */
   dates: DateFormats;
   /**
-   * 新しい記入の書き込み先。空なら入口ファイルに書く。ここに書かれた値が
-   * 台帳のファイルを指しているかは、台帳のテキストを見ないと分からないので
-   * 確かめない。指していなければ書き込み先を選ぶ側が入口に落とす。
+   * 新しい記入の書き込み先。空なら入口ファイルに書く。値が台帳のファイルを
+   * 指しているかは、ここでは確かめない。指していなければ、書き込み先を選ぶ側が
+   * 入口に落とす。
    */
   defaultFile: string;
 };
@@ -111,7 +111,7 @@ const KNOWN_KEYS = [
 export function readBokiOptions(
   directives: readonly DirectiveJson[],
 ): BokiOptionsView {
-  // 後に書いたものが勝つので、日付順にそのまま上書きしていく
+  // 後に書いたものを使うので、日付順にそのまま上書きしていく
   const written = new Map<string, string>();
   for (const directive of directives) {
     if (directive.type !== "custom") continue;
@@ -216,8 +216,7 @@ export function isBokiOption(directive: DirectiveJson): boolean {
  * 桁区切りの見本から区切り文字を取り出す。`1,000` なら `,`、`1000` なら空。
  * 見本として読めなければ undefined。
  *
- * 小数点は `.` 固定なので見本には含めない。台帳のテキストに無い区切りを
- * 表示のときに足すだけに留め、小数点まで変えて数字を食い違わせない。
+ * 小数点は `.` 固定なので見本には含めない。区切りは表示のときに足すだけにする。
  */
 function thousandsSeparatorOf(sample: string): string | undefined {
   const match = /^1(\D?)000$/.exec(sample);

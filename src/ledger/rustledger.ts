@@ -4,8 +4,7 @@ import type { InitInput } from "@note-kdia/rustledger-wasm";
 /**
  * rustledger (wasm) の初期化を一箇所に集める薄いラッパ。
  *
- * UI から wasm を直接 import せず、必ずこのモジュール経由で触る。提供元を
- * 差し替えるときの変更点をここに閉じ込めるため。
+ * UI から wasm を直接 import せず、必ずこのモジュール経由で触る。
  *
  * いま使っているのは本家 (`@rustledger/wasm`) ではなく note-kdia の fork
  * (`@note-kdia/rustledger-wasm`)。directive がテキスト上の場所 (`location`)
@@ -14,8 +13,7 @@ import type { InitInput } from "@note-kdia/rustledger-wasm";
 
 export type Rustledger = typeof rustledger;
 
-// rustledger の型はそのまま使う (再定義しない)。UI からの import 先を
-// このモジュールに揃えるため、必要なものをここから再エクスポートする。
+// rustledger の型は再定義せず、必要なものをここから再エクスポートする。
 export type {
   AmountValue,
   BeancountError,
