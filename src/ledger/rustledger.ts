@@ -7,8 +7,12 @@ import type { InitInput } from "@note-kdia/rustledger-wasm";
  * UI から wasm を直接 import せず、必ずこのモジュール経由で触る。
  *
  * いま使っているのは本家 (`@rustledger/wasm`) ではなく note-kdia の fork
- * (`@note-kdia/rustledger-wasm`)。directive がテキスト上の場所 (`location`)
- * を持つ点だけが違う。仕訳帳から台帳の該当箇所を開くのに要る。
+ * (`@note-kdia/rustledger-wasm`)。本家との違いは二つ。
+ * - directive がテキスト上の場所 (`location`: ファイルと開始・終了行) を持つ。
+ *   仕訳帳から台帳の該当箇所を開くのに使う。
+ * - パースエラーが一件ずつ、ファイル・行・P00xx つきで返る (本家は
+ *   「parse errors in <file>」の一件にまとまる)。誤り一覧から直す場所を
+ *   指すのに使う。
  */
 
 export type Rustledger = typeof rustledger;
