@@ -16,7 +16,7 @@ import type { DirectiveJson, TypedValueJson } from "./rustledger";
  * beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は
  * custom に載せる (Fava の `fava-option` と同じ方法)。
  *
- * 利用者が手で書くテキストであることを前提に、読めたものだけ効かせ、知らない
+ * 利用者が手で書くテキストなので、読めたものだけ効かせ、知らない
  * キーや読めない値は台帳の誤りではなく、無視した記録として返す。同じキーが複数
  * あれば後に書いたものを使う (directives は日付順で届く)。
  */

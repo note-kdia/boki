@@ -19,7 +19,7 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  * そのあとは、送っていないコミットがあれば、保存が止まってしばらくしたら自動で
  * 送る (`autoPush.ts`)。オフラインのあいだは待ち、オンラインに戻ったときに送る。
  * 取り込みで working tree が書き換わると、開いているエディタの内容と衝突する
- * ことを前提に、取り込みは開いたときと、🔄 を押したときだけ行う。
+ * ので、取り込みは開いたときと、🔄 を押したときだけ行う。
  *
  * リモートとやり取りしているあいだは印が回る。押したときだけでなく、自動で
  * 送っているあいだも、git の画面から取り込んでいるあいだも回る。
@@ -60,7 +60,7 @@ export function SyncBar() {
 
   /**
    * effect の中から、最新の値 (git の操作、文言、未送信の数、押している最中か) を
-   * 参照するための ref。context の値が描画のたびに作り直されることを前提に、
+   * 参照するための ref。context の値が描画のたびに作り直されるので、
    * effect の依存には置かない。
    */
   const latest = useRef({ git, m, unpushed, busy });
@@ -171,8 +171,8 @@ export function SyncBar() {
         disabled={!ready || !linked || busy}
       >
         {done ? <DoneIcon /> : <SyncIcon />}
-        {/* 未送信のコミットがあることだけを点で出す。数は左の柱の Git に ↑↓ で
-            出ていることを前提にする */}
+        {/* 数は左の柱の Git に ↑↓ で出ているので、ここでは未送信のコミットが
+            あることだけを点で出す */}
         {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
       </button>
     </div>

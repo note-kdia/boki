@@ -40,7 +40,7 @@ import { chooseTarget, TARGET_KEY } from "./target";
  * 狭い画面 (スマホ) の記入。金額を先に打ち、次にどこからどこへかを選ぶ。
  *
  * 詳細のフォームを狭い画面に押し込めるのではなく、順番を変える。片手で持った
- * 端末で最初に分かっているのは金額であることを前提に、金額をいちばん大きく、
+ * 端末で最初に分かっているのは金額なので、金額をいちばん大きく、
  * 指の届くところで打てるようにする。勘定科目のような「選ぶもの」は次の段にまとめ、
  * 打たずに押して選べるようにする。
  *
@@ -125,7 +125,7 @@ export type SimpleEntryFormProps = {
   onClose(): void;
 };
 
-/** 台帳が読めてから組み立てる。通貨を台帳から採ることが前提 (`EntryForm` と同じ)。 */
+/** 通貨を台帳から採るので、台帳が読めてから組み立てる (`EntryForm` と同じ)。 */
 export function SimpleEntryForm(props: SimpleEntryFormProps) {
   const { state } = useLedger();
   const m = useMessages();
@@ -193,8 +193,8 @@ function LoadedSimpleForm({
     update({ amount: pressKey(form.amount, key) });
 
   const draft = simpleDraft(form);
-  // 勘定科目などを一覧から選ぶので、誤りは「まだ選んでいない」だけであることを
-  // 前提に、誤りの文言は出さず、揃うまで保存を押せなくする
+  // 勘定科目などは一覧から選ぶので、起こりうる誤りは「まだ選んでいない」だけ。
+  // 誤りの文言は出さず、揃うまで保存を押せなくする
   const ready = validateDraft(draft, roots).length === 0;
   const choices = accountRootsFor(form, roots);
 

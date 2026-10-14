@@ -12,7 +12,7 @@ import { useMessages } from "../ui/useMessages";
  * パースエラーと検証エラーを、ファイルと行、直し方の助言とともに出す。
  *
  * 同じ記入を二度書いた候補も、誤りとは別の節に出す。候補は台帳の誤りではない
- * (同じ日に同じ額を二度買うことはある) ことを前提に、消すかどうかは利用者が
+ * (同じ日に同じ額を二度買うことはある) ので、消すかどうかは利用者が
  * 決める。
  */
 
@@ -72,7 +72,7 @@ function ErrorList({
  * 重なっている記入の候補。
  *
  * 台帳を丸ごと見るが、突き合わせるのは日付の許容幅に入るものだけで、開くたびに
- * 数え直しても軽いことを前提に、数え直すボタンは置かない。
+ * 数え直しても軽いので、数え直すボタンは置かない。
  *
  * 片方が見込み (`#`) の組も同じ一覧に出し、台帳に書いてある記号をそのまま
  * 添える。
@@ -126,7 +126,7 @@ function flagOf(directive: DirectiveJson): string {
   return directive.type === "transaction" ? directive.flag : "";
 }
 
-/** 候補が取引だけであることを前提に、支払先と摘要をつないだものを見出しにする。 */
+/** 候補が取引だけなので、支払先と摘要をつないだものを見出しにする。 */
 function titleOf(directive: DirectiveJson): string {
   if (directive.type !== "transaction") return "";
   return [directive.payee, directive.narration]

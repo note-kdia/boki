@@ -86,7 +86,7 @@ export function LedgerProvider({
   const [tracking, setTracking] = useState<GitStatus["tracking"]>(undefined);
   // リモートとやり取りしている最中か。上のバーの印を回すのに使う
   const [syncing, setSyncing] = useState(false);
-  // 進行中のやり取りの数。やり取りが重なることを前提に、数が 0 になってから
+  // 進行中のやり取りの数。やり取りは重なることがあるので、数が 0 になってから
   // `syncing` を下ろす
   const remoteWork = useRef(0);
   // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
@@ -241,8 +241,8 @@ export function LedgerProvider({
           .catch((error: unknown) => console.error(error));
       };
 
-      // 保存も、画面の Commit も、取り込みの締めくくりも同じ経路を通ることを
-      // 前提に、履歴が伸びたらここで数え直す
+      // 保存も、画面の Commit も、取り込みの締めくくりも同じ経路を通るので、
+      // 履歴が伸びたらここで数え直す
       unlisten = files.history.onCommitted(countAgain);
 
       // 働く木が動いたら、そのテキストで組み直す
@@ -257,7 +257,7 @@ export function LedgerProvider({
         log: () => files.history.log(),
         restore: async (oid) => {
           const at = await files.history.readLedger(oid);
-          // 入口ファイルの設定 (boki.json) が読み込み時に決まることを前提に、
+          // 入口ファイルの設定 (boki.json) が読み込み時に決まるので、
           // 戻すのは台帳のテキストだけにし、boki.json は今のままにする
           const text = Object.fromEntries(
             Object.entries(at).filter(([path]) => isLedgerFile(path)),

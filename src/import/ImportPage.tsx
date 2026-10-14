@@ -89,7 +89,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   const file = session?.file;
 
   /**
-   * 明細の表。文字コードと区切りをプロファイルが決めることを前提に、プロファイルを
+   * 明細の表。文字コードと区切りをプロファイルが決めるので、プロファイルを
    * 選び直すたびに開き直す。
    */
   const table = useMemo(() => {
@@ -201,8 +201,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   };
 
   /**
-   * ルールを一件、先頭に足す関数。ルールは上から見て最初に当たった一件が効く
-   * ことを前提にする。
+   * ルールを一件足す関数。ルールは上から見て最初に当たった一件が効くので、
+   * 先頭に足す。
    */
   const addRule = (rule: ImportRule) =>
     save({ ...settings, rules: [rule, ...settings.rules] }, "add import rule");
@@ -379,7 +379,7 @@ type WrittenEntry = { file: string; before: string; after: string };
 /**
  * 記入フォームから渡ってきた、いま書いた一件。
  *
- * 履歴に残る値 (リロードでも戻ってくる) であることを前提に、形を確かめてから
+ * 履歴に残る値 (リロードでも戻ってくる) なので、形を確かめてから
  * 使う。
  */
 function writtenFrom(state: unknown): WrittenEntry | undefined {
@@ -528,7 +528,7 @@ function Rows({
                 )}
               </td>
               <td className="cell-number">{row.key?.number ?? ""}</td>
-              {/* 一枚の明細が複数の口座を混ぜることを前提に、その行が入る口座を出す */}
+              {/* 一枚の明細が複数の口座を混ぜるので、その行が入る口座を出す */}
               <td>{row.key?.account ?? ""}</td>
               <td>{row.draft?.postings[1].account ?? ""}</td>
               <td className="import-actions">
@@ -1337,7 +1337,7 @@ function amountColumns(columnsOf: (role: Role) => number[]): AmountColumns | und
 /**
  * その列に出てくる値を、多い順に返す関数。
  *
- * 口座を決める列が取引方法や決済手段で、値の種類が数個であることを前提に、
+ * 口座を決める列が取引方法や決済手段で、値の種類が数個なので、
  * 返す数を切る。切られた値は利用者が手で足せる。
  */
 function columnValues(

@@ -181,7 +181,7 @@ function paceOf(
   return "under";
 }
 
-/** 台帳の日付が暦の日付であることを前提に、時差で日がずれないよう UTC で数える。 */
+/** 台帳の日付が暦の日付なので、時差で日がずれないよう UTC で数える。 */
 function dayOfWeek(text: string): number {
   return new Date(`${text}T00:00:00Z`).getUTCDay();
 }

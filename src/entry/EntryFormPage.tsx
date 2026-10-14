@@ -26,7 +26,7 @@ import type { SimpleState } from "./simpleDraft";
  * 打ちかけの値は URL に載せず、フォームが持つ。段を移っても同じ部品が出続ける。
  * 簡易から詳細へ移るときだけ、打ちかけの値を draft にしてこの画面が預かる。
  *
- * 渡ってくる記入 (明細が三つ、残高の宣言) が簡易では表せないことを前提に、
+ * 渡ってくる記入 (明細が三つ、残高の宣言) が簡易では表せないので、
  * 複製や取り込みから来たときは、いつも詳細で開く。
  */
 
@@ -73,7 +73,7 @@ export function EntryFormPage() {
           setParams({ form: "full" }, { replace: true });
         }}
         /*
-         * 段を移るたびに履歴が積もることを前提に、記入をやめたら一つ戻る
+         * 段を移るたびに履歴が積もるので、記入をやめたら一つ戻る
          * (`navigate(-1)`) のではなく仕訳帳へ移る。
          */
         onClose={() => navigate("/journal")}
@@ -119,7 +119,7 @@ function stepOf(written: string | null): SimpleStep {
  * 取り込み画面から渡ってきた、明細一行分の記入。
  *
  * 渡すのはこちらの画面同士だが、履歴に残る値 (リロードでも戻ってくる) である
- * ことを前提に、形を確かめてから使う。中身の正しさは `validateDraft` が確かめる。
+ * ので、形を確かめてから使う。中身の正しさは `validateDraft` が確かめる。
  */
 function carriedDraft(state: unknown): TransactionDraft | BalanceDraft | undefined {
   if (typeof state !== "object" || state === null) return undefined;
@@ -152,7 +152,7 @@ function carriedFile(state: unknown): string | undefined {
  * 仕訳帳の窓から渡ってきた、複製したい directive。
  *
  * 渡すのはこちらの画面同士だが、履歴に残る値 (リロードでも戻ってくる) である
- * ことを前提に、形を確かめてから使う。
+ * ので、形を確かめてから使う。
  */
 function duplicated(state: unknown): DirectiveJson | undefined {
   if (typeof state !== "object" || state === null) return undefined;

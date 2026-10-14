@@ -5,7 +5,7 @@ import type { AmountValue, QueryResult } from "../ledger/rustledger";
  * 残高を BQL から取得するモジュール。BQL の文の組み立てと、返ってきた行の
  * 読み取りを受け持つ。
  *
- * `pad` の穴埋めが directives には現れず、BQL の結果には反映されることを前提に、
+ * `pad` の穴埋めが directives には現れず、BQL の結果には反映されるので、
  * 残高は directives を自前で足し上げずに BQL から取得する。
  */
 
@@ -52,8 +52,8 @@ export function balanceQuery({
 /**
  * `balanceQuery` の結果を読む関数。
  *
- * BQL の文を boki が組み立てていることを前提に、読めない形の行は boki の不具合
- * として例外にする。台帳自体の誤り (`result.errors`) は、呼び出し側が表示する。
+ * BQL の組み立ては boki の責務であるため、読めない形の行は boki の不具合として
+ * 例外にする。台帳自体の誤り (`result.errors`) は、呼び出し側が表示する。
  */
 export function readAccountAmounts(result: QueryResult): AccountAmounts[] {
   return result.rows.map((row) => {

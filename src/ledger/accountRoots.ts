@@ -8,7 +8,7 @@ import type { FileMap } from "./rustledger";
  * 変えると、変えた側の英語名は使えなくなる (E1005)。
  *
  * rustledger の `getOptions()` が `operating_currencies` と `title` しか返さない
- * ことを前提に、名前は台帳のテキストから読む。書く位置は問われない (include 先
+ * ので、名前は台帳のテキストから読む。書く位置は問われない (include 先
  * でも、使ったあとの行でも効くことを確かめた) ので、こちらも順を気にせず拾う。
  */
 

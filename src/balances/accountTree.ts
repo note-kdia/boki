@@ -6,7 +6,7 @@ import type { AccountAmounts } from "./balanceQuery";
 /**
  * 口座ごとの金額を、勘定科目のツリーに集計するモジュール。
  *
- * beancount の親口座が子の合計を持たないことを前提に、子の金額を親へ足し上げる。
+ * beancount の親口座が子の合計を持たないので、子の金額を親へ足し上げる。
  * 「今月の食費」は `Expenses:Food` と `Expenses:Food:Groceries` を足したもの。
  */
 

@@ -6,7 +6,7 @@ import { isNotFound, type LedgerFs } from "./fs";
 /**
  * 台帳の git。
  *
- * git に触るのはここだけ。isomorphic-git が保存のときにだけ要ることを前提に、
+ * git に触るのはここだけ。isomorphic-git が保存のときにだけ要るので、
  * 動的 import で取り込む。
  *
  * API は git の操作をそのままの単位で並べる (stage・commit・fetch・merge・
@@ -359,7 +359,7 @@ export function openRepository(
       });
       if (result.alreadyMerged === true) return { status: "up-to-date" };
 
-      // merge が ref と index までしか動かさないことを前提に、working tree は
+      // merge が ref と index までしか動かさないので、working tree は
       // ここで揃える
       await checkout({ fs, dir, ref: branch, force: true });
       const oid = await resolveRef({ fs, dir, ref: branch });
@@ -573,7 +573,7 @@ export function openRepository(
  *
  * isomorphic-git は index も working tree も同じ fs の上で書き換えるので、
  * 二つが重なると互いの途中を書き換えてしまう。利用者が押した操作 (取り込み・
- * 復元) と自動の送信が重なりうることを前提に、書き換える操作を入口で一列に
+ * 復元) と自動の送信が重なりうるので、書き換える操作を入口で一列に
  * 並べる。待たせるのは同じ台帳への次の書き換えだけで、順は来た順。前の操作が
  * 失敗しても列は止めない。
  *

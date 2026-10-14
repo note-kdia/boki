@@ -114,7 +114,7 @@ export type JournalCriteria = {
  * directive を仕訳帳の行に直し、新しいものが上に来るように向きを反転する関数。
  *
  * `Ledger.fromFiles` が日付順に並べたものを返す (パースエラーのある台帳でも、
- * include をまたいでも。@rustledger/wasm 0.22.0 で確かめた) ことを前提に、
+ * include をまたいでも。@rustledger/wasm 0.22.0 で確かめた) ので、
  * 並べ替えはせず、向きを反転するだけにする。仕訳帳の並びが崩れたら、原因は
  * この関数ではなく台帳の組み立て側にある。
  *

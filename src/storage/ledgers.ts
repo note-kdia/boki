@@ -171,7 +171,7 @@ function deleteDatabase(name: string): Promise<void> {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
     // 開いたままの接続があっても、消す要求は残り、接続を閉じたときか次に
-    // 開いたときに消えることを前提に、待たずに先へ進む
+    // 開いたときに消えるので、待たずに先へ進む
     request.onblocked = () => resolve();
     request.onerror = () =>
       reject(

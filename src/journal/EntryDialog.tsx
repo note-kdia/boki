@@ -17,7 +17,7 @@ import { readBlock, removeBlock, replaceBlock } from "./entryText";
  * 出すのはその記入が占める行だけで、ファイル全体ではない。
  *
  * 台帳の誤りは他のファイルまで見ないと分からない (open していない勘定科目、
- * 合わない残高) ことを前提に、書いているあいだも、誤りと補完はファイル全文の形に
+ * 合わない残高) ので、書いているあいだも、誤りと補完はファイル全文の形に
  * 戻してから見る。返ってきた誤りの行は、窓に見えている範囲の行に直して下線を
  * 引く。
  *
@@ -66,7 +66,7 @@ export function EntryDialog({
   );
 
   /**
-   * エディタを作り直さないことを前提に、外から渡る値は ref 越しに最新を参照する。
+   * エディタを作り直さないので、外から渡る値は ref 越しに最新を参照する。
    * `latestText` は、保存の直前に台帳が変わっていないかを見るのにも使う。
    */
   const latestText = useRef(text);
@@ -199,7 +199,7 @@ export function EntryDialog({
               DIAGNOSTICS_DELAY_MS,
             );
           },
-          // 数行だけを出すことを前提に、行番号は置かない
+          // 数行だけを出すので、行番号は置かない
           lineNumbers: false,
         }),
       }),

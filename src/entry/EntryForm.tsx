@@ -338,8 +338,8 @@ function toDraft(form: FormState): EntryDraft {
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
 /**
- * フォームは台帳が読めてから組み立てる。欄の初期値 (通貨) を台帳から採ることを
- * 前提に、台帳を待つコンポーネントと欄を持つコンポーネントを分け、欄を持つ側は
+ * フォームは台帳が読めてから組み立てる。欄の初期値 (通貨) を台帳から採るので、
+ * 台帳を待つコンポーネントと欄を持つコンポーネントを分け、欄を持つ側は
  * 台帳が読めてから描画する。
  */
 export function EntryForm({ seed, onSaved, onSimple }: EntryFormProps) {

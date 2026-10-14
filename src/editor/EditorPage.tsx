@@ -156,7 +156,7 @@ function FileEditor({
     try {
       await save(path, written);
       saved.current = written;
-      // 保存を待つあいだにも利用者が書き足せることを前提に、未保存かどうかを
+      // 保存を待つあいだにも利用者が書き足せるので、未保存かどうかを
       // 今のテキストで判定し直す
       const now = view.current?.state.doc.toString() ?? written;
       setUnsaved(now !== written);
@@ -209,7 +209,7 @@ function FileEditor({
     [check, isEntryPoint, path],
   );
 
-  // エディタを作り直さないことを前提に、外から渡る関数は ref 越しに最新を参照する
+  // エディタを作り直さないので、外から渡る関数は ref 越しに最新を参照する
   const latestCommit = useRef(commit);
   const latestInspect = useRef(inspect);
   const latestComplete = useRef(complete);

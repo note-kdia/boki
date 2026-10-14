@@ -11,7 +11,7 @@ import { tags as t } from "@lezer/highlight";
 /**
  * beancount のシンタックスハイライト。
  *
- * beancount の Lezer 文法が無いことを前提に、行単位の簡易なトークナイザで
+ * beancount の Lezer 文法が無いので、行単位の簡易なトークナイザで
  * 色分けする。目的は、利用者が読むときに構造が見えることだけ。誤りの検出は、
  * rustledger が返す誤りを lint として出す `beancountEditor.ts` が受け持つ。
  *

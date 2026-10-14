@@ -72,7 +72,7 @@ export type LedgerContextValue = {
     write(path: string, content: string, note: string): Promise<void>;
     /**
      * バイト列のまま扱う。取り込んだ明細の CSV の文字コードをプロファイルが
-     * 決めることを前提に、ここではデコードしない。
+     * 決めるので、ここではデコードしない。
      */
     readBytes(path: string): Promise<Uint8Array | undefined>;
     writeBytes(path: string, bytes: Uint8Array, note: string): Promise<void>;

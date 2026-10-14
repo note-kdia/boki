@@ -15,7 +15,7 @@ import { useBudgetRows, type BudgetRow } from "./useBudgetRows";
 /**
  * 予算。今日・今週・今月にいくらまで使えて、いくら使ったかを並べる。
  *
- * 予算額を残りの日数で配り直すことを前提に、並ぶのは `until:` を書いて期間を
+ * 予算額を残りの日数で配り直すので、並ぶのは `until:` を書いて期間を
  * 持つ見込みの取引 (`plans/budget_forecast.md`) だけ。
  *
  * 一つの予算枠を一行にして、月・週・日の桁を並べる。
