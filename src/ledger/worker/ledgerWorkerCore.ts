@@ -53,8 +53,8 @@ export function createLedgerWorkerCore(
   }
 
   /**
-   * 書きかけのテキストの誤りを見る。組んだ台帳はその場で捨てるので、
-   * 保存していない内容が仕訳帳の見ているものに混ざらない。
+   * 書きかけのテキストの誤りだけを返す。仕訳帳が保存済みの内容だけを表示する
+   * よう、ここで組んだ台帳はその場で捨てる。
    */
   function check(files: FileMap, entryPoint: string): LedgerResponse {
     if (!(entryPoint in files)) {

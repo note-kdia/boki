@@ -20,7 +20,7 @@
 export type DateField = "year4" | "year2" | "month" | "day" | "weekday";
 
 /**
- * 曜日の綴り方。見本にどう書いたかで決まるので、画面の言語には引きずられない。
+ * 曜日の綴り方。見本の書き方だけで決まる。
  */
 export type WeekdayStyle =
   | "en-long"

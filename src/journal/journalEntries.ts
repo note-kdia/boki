@@ -235,7 +235,7 @@ function describe(
         units: profitAndLoss(directive.postings, roots),
       };
     case "balance":
-      // 金額は posting と同じ列に置きたいので、見出しには混ぜない
+      // 金額は posting と同じ列に置くので、見出しは勘定科目だけにする
       return {
         title: directive.account,
         accounts: [directive.account],

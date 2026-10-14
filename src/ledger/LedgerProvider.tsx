@@ -61,8 +61,8 @@ type Ask = (queryString: string) => Promise<QueryResult>;
 /**
  * git の操作。読み込みが済んでから差し込まれる。
  *
- * 進み遅れ (`tracking`) と登録済みのリモート (`remote`) はここではなく画面に
- * 配る値なので、操作の側は持たない。
+ * 進み遅れ (`tracking`) と登録済みのリモート (`remote`) は画面に配る値なので、
+ * 操作の型からは除く。
  */
 type GitOps = Omit<
   LedgerContextValue["git"],
@@ -115,8 +115,8 @@ export function LedgerProvider({
   }, []);
 
   /**
-   * 付属ファイルの口。中身は ref しか見ないので、一度作ったら変わらない。
-   * 画面側がこれを effect の依存に置けるよう、識別子を保つ。
+   * 付属ファイルを読み書きする関数。ref だけを参照するので、一度作ったものを
+   * 使い続ける。
    */
   const sidecar = useMemo<LedgerContextValue["sidecar"]>(() => {
     /**

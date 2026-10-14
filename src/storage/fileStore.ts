@@ -89,8 +89,8 @@ export type FileStoreOptions = {
    */
   openHistory?: (fs: LedgerFs) => Repository;
   /**
-   * 履歴を残せなかったときに呼ばれる。保存そのものは成功しているので、
-   * ここで止めない。履歴が一つ欠けるより、書いたテキストが消えるほうが重い。
+   * 履歴を残せなかったときに呼ばれる。保存そのものは成功しているので、処理は
+   * 続ける。履歴が一つ欠けるより、書いたテキストが消えるほうが損失が大きいため。
    */
   onHistoryFailure?: (error: unknown) => void;
 };

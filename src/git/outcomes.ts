@@ -57,10 +57,8 @@ export function pushed(outcome: PushOutcome, m: Messages): string {
 /**
  * 取り込んで送った結果。
  *
- * 通ったときは「同期完了」とだけ言う。取り込んだ件数も送った件数も、済んで
- * しまえば人がすることは無いので、内訳は出さない。止まったときだけ、止まった
- * ところの理由をそのまま見せる (取り込みで止まったならその理由、送るところで
- * 止まったならそちら)。
+ * 通ったときは「同期完了」だけを出す。同期が済めば、利用者がすることは無いため。
+ * 止まったときは、止まった段階 (取り込みか送信か) の理由をそのまま出す。
  */
 export function synced(outcome: SyncOutcome, m: Messages): string {
   if (settledSync(outcome)) return m.git.syncDone;

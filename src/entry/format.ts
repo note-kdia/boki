@@ -98,11 +98,10 @@ function quote(text: string): string {
  * 勘定科目と数値で桁を使い切ったときは詰めずに桁を越える。
  * 金額を省いた posting は勘定科目だけを書く。
  *
- * 桁は等幅フォントで見たときの見た目で数える。`String.length` は UTF-16 の
- * 要素数なので、全角を含む勘定科目 (`費用:食料品` は 6 文字で 11 桁) では
- * 揃わない。Ambiguous 幅の文字 (○ ± × など) は 1 桁として数える
- * (string-width の既定)。等幅フォントは欧文フォントに CJK を継ぐ形が多く、
- * そこでは 1 桁で描かれる。
+ * 桁は等幅フォントで見たときの見た目で、string-width で数える (`費用:食料品` は
+ * 6 文字で 11 桁)。Ambiguous 幅の文字 (○ ± × など) は 1 桁として数える
+ * (string-width の既定)。等幅フォントは欧文フォントに CJK フォントを
+ * フォールバックさせる構成が多く、そこでは 1 桁で描かれる。
  */
 function formatPostings(
   postings: readonly PostingDraft[],

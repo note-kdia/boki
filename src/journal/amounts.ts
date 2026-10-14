@@ -73,8 +73,8 @@ export function scaleOf(text: string): number {
 /**
  * 桁区切りを入れる。区切り文字が空なら台帳のテキストのまま返す。
  *
- * 足すのは千の位の区切りだけで、小数点は動かさない。台帳に書いてある数字と
- * 見比べられなくなるため。
+ * 足すのは千の位の区切りだけで、小数部は台帳のまま残す。利用者が台帳に書いてある
+ * 数字と見比べられるようにするため。
  */
 export function groupDigits(number: string, separator: string): string {
   if (separator === "") return number;

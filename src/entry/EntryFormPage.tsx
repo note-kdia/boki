@@ -70,7 +70,7 @@ export function EntryFormPage() {
         }}
         onDetailed={(draft) => {
           setCarried(draft);
-          // 行き来はリンクでできるので、履歴には積まない
+          // 履歴は置き換える。簡易と詳細はリンクで行き来できるため
           setParams({ form: "full" }, { replace: true });
         }}
         /*
@@ -96,9 +96,9 @@ export function EntryFormPage() {
         setParams({ form: "simple" }, { replace: true });
       }}
       onSaved={(saved) => {
-        // 取り込みから来た一件は、書いたら取り込み画面へ返す。次にすることは
-        // 次の行なので、ここに留まっても打つものがない。取り消しは向こうで
-        // できるよう、戻す材料を持たせる
+        // 取り込みから来た一件は、保存したら取り込み画面へ戻る。利用者が次に
+        // 記入するのは明細の次の行のため。取り込み画面で取り消せるよう、保存した
+        // もの (`saved`) を渡す
         if (fromImport === undefined) return;
         navigate("/import", { state: { saved } });
       }}

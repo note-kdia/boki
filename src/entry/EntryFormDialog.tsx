@@ -13,8 +13,8 @@ import { EntryForm } from "./EntryForm";
  * 窓は上端を決め打ちにして、下へ伸び縮みさせる。種別を選び替えると欄の数が
  * 変わるので、真ん中に置くと打っている欄まで上下に動いてしまう。
  *
- * たぐる役は <dialog> が持ち、見える箱 (`.entry-window`) は切らない。勘定科目の
- * 候補が箱の下端を越えても、押し込められずにそのまま出せるようにするため。
+ * スクロールは <dialog> が受け持ち、見える箱 (`.entry-window`) の overflow は
+ * 既定 (visible) のままにして、勘定科目の候補が箱の下端を越えて出るようにする。
  */
 
 export function EntryFormDialog({ onClose }: { onClose(): void }) {

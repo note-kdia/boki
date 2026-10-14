@@ -12,8 +12,8 @@ import { tags as t } from "@lezer/highlight";
  * beancount のシンタックスハイライト。
  *
  * 既存の Lezer 文法が無いので、まずは行単位の簡易なトークナイザで済ませる。
- * 目的は「読むときに構造が見えること」だけで、正しさの判定はしない。誤りは
- * rustledger が返すものを lint として出すので、ここで見つける必要はない。
+ * 目的は、利用者が読むときに構造が見えることだけ。誤りの検出は、rustledger が
+ * 返す誤りを lint として出す `beancountEditor.ts` が受け持つ。
  *
  * 種別の名前は beancount の語彙のままにして、色との対応は tokenTable と
  * HighlightStyle の 2 箇所だけで完結させる。

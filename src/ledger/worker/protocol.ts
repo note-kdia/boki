@@ -50,8 +50,8 @@ export type LedgerRequest =
    */
   | { type: "build"; files: FileMap; entryPoint: string; cache?: LedgerCache }
   /**
-   * 書きかけのテキストを組んで、誤りだけを返す。直近に組んだ台帳は
-   * 差し替えないので、保存していない内容が仕訳帳や残高に漏れない。
+   * 書きかけのテキストを組んで、誤りだけを返す。仕訳帳や残高が保存済みの内容
+   * だけを表示するよう、直近に組んだ台帳はそのまま残す。
    */
   | { type: "check"; files: FileMap; entryPoint: string }
   /**

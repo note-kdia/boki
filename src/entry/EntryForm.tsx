@@ -39,8 +39,8 @@ import { chooseTarget, TARGET_KEY } from "./target";
  * 種別 (取引・残高・残高調整・口座を開く・閉じる) は先に選ぶ。選ぶと欄が入れ替わる
  * ので、四つが常に見えていて、いま何を書いているかも分かるタブにする。
  *
- * 保存してもフォームは閉じない。家計簿は続けて記入するのが普通なので、日付・種別・
- * 書き込み先を残して、中身だけを空にする。
+ * 保存後もフォームは開いたままにし、日付・種別・書き込み先を残して、ほかの欄を
+ * 空にする。家計簿では続けて何件も記入するのが普通なため。
  */
 
 /** 書き始める中身。仕訳帳からの複製や、取り込み画面からの一行が渡ってくる。 */
@@ -154,12 +154,7 @@ function isBlank(posting: PostingDraft): boolean {
   );
 }
 
-/**
- * いちばん下の空行は、記入の途中で置いてあるだけなので数に入れない。
- *
- * 打ち始めると下に空行が増える作りなので、最後の行は常に空になる。これを
- * そのまま台帳に渡すと、勘定科目が抜けた明細として咎めることになる。
- */
+/** 台帳に渡す明細から、末尾の空の明細を除く。 */
 function withoutTrailingBlanks(postings: readonly PostingDraft[]): PostingDraft[] {
   const kept = [...postings];
   while (kept.length > 0 && isBlank(kept[kept.length - 1])) kept.pop();
@@ -187,10 +182,10 @@ function initialForm(currency: string): FormState {
 /**
  * 台帳にある directive を、フォームの状態に写す。
  *
- * 仕訳帳から「複製」で来たときに使う。日付もそのまま持ってくる。写しは写しで、
- * いつの記入にするかは人が決めることなので、こちらで今日に付け替えない。
+ * 仕訳帳から「複製」で来たときに使う。日付も元の directive のまま写し、いつの
+ * 記入にするかは利用者が決める。
  *
- * フォームで書けない種別 (price や note など) は写せないので undefined を返す。
+ * フォームに無い種別 (price や note など) では undefined を返す。
  * 明細の原価や価格も落ちる (フォームに欄が無い)。複製は書き始める場所を用意する
  * ものなので、足りない分は人が書き足す。
  */
@@ -346,11 +341,9 @@ function toDraft(form: FormState): EntryDraft {
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
 /**
- * 台帳が読めるまでは、フォームを組み立てない。
- *
- * 欄の初期値 (通貨) は台帳から採るので、読み込み中に組み立ててしまうと空の
- * まま残ってしまう。待つ側と欄を持つ側を分けて、初期値の要る側が台帳の
- * 揃ったあとにだけ現れるようにする。
+ * フォームは台帳が読めてから組み立てる。欄の初期値 (通貨) を台帳から採るので、
+ * 台帳を待つコンポーネントと欄を持つコンポーネントを分け、欄を持つ側は台帳が
+ * 読めてから描画する。
  */
 export function EntryForm({ seed, onSaved, onSimple }: EntryFormProps) {
   const { state } = useLedger();
@@ -871,7 +864,7 @@ function LoadedEntryForm({
                       />
                     </td>
                     <td>
-                      {/* いちばん下の空行には出さない。打てば増える行なので */}
+                      {/* 削除ボタンは、いちばん下の空行以外に出す */}
                       {form.postings.length > 2 &&
                         index < form.postings.length - 1 && (
                           <button

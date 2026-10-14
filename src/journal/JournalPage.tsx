@@ -71,7 +71,7 @@ let addingForm = false;
 
 /**
  * 並べ方。いまは日付でまとめるかどうかだけ。絞り込みではなく見え方の設定なので、
- * 種別のトグルと同じく「条件を消す」では消さない。
+ * 種別のトグルと同じく「条件を消す」を押しても残す。
  */
 const GROUPINGS = ["day"] as const;
 type Grouping = (typeof GROUPINGS)[number];
@@ -156,8 +156,8 @@ export function JournalPage() {
 
   /**
    * 期間の終わり (`until:`)。日付として読めるものだけ書き方を直し、読めない
-   * ものは書いてあるまま出す。仕訳帳は台帳を写す場所なので、直せないものを
-   * 隠さない。
+   * ものは書いてあるまま出す。仕訳帳は台帳をそのまま表示する画面なので、直せない
+   * ものも表示する。
    */
   const untilText = (until: string | undefined) =>
     until === undefined
@@ -395,8 +395,7 @@ const TOGGLE_LABELS: Record<EntryToggle, string> = {
 /**
  * 種別のトグル。押されている (aria-pressed) 種別が仕訳帳に出る。
  *
- * `*` `!` `#` は `Txn` の下にある。`Txn` を切っているあいだは取引そのものが
- * 出ないので、この三つは効かない。
+ * `*` `!` `#` は `Txn` の下にあり、`Txn` を出しているときだけ効く。
  */
 function KindToggles({
   hidden,
@@ -639,8 +638,8 @@ function EntryRow({
 }
 
 /**
- * 見出し。取引は支払先と摘要を別の要素で出す。あいだの中黒は CSS で描くので、
- * どちらか片方しか無い取引でも区切りだけが残ることがない。
+ * 見出し。取引は支払先と摘要を別の要素で出す。あいだの中黒は CSS で描き、
+ * 支払先と摘要の両方があるときだけ出る。
  */
 function Title({ entry }: { entry: JournalEntry }) {
   if (entry.payee === undefined && entry.narration === undefined) {
@@ -686,7 +685,7 @@ function PostingRow({
  * 金額の無い行でも桁だけは置く。列は行をまたいで同じ幅で並ぶ。
  *
  * 通貨をまたぐ取引では金額が複数になるので、数値と通貨をそれぞれ同じ数だけ
- * 縦に積む。左右で行数が揃うので、どの数値がどの通貨かはずれない。
+ * 縦に積む。
  */
 function Units({
   units,

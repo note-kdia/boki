@@ -102,8 +102,8 @@ export function simpleDraft(state: SimpleState): TransactionDraft | BalanceDraft
  *
  * 渡す通貨は既定で、打ってあればそちらを持っていく。
  *
- * 打っていない欄は落ちたことにしない。書き始めた直後に切り替えたときに、何も
- * 失っていないのに訊かれるのを避けるため。
+ * 落ちたものとして数えるのは、打ってあった欄だけ。書き始めた直後に簡易へ切り替えた
+ * ときに、何も失っていないのに確認の窓を出さないため。
  */
 export function simpleFrom(
   draft: EntryDraft,
@@ -165,7 +165,7 @@ function fromTransaction(
   // 形が違う。持っていけるのは金額まで
   if (!shaped) return { state: { ...state, amount: booked.amount }, lost: true };
 
-  // まだ勘定科目を打っていない。向きは決めようがないので、既定のまま渡す
+  // 勘定科目が未入力なら、向きは既定のまま渡す
   if (booked.account === "" && (other?.account ?? "") === "") {
     return { state: { ...state, amount: booked.amount }, lost: dropped };
   }

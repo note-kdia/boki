@@ -38,8 +38,8 @@ export type LedgerClient = {
     cache?: LedgerCache,
   ): Promise<LedgerSnapshot>;
   /**
-   * 書きかけのテキストの誤りを見る。直近に組んだ台帳は差し替えないので、
-   * 保存していない内容が仕訳帳に漏れない。
+   * 書きかけのテキストの誤りだけを返す。仕訳帳が保存済みの内容だけを表示する
+   * よう、直近に組んだ台帳はそのまま残す。
    */
   check(files: FileMap, entryPoint: string): Promise<BeancountError[]>;
   /**

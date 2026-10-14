@@ -40,7 +40,7 @@ import { useImportSettings } from "./useImportSettings";
  * 必ずずれるし、フォームのほうが候補入力を持っていて打ちやすい。
  *
  * 台帳に入れた行は、戻ってきたときに「台帳にあり」に変わる。判定は台帳の
- * テキストから毎回導くので、この画面は何も覚えない。
+ * テキストから毎回導く。
  */
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
@@ -179,7 +179,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   };
 
   /**
-   * 読み方を選び直す。開いている明細はそのプロファイルで読むだけで、動かさない。
+   * 読み方を選び直す。開いている明細は、いまのフォルダに置いたまま、選んだ
+   * プロファイルで読み直す。
    *
    * 明細は描いた時点のものではなく、いま覚えているものを見る。置き終えた置き場所が
    * 描き直しより先に届くことがあり、古いほうを見ると置いてある明細をもう一度置く。
@@ -265,7 +266,8 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
                   {entry.name}
                 </option>
               ))}
-              {/* 列の割り当ては明細の見本から決めるので、開いていないと作れない */}
+              {/* 列の割り当ては明細の見本から決めるので、新しいプロファイルは
+                  明細を開いているときだけ作れる */}
               {file !== undefined && <option value="">{m.csvImport.newProfile}</option>}
             </select>
           </label>
@@ -947,7 +949,7 @@ type Role = (typeof ROLES)[number];
  *
  * 列の割り当ては、見出しの列を並べて一つずつ何として読むかを選ぶ形にする。
  * 金額の列がどう分かれているか (符号つき一列、支出だけの一列、入金と出金の
- * 二列) も、選んだ役割から決まるので、別に聞かない。
+ * 二列) も、選んだ役割から決める。
  */
 function ProfileForm({
   profile,

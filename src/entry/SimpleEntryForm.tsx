@@ -199,7 +199,7 @@ function LoadedSimpleForm({
   const ready = validateDraft(draft, roots).length === 0;
   const choices = accountRootsFor(form, roots);
 
-  // 式を打っている途中か。畳むまでは金額ではないので、次の段へは進めない
+  // 式を打っている途中か。次の段へ進めるのは、式を計算して一つの数にしてから
   const pending = hasOperator(form.amount);
 
   /** 打った式を一つの数に畳んでから次へ進む。 */
@@ -237,7 +237,7 @@ function LoadedSimpleForm({
         account: "",
         payee: "",
       }));
-      // 書き終えた段はもう用が無いので、履歴には積み直さない
+      // 書き終えた段へ「戻る」で戻らないよう、履歴は置き換える
       onStep("amount", { replace: true });
     } finally {
       setSaving(false);
@@ -411,7 +411,7 @@ function LoadedSimpleForm({
               <button
                 type="button"
                 className={pending ? "simple-next simple-equals" : "simple-next"}
-                // 金額を打つための段なので、打つまでは次に進めない
+                // 次へ進めるのは、金額を打ってから
                 disabled={form.amount === ""}
                 aria-label={pending ? m.entry.simple.equals : undefined}
                 onClick={() => {
@@ -540,8 +540,8 @@ function LoadedSimpleForm({
 /**
  * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。
  *
- * 上のバーに接した位置に貼り付けて、たぐっても動かさない。長い一覧の途中でも
- * 戻り道が同じ場所にあるようにするため。
+ * 上のバーの直下に固定する (sticky)。長い一覧をスクロールした途中でも、戻る印が
+ * 同じ場所にあるようにするため。
  */
 function StepHead({
   icon,
@@ -641,8 +641,9 @@ const RECENT_SHOWN = 8;
  * 選べる勘定科目。画面いっぱいに並べ、押すと選んで元の段に戻る。
  *
  * 二段にする。上はこの端末で最近使ったもの (いつも打つ数個はここで足りる)、
- * 下は台帳にあるすべてで、こちらは根ごとに分ける。台帳に無い科目は選べない。簡易は「いつもの記入を速く」
- * ためのものなので、新しい科目を作るような記入は詳細のフォームに任せる。
+ * 下は台帳にあるすべてで、こちらは根ごとに分ける。選べるのは台帳にある科目だけ。
+ * 簡易は「いつもの記入を速く」するためのものなので、新しい科目を使う記入は詳細の
+ * フォームで行う。
  */
 function AccountPicker({
   label,

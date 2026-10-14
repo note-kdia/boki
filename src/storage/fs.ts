@@ -23,8 +23,7 @@ export function isNotFound(error: unknown): boolean {
 }
 
 /**
- * 保存領域を開く。IndexedDB の別のデータベースを使うので、`meta` などを
- * 入れてある同名のデータベースとはぶつからない。
+ * 保存領域を開く。`meta` などとは別の IndexedDB のデータベースを使う。
  */
 export function openLedgerFs(name: string): LedgerFs {
   return new FS(`${name}-fs`);

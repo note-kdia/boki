@@ -152,7 +152,7 @@ export type Repository = {
   readLedger(oid: string): Promise<FileMap>;
   /** 送り先の URL。まだ決めていなければ undefined。 */
   getRemote(): Promise<string | undefined>;
-  /** 送り先を決める。`.git/config` に書くので、台帳と一緒には運ばれない。 */
+  /** 送り先を決める。`.git/config` に書く。 */
   setRemote(url: string): Promise<void>;
   /**
    * 空の保存領域に、リモートの台帳をまるごと引いてくる。
@@ -578,10 +578,10 @@ export function openRepository(
  * 操作が失敗しても列は止めない (失敗はそれを呼んだ側の話で、あとから来た
  * ものには関わりない)。
  *
- * 読むだけの操作 (status・log・readLedger・getRemote) は並ばせない。画面は
- * これを絶えず呼ぶので、書き換えの後ろに積むと出るのが遅れる。書き換えの
- * 途中の姿が見えることはあるが、そのときは書き換えが済んだところでまた
- * 読み直す。git 自身も、index.lock で止めるのは書くほうだけにしている。
+ * 読むだけの操作 (status・log・readLedger・getRemote) は列に並ばせず、すぐに
+ * 実行する。画面はこれを絶えず呼ぶので、書き換えの後ろで待たせると表示が遅れる。
+ * 書き換えの途中の状態を読むことはあるが、そのときは書き換えが済んだところで
+ * 画面が読み直す。git 自身も、index.lock で止めるのは書くほうだけにしている。
  *
  * 並べたものの中では、もとの操作どうしを直に呼ぶ (`pull` の中の fetch と
  * merge)。ここを通ると自分の番を待つことになり、その場で止まってしまう。

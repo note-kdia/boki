@@ -7,8 +7,8 @@ import type { DirectiveJson, LedgerOptions } from "../ledger/rustledger";
  * タグ、使っている通貨。手で打たずに済むだけでなく、綴りの揺れ (`Expenses:Food`
  * と `Expenses:食費` が混ざる) を防ぐ意味がある。
  *
- * 補完 (`ledgerClient.complete`) は使わない。あちらは書きかけのテキストの
- * カーソル位置から文脈を判じるもので、欄が分かれているフォームには合わない。
+ * 補完 (`ledgerClient.complete`) はエディタ向けで、テキストのカーソル位置から
+ * 文脈を判断する。欄の分かれたフォームでは、欄そのものが文脈になる。
  */
 
 export type EntrySuggestions = {

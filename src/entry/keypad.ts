@@ -61,7 +61,7 @@ export function showAmount(expression: string, separator: string): string {
     .join("");
 }
 
-/** 式が畳まれていないか。畳むまでは金額ではなく式なので、次の段へは進めない。 */
+/** 演算子が残っているか。残っているあいだは、金額ではなく計算前の式。 */
 export function hasOperator(amount: string): boolean {
   return [...amount].some(isOperator);
 }

@@ -14,11 +14,11 @@ import type { DirectiveJson, TypedValueJson } from "./rustledger";
  *     2026-09-01 custom "boki-option" "commodity_format" "1,000"
  *
  * beancount の `option` は既知のキーしか受けないので、アプリ固有の設定は
- * custom に載せる (Fava の `fava-option` と同じ手口)。
+ * custom に載せる (Fava の `fava-option` と同じ方法)。
  *
- * ここに書かれるのは人が手で書くテキストなので、知らないキーも壊れた値も
- * 台帳の誤りにはしない。読めたものだけ効かせ、残りは無視した記録として返す。
- * 同じキーが複数あれば後に書いたものが勝つ (directives は日付順で届く)。
+ * 利用者が手で書くテキストなので、読めたものだけ効かせ、知らないキーや読めない
+ * 値は台帳の誤りではなく、無視した記録として返す。同じキーが複数あれば後に
+ * 書いたものを使う (directives は日付順で届く)。
  */
 
 export const BOKI_OPTION_TYPE = "boki-option";
