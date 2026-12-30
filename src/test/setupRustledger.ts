@@ -23,4 +23,5 @@ afterEach(cleanup);
 
 // 画面は閲覧者の都合 (前回の絞り込み、前回の書き込み先) を localStorage に
 // 覚える。テストのあいだで持ち越すと、前のテストの条件で次が始まってしまう。
-afterEach(() => localStorage.clear());
+// Worker のテストは Node の環境で動き、localStorage が無い。
+afterEach(() => globalThis.localStorage?.clear());

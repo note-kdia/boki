@@ -17,7 +17,7 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src"],
+  "include": ["src", "worker"],
   // node の API に触るもの (fixture をバイト列で読むテストと setup) は
   // ブラウザ側の型付けから外す。前者は tsconfig.test.json、後者は
   // tsconfig.node.json の側で見る。
