@@ -565,7 +565,7 @@ export function openRepository(
     },
   };
 
-  return oneAtATime(operations);
+  return oneAtATime(operations, () => fs.promises.flush());
 }
 
 /**
@@ -583,12 +583,23 @@ export function openRepository(
  *
  * 並べたものの中では、もとの操作どうしを直に呼ぶ (`pull` の中の fetch と
  * merge)。ここを通ると自分の番を待つことになり、その場で止まってしまう。
+ *
+ * 書き換えたものは、済んだと返す前に `persist` で保存し終える。返した直後に
+ * 閉じられても残るようにするため。
  */
-function oneAtATime(repo: Repository): Repository {
+function oneAtATime(
+  repo: Repository,
+  persist: () => Promise<void>,
+): Repository {
   let queue: Promise<unknown> = Promise.resolve();
 
   const run = <T>(work: () => Promise<T>): Promise<T> => {
-    const next = queue.then(work, work);
+    const persisted = async () => {
+      const result = await work();
+      await persist();
+      return result;
+    };
+    const next = queue.then(persisted, persisted);
     queue = next.catch(() => undefined);
     return next;
   };

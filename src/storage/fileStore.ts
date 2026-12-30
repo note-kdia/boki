@@ -126,6 +126,8 @@ function createFileStore(
         new Error(`Could not record in the history: ${note}`, { cause: error }),
       );
     }
+    // 保存が済んだと返した時点で閉じられても、書いたものが残るようにする
+    await files.flush();
   };
 
   const readConfig = async (): Promise<Record<string, unknown>> => {
