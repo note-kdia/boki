@@ -1,3 +1,0 @@
-# react-router の行き先に直接来ても index.html を返す (SPA)。
-# 実体のあるファイル (assets, wasm) はこの規則より先に配信される。
-/*  /index.html  200

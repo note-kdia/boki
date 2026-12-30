@@ -1,4 +1,12 @@
-# Cloudflare Pages の配信設定。GitHub と繋いだ自動ビルドでも、手元からの
-# `wrangler pages deploy` でも、同じ出力 (vite build の dist) を配る。
+# Cloudflare Workers の配信設定。vite build の出力 (dist) を静的ファイルとして配る。
 name = "boki"
-pages_build_output_dir = "dist"
+compatibility_date = "2026-10-18"
+
+# 端末の中の台帳はドメインごとに分かれるので、開く URL を一つにする。
+workers_dev = false
+routes = [{ pattern = "boki.note-kdia.cc", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+# react-router の行き先に直接来ても index.html を返す (SPA)。
+not_found_handling = "single-page-application"
