@@ -24,3 +24,11 @@ export function writeLocal(key: string, value: string): void {
     // 覚えられなくても、その場では選び直せる
   }
 }
+
+export function removeLocal(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // 読み書きできない設定なら、はじめから何も残っていない
+  }
+}

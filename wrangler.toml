@@ -12,5 +12,5 @@ routes = [{ pattern = "boki.note-kdia.cc", custom_domain = true }]
 directory = "./dist"
 # react-router の行き先に直接来ても index.html を返す (SPA)。
 not_found_handling = "single-page-application"
-# 中継の URL は、SPA の index.html を返さずに Worker へ渡す。
-run_worker_first = ["/git-proxy/*"]
+# 中継とログインの URL は、SPA の index.html を返さずに Worker へ渡す。
+run_worker_first = ["/git-proxy/*", "/github/token"]

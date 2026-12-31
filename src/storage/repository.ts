@@ -1,4 +1,4 @@
-import type { HttpClient } from "isomorphic-git";
+import type { GitAuth, HttpClient } from "isomorphic-git";
 
 import type { FileMap } from "../ledger/rustledger";
 import { isNotFound, type LedgerFs } from "./fs";
@@ -62,6 +62,12 @@ export type GitStatus = {
 };
 
 /**
+ * 相手に断られた。ログインしていないか、期限が切れたか、そのリポジトリを
+ * 読み書きする権限が無い。
+ */
+export type Unauthorized = { status: "unauthorized" };
+
+/**
  * 送った結果。届かなかったことも弾かれたことも、例外ではなく値で返す。文言を
  * 作るのは画面の側。
  */
@@ -71,13 +77,15 @@ export type PushOutcome =
   /** 送り先のほうが進んでいる。先に取り込まないと送れない。 */
   | { status: "rejected" }
   /** 送り先に届かなかった (落ちている・URL が違う・CORS が返らない)。 */
-  | { status: "unreachable"; reason: string };
+  | { status: "unreachable"; reason: string }
+  | Unauthorized;
 
 /** 取ってきた結果。working tree は動かさないので、何を得たかだけ。 */
 export type FetchOutcome =
   /** 取れた。`remote` は相手の枝が指すコミット (相手が空なら undefined)。 */
   | { status: "fetched"; remote: string | undefined }
-  | { status: "unreachable"; reason: string };
+  | { status: "unreachable"; reason: string }
+  | Unauthorized;
 
 /** 合わせた結果。 */
 export type MergeOutcome =
@@ -114,12 +122,14 @@ export type CloneOutcome =
   | { status: "cloned" }
   /** 相手に枝が無かった。台帳として開けるものが来ていない。 */
   | { status: "empty" }
-  | { status: "unreachable"; reason: string };
+  | { status: "unreachable"; reason: string }
+  | Unauthorized;
 
 /** 取り込みの結果。fetch して merge するので、両方の失敗が来る。 */
 export type PullOutcome =
   | MergeOutcome
-  | { status: "unreachable"; reason: string };
+  | { status: "unreachable"; reason: string }
+  | Unauthorized;
 
 export type Repository = {
   /** いまの様子。画面を描くのに要るものを一度に返す。 */
@@ -194,6 +204,11 @@ export type RepositoryOptions = {
    * 読み込む。テストからは、届かないクライアントや偽の送り先を差し込む。
    */
   openHttp?: () => Promise<HttpClient>;
+  /**
+   * 相手が認証を求めたときに、その URL に渡すもの。渡すものが無ければ
+   * undefined。既定では何も渡さない。
+   */
+  credentials?: (url: string) => Promise<GitAuth | undefined>;
 };
 
 /** ブラウザの fetch で話す HTTP の口。isomorphic-git に同梱のもの。 */
@@ -204,11 +219,31 @@ async function loadHttp(): Promise<HttpClient> {
 export function openRepository(
   fs: LedgerFs,
   dir = "/",
-  { openHttp = loadHttp }: RepositoryOptions = {},
+  {
+    openHttp = loadHttp,
+    credentials = () => Promise.resolve(undefined),
+  }: RepositoryOptions = {},
 ): Repository {
   const git = async () => {
     await provideBuffer();
     return await import("isomorphic-git");
+  };
+
+  /**
+   * 一度のやり取りで使う認証。`used` は、認証情報を渡したかどうか。
+   *
+   * 渡すものが無ければ何も返さず、isomorphic-git は 401 のまま終える。
+   */
+  const authenticate = () => {
+    const auth = {
+      used: false,
+      onAuth: async (url: string): Promise<GitAuth | void> => {
+        const found = await credentials(url);
+        auth.used = found !== undefined;
+        return found;
+      },
+    };
+    return auth;
   };
 
   /** 働く木の中のパスを、fs のパスにする。 */
@@ -307,18 +342,20 @@ export function openRepository(
     await prepare();
     const { fetch } = await git();
     const ref = await branchName();
+    const auth = authenticate();
 
     try {
       await fetch({
         fs,
         http: await openHttp(),
+        onAuth: auth.onAuth,
         dir,
         remote: REMOTE,
         ref,
         singleBranch: true,
       });
     } catch (error) {
-      return describeReachFailure(error);
+      return describeReachFailure(error, auth.used);
     }
 
     return { status: "fetched", remote: await resolve(await trackingRef()) };
@@ -504,11 +541,13 @@ export function openRepository(
       // ここでは prepare() を呼ばない。clone は自分で init するし、
       // 空の場所に引いてくるものだから
       const { clone } = await git();
+      const auth = authenticate();
 
       try {
         await clone({
           fs,
           http: await openHttp(),
+          onAuth: auth.onAuth,
           dir,
           url,
           remote: REMOTE,
@@ -517,7 +556,7 @@ export function openRepository(
       } catch (error) {
         // 相手に枝が一つも無いと、取り出す先が決まらずに終わる
         if (codeOf(error) === "NotFoundError") return { status: "empty" };
-        return describeReachFailure(error);
+        return describeReachFailure(error, auth.used);
       }
 
       return { status: "cloned" };
@@ -545,7 +584,7 @@ export function openRepository(
       }
 
       const fetched = await fetchRemote();
-      if (fetched.status === "unreachable") return fetched;
+      if (fetched.status !== "fetched") return fetched;
       return await mergeInto();
     },
 
@@ -555,12 +594,20 @@ export function openRepository(
 
       const ref = await branchName();
       const oid = await resolveRef({ fs, dir, ref });
+      const auth = authenticate();
 
       try {
-        await push({ fs, http: await openHttp(), dir, remote: REMOTE, ref });
+        await push({
+          fs,
+          http: await openHttp(),
+          onAuth: auth.onAuth,
+          dir,
+          remote: REMOTE,
+          ref,
+        });
         return { status: "pushed", oid };
       } catch (error) {
-        return describePushFailure(error);
+        return describePushFailure(error, auth.used);
       }
     },
   };
@@ -647,7 +694,10 @@ function toChange([path, head, workdir]: StatusRow): FileChange {
  *
  * 名前の付いた失敗だけを値にし、それ以外はそのまま投げる。
  */
-function describePushFailure(error: unknown): PushOutcome {
+function describePushFailure(
+  error: unknown,
+  authenticated: boolean,
+): PushOutcome {
   const code = codeOf(error);
 
   // 送り先が先に進んでいる。手元で気づいたとき (PushRejectedError) と、
@@ -662,15 +712,21 @@ function describePushFailure(error: unknown): PushOutcome {
     return { status: "rejected" };
   }
 
-  return describeReachFailure(error);
+  return describeReachFailure(error, authenticated);
 }
 
 /** 相手に届かなかったことだけを値にする。それ以外はそのまま投げる。 */
-function describeReachFailure(error: unknown): {
-  status: "unreachable";
-  reason: string;
-} {
+function describeReachFailure(
+  error: unknown,
+  authenticated: boolean,
+): { status: "unreachable"; reason: string } | Unauthorized {
   const code = codeOf(error);
+
+  // GitHub は、認証は通っても権限の無いリポジトリを「無い」(404) と答える
+  const status = code === "HttpError" ? statusOf(error) : undefined;
+  if (status === 401 || status === 403 || (status === 404 && authenticated)) {
+    return { status: "unauthorized" };
+  }
 
   // HttpError は 2xx 以外の応答、SmartHttpError は git ではないものが応えた
   // とき (URL の打ち間違い)、TypeError は fetch 自体が通らなかったとき
@@ -684,6 +740,12 @@ function describeReachFailure(error: unknown): {
   }
 
   throw error;
+}
+
+function statusOf(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const { data } = error as { data?: { statusCode?: unknown } };
+  return typeof data?.statusCode === "number" ? data.statusCode : undefined;
 }
 
 /** 競合したファイル。`MergeConflictError` が持っている。 */

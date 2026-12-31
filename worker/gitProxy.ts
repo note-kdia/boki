@@ -8,8 +8,7 @@
  * ログにも残さない。トークンは転送するだけで、ここには保存しない。
  */
 
-/** 転送先への通信。テストからは偽の GitHub を渡す。 */
-export type Upstream = (request: Request) => Promise<Response>;
+import { fromBokiItself, PRIVATE_HEADERS, refuse, type Upstream } from "./http";
 
 const REPOSITORY_URL =
   /^\/git-proxy\/github\.com\/([A-Za-z0-9-]+)\/([\w.-]+)\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/;
@@ -29,7 +28,7 @@ export async function proxyGit(
   upstream: Upstream,
 ): Promise<Response> {
   // ほかのサイトのページから、この中継を使わせない
-  if (request.headers.get("sec-fetch-site") !== "same-origin") {
+  if (!fromBokiItself(request)) {
     return refuse(403, "Only boki itself can use this proxy");
   }
 
@@ -88,21 +87,4 @@ function targetOf(url: URL): { url: string; method: string } | undefined {
   const service = url.searchParams.get("service");
   if (service === null || !SERVICES.includes(service)) return undefined;
   return { url: `${base}?service=${service}`, method: "GET" };
-}
-
-/** 帳簿の中身を、途中のキャッシュに残さない。`_headers` は Worker の応答には付かない。 */
-const PRIVATE_HEADERS = {
-  "cache-control": "no-store",
-  "x-content-type-options": "nosniff",
-};
-
-function refuse(
-  status: number,
-  message: string,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(`${message}\n`, {
-    status,
-    headers: { "content-type": "text/plain", ...PRIVATE_HEADERS, ...headers },
-  });
 }

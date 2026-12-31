@@ -11,6 +11,7 @@ import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { GitStatus, LedgerCommit } from "../storage/repository";
 import { useMessages } from "../ui/useMessages";
+import { RemoteFields } from "./RemoteFields";
 import { fetched, pulled, pushed } from "./outcomes";
 
 /**
@@ -34,7 +35,7 @@ export function GitPage() {
   const [commits, setCommits] = useState<LedgerCommit[] | undefined>(undefined);
   const [status, setStatus] = useState<GitStatus | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  // 入力欄に書きかけのもの。書き始めるまでは登録済みのリモートを出す。
+  // 欄で決めた、これから登録する URL。決まっていなければ undefined。
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [message, setMessage] = useState("");
   // 動かしている操作。二つ同時には走らせない。
@@ -74,7 +75,6 @@ export function GitPage() {
 
   // 登録済みのリモート。リモートを登録するまで fetch はできない。
   const registered = git.remote;
-  const url = draft ?? registered ?? "";
 
   if (state.status === "loading") {
     return <p className="notice">{m.status.loading}</p>;
@@ -104,9 +104,10 @@ export function GitPage() {
 
   const register = (event: FormEvent) => {
     event.preventDefault();
+    if (draft === undefined) return;
     setResult(undefined);
     git
-      .setRemote(url.trim())
+      .setRemote(draft)
       .then(still(() => setDraft(undefined)))
       .catch(still((error: unknown) => setFailure(describe(error))));
   };
@@ -161,23 +162,16 @@ export function GitPage() {
       {failure !== undefined && <p className="notice error">{failure}</p>}
 
       <form className="remote" onSubmit={register}>
-        <label>
-          {m.git.remote}
-          <input
-            type="url"
-            value={url}
-            placeholder="https://…"
-            // パスワードマネージャに拾わせない (`LedgerSwitcher` と同じ)
-            autoComplete="off"
-            data-1p-ignore
-            data-lpignore="true"
-            data-form-type="other"
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
+        <RemoteFields
+          // 登録済みのリモートが分かったら、欄の中身をそれに合わせる
+          key={registered ?? ""}
+          registered={registered}
+          urlLabel={m.git.remote}
+          onChange={setDraft}
+        />
         <button
           type="submit"
-          disabled={url.trim() === "" || url.trim() === registered}
+          disabled={draft === undefined || draft === registered}
         >
           {m.git.registerRemote}
         </button>

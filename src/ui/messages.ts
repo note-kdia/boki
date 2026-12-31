@@ -426,6 +426,19 @@ const en = {
     duplicatesHint:
       "Two entries on the same day move the same amount through the same accounts. Check whether one of them was written twice. If one is a forecast (#), it has happened, so delete the forecast.",
   },
+  /** リモートを決める欄と、GitHub へのログイン。 */
+  remote: {
+    byUrl: "Other URL",
+    repository: "Repository",
+    chooseGitHub: 'For a repository on GitHub, choose "GitHub" above.',
+    login: "Log in with GitHub",
+    loggedIn: "Logged in to GitHub",
+    loggingIn: "Logging in to GitHub…",
+    logout: "Log out",
+    /** GitHub App を入れたリポジトリにだけアクセスできる。 */
+    install: "Choose the repositories boki can access",
+    backToGit: "Back to Git",
+  },
   git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
     current: "HEAD",
@@ -452,6 +465,9 @@ const en = {
     behind: "The remote has moved ahead. Pull first.",
     unreachable: (reason: string) =>
       `Could not reach the remote repository. ${reason}`,
+    /** ログインの期限切れと、リポジトリの権限不足。 */
+    unauthorized:
+      "The remote repository refused access. The login may have expired, or it may not cover this repository.",
     noRemote: "Register a remote repository to sync with your other devices.",
     upToDate: "Already up to date.",
     pulled: "Pulled the changes from the remote.",
@@ -831,6 +847,17 @@ const ja: Messages = {
     duplicatesHint:
       "同じ日に、同じ勘定科目へ同じ額の記入が二件あります。二度書いていないか確かめてください。片方が予測 (#) なら、それが実績になったということなので、予測の側を消します。",
   },
+  remote: {
+    byUrl: "URL を指定",
+    repository: "リポジトリ",
+    chooseGitHub: "GitHub のリポジトリは、上の「GitHub」を選んで登録してください。",
+    login: "GitHub でログイン",
+    loggedIn: "GitHub にログイン済み",
+    loggingIn: "GitHub にログインしています…",
+    logout: "ログアウト",
+    install: "アクセスを許可するリポジトリを選ぶ",
+    backToGit: "Git の画面に戻る",
+  },
   git: {
     current: "HEAD",
     restore: "Restore",
@@ -850,6 +877,8 @@ const ja: Messages = {
     pushed: "リモートリポジトリに push しました。",
     behind: "リモートが先に進んでいます。先に Pull してください。",
     unreachable: (reason) => `リモートリポジトリに接続できませんでした。${reason}`,
+    unauthorized:
+      "リモートリポジトリへのアクセスを拒否されました。ログインの期限切れか、権限不足の可能性があります。",
     noRemote: "リモートリポジトリを登録すると、他のデバイスと同期できます。",
     upToDate: "取り込むものはありません。",
     pulled: "リモートの変更を取り込みました。",

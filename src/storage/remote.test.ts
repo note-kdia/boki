@@ -102,6 +102,68 @@ describe("送り先に届かないとき", () => {
   });
 });
 
+describe("認証の要る送り先", () => {
+  const TOKEN = { username: "x-access-token", password: "secret" };
+
+  /** 認証情報が無ければ 401、あれば `status` を返す送り先。 */
+  function guarded(status: number) {
+    const seen: (string | undefined)[] = [];
+    const http: HttpClient = {
+      request: ({ url, headers }) => {
+        const given = headers?.Authorization;
+        seen.push(given);
+        return Promise.resolve({
+          url,
+          method: "GET",
+          headers: {},
+          body: [new Uint8Array()][Symbol.iterator]() as never,
+          statusCode: given === undefined ? 401 : status,
+          statusMessage: "",
+        });
+      },
+    };
+    return { http, seen };
+  }
+
+  const openGuarded = async (
+    http: HttpClient,
+    credentials?: () => Promise<typeof TOKEN | undefined>,
+  ) => {
+    const store = await openFileStore(freshName(), {
+      openHistory: (fs) =>
+        openRepository(fs, "/", {
+          openHttp: () => Promise.resolve(http),
+          credentials,
+        }),
+    });
+    await store.write("main.beancount", LEDGER);
+    await store.history.setRemote(DESTINATION);
+    return store;
+  };
+
+  it("ログインしていなければ、断られたことが値で返り、台帳は残る", async () => {
+    const { http, seen } = guarded(200);
+    const store = await openGuarded(http);
+
+    expect(await store.history.push()).toEqual({ status: "unauthorized" });
+    expect(await store.history.pull()).toEqual({ status: "unauthorized" });
+    expect(seen.every((given) => given === undefined)).toBe(true);
+    expect(await store.readAll()).toEqual({ "main.beancount": LEDGER });
+  });
+
+  it.each([
+    [401, "期限の切れたトークン"],
+    [403, "書き込めないリポジトリ"],
+    [404, "アクセスを許可していないリポジトリ"],
+  ])("渡しても %i なら (%s)、断られたことになる", async (status) => {
+    const { http, seen } = guarded(status);
+    const store = await openGuarded(http, () => Promise.resolve(TOKEN));
+
+    expect(await store.history.push()).toEqual({ status: "unauthorized" });
+    expect(seen.at(-1)).toBe(`Basic ${btoa("x-access-token:secret")}`);
+  });
+});
+
 describe("リモートが先に進んでいるとき", () => {
   it("こちらの知らないコミットを持っていたら、push は弾かれたことになる", async () => {
     // 別の端末が既に push したあと。そのコミットは手元の履歴には無い

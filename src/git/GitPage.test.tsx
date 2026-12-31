@@ -107,6 +107,7 @@ describe("リモートリポジトリに push する", () => {
 
   /** 入力欄に URL を書いて登録する。 */
   const register = (url: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: url },
     });
@@ -250,6 +251,80 @@ describe("リモートリポジトリに push する", () => {
   });
 });
 
+describe("GitHub のリポジトリに push する", () => {
+  const RELAY = `${location.origin}/git-proxy/github.com/someone/ledger.git`;
+
+  it("リポジトリ名を書いて登録すると、GitHub として表示される", async () => {
+    const { files } = await openGitPage();
+
+    fireEvent.change(screen.getByLabelText("リポジトリ"), {
+      target: { value: "someone/ledger" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+
+    // 登録されるのは、boki と同じドメインにある中継の URL
+    await waitFor(async () =>
+      expect(await files.history.getRemote()).toBe(RELAY),
+    );
+    const field = screen.getByLabelText("リポジトリ") as HTMLInputElement;
+    expect(field.value).toBe("someone/ledger");
+    // 中継を通ることは、画面には出さない
+    expect(document.body.textContent).not.toContain("git-proxy");
+  });
+
+  it("GitHub の URL をそのまま書いたら、GitHub を選ぶように促す", async () => {
+    await openGitPage();
+    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+
+    fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
+      target: { value: "https://github.com/someone/ledger.git" },
+    });
+
+    expect(screen.getByText(MESSAGES.ja.remote.chooseGitHub)).toBeTruthy();
+    const button = screen.getByRole("button", { name: "登録" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("アクセスを断られたら、届かないのとは別の理由が出る", async () => {
+    await openGitPage((fs) => ({
+      ...openRepository(fs),
+      getRemote: () => Promise.resolve(RELAY),
+      pull: () => Promise.resolve({ status: "unauthorized" as const }),
+      fetch: () => Promise.resolve({ status: "unauthorized" as const }),
+    }));
+
+    const button = await screen.findByRole("button", { name: "Fetch" });
+    await waitFor(() =>
+      expect((button as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(MESSAGES.ja.git.unauthorized).length,
+      ).toBeGreaterThan(0),
+    );
+  });
+
+  it("ログイン済みならトークンは見せず、ログアウトできる", async () => {
+    localStorage.setItem(
+      "boki:github",
+      JSON.stringify({ accessToken: "ghu_secret" }),
+    );
+    await openGitPage();
+
+    expect(screen.getByText("GitHub にログイン済み")).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain("ghu_secret");
+
+    fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
+
+    expect(
+      await screen.findByRole("button", { name: "GitHub でログイン" }),
+    ).toBeTruthy();
+    expect(localStorage.getItem("boki:github")).toBeNull();
+  });
+});
+
 describe("開いたときの同期", () => {
   const REMOTE = "https://ledger.example/boki.git";
 
@@ -301,6 +376,7 @@ describe("開いたときの同期", () => {
     }));
 
     // 登録したつもりが送ってもいた、ということにならないように
+    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: REMOTE },
     });
@@ -662,6 +738,7 @@ describe("同期の印", () => {
         }),
     }));
 
+    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: REMOTE },
     });

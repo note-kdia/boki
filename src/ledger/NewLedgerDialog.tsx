@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { unreached } from "../git/outcomes";
+import { RemoteFields } from "../git/RemoteFields";
 import { useMessages } from "../ui/useMessages";
 import { useLedger } from "./ledgerContext";
 
@@ -18,10 +20,22 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [source, setSource] = useState<"here" | "remote">("here");
   const [value, setValue] = useState("");
+  // clone する URL。決まっていなければ undefined
+  const [remote, setRemote] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   useEffect(() => dialog.current?.showModal(), []);
+
+  const here = source === "here";
+  const name = value.trim();
+  const wanted = here ? (name === "" ? undefined : name) : remote;
+
+  /** 欄は作り直されて空になるので、決めてあった URL も一緒に捨てる。 */
+  const choose = (next: "here" | "remote") => {
+    setSource(next);
+    setRemote(undefined);
+  };
 
   const leave = () => {
     if (!busy) onClose();
@@ -29,18 +43,17 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const text = value.trim();
+    if (wanted === undefined) return;
     setBusy(true);
     setProblem(undefined);
 
-    const done =
-      source === "here"
-        ? ledgers.create(text).then(() => undefined)
-        : ledgers.clone(text).then((outcome) => {
+    const done = here
+        ? ledgers.create(wanted).then(() => undefined)
+        : ledgers.clone(wanted).then((outcome) => {
             if (outcome.status === "cloned") return undefined;
             return outcome.status === "empty"
               ? m.ledgers.empty
-              : m.git.unreachable(outcome.reason);
+              : unreached(outcome, m);
           });
 
     done
@@ -53,8 +66,6 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
       )
       .finally(() => setBusy(false));
   };
-
-  const here = source === "here";
 
   return (
     <dialog
@@ -78,7 +89,7 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
             type="button"
             className="toggle"
             aria-pressed={here}
-            onClick={() => setSource("here")}
+            onClick={() => choose("here")}
           >
             {m.ledgers.here}
           </button>
@@ -86,27 +97,31 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
             type="button"
             className="toggle"
             aria-pressed={!here}
-            onClick={() => setSource("remote")}
+            onClick={() => choose("remote")}
           >
             {m.ledgers.fromRemote}
           </button>
         </div>
 
-        <label>
-          {here ? m.ledgers.name : m.ledgers.remoteUrl}
-          <input
-            type={here ? "text" : "url"}
-            value={value}
-            autoFocus
-            // 台帳の名前と URL の欄に、パスワードマネージャが自動入力しない
-            // ための印を置く
-            autoComplete="off"
-            data-1p-ignore
-            data-lpignore="true"
-            data-form-type="other"
-            onChange={(event) => setValue(event.target.value)}
-          />
-        </label>
+        {here ? (
+          <label>
+            {m.ledgers.name}
+            <input
+              type="text"
+              value={value}
+              autoFocus
+              // 台帳の名前の欄に、パスワードマネージャが自動入力しない
+              // ための印を置く
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-form-type="other"
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </label>
+        ) : (
+          <RemoteFields urlLabel={m.ledgers.remoteUrl} onChange={setRemote} />
+        )}
 
         {problem !== undefined && <p className="notice error">{problem}</p>}
 
@@ -114,7 +129,7 @@ export function NewLedgerDialog({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={leave} disabled={busy}>
             {m.ledgers.cancel}
           </button>
-          <button type="submit" disabled={busy || value.trim() === ""}>
+          <button type="submit" disabled={busy || wanted === undefined}>
             {busy
               ? here
                 ? m.ledgers.creating

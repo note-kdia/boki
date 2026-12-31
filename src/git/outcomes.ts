@@ -15,8 +15,16 @@ import { settledSync, type SyncOutcome } from "./sync";
 
 /** 取ってきた結果。 */
 export function fetched(outcome: FetchOutcome, m: Messages): string {
-  return outcome.status === "fetched"
-    ? m.git.fetched
+  return outcome.status === "fetched" ? m.git.fetched : unreached(outcome, m);
+}
+
+/** 相手とやり取りできなかった理由。届かないのと、断られたのを分ける。 */
+export function unreached(
+  outcome: Extract<FetchOutcome, { status: "unreachable" | "unauthorized" }>,
+  m: Messages,
+): string {
+  return outcome.status === "unauthorized"
+    ? m.git.unauthorized
     : m.git.unreachable(outcome.reason);
 }
 
@@ -38,7 +46,8 @@ export function pulled(outcome: PullOutcome, m: Messages): string {
     case "unfinished-merge":
       return m.git.unfinishedMerge;
     case "unreachable":
-      return m.git.unreachable(outcome.reason);
+    case "unauthorized":
+      return unreached(outcome, m);
   }
 }
 
@@ -50,7 +59,8 @@ export function pushed(outcome: PushOutcome, m: Messages): string {
     case "rejected":
       return m.git.behind;
     case "unreachable":
-      return m.git.unreachable(outcome.reason);
+    case "unauthorized":
+      return unreached(outcome, m);
   }
 }
 

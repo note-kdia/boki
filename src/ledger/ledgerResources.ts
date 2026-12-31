@@ -1,8 +1,10 @@
+import { githubCredentials } from "../git/githubLogin";
 import {
   openFileStore,
   type FileStore,
 } from "../storage/fileStore";
 import { openLedgerCache, type LedgerCacheStore } from "../storage/ledgerCache";
+import { openRepository } from "../storage/repository";
 import { spawnLedgerClient, type LedgerClient } from "./worker/ledgerClient";
 
 /**
@@ -17,7 +19,11 @@ export type LedgerResources = {
 
 /** 台帳の id で開く。id は保存領域の名前になる (`storage/ledgers.ts`)。 */
 export function openLedgerResources(id: string): Promise<LedgerResources> {
-  return Promise.all([openFileStore(id), openLedgerCache(id)]).then(
+  const files = openFileStore(id, {
+    openHistory: (fs) =>
+      openRepository(fs, "/", { credentials: githubCredentials }),
+  });
+  return Promise.all([files, openLedgerCache(id)]).then(
     ([files, cache]) => ({ client: spawnLedgerClient(), files, cache }),
   );
 }

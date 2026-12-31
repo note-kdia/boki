@@ -13,6 +13,8 @@ import { EntryFormDialog } from "./entry/EntryFormDialog";
 import { EntryFormPage } from "./entry/EntryFormPage";
 import { ImportPage } from "./import/ImportPage";
 import { ErrorsPage } from "./journal/ErrorsPage";
+import { GitHubCallbackPage } from "./git/GitHubCallbackPage";
+import { CALLBACK_PATH } from "./git/githubLogin";
 import { GitPage } from "./git/GitPage";
 import { SyncBar } from "./git/SyncBar";
 import { JournalPage } from "./journal/JournalPage";
@@ -152,6 +154,7 @@ export function App() {
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />
           <Route path="/git" element={<GitPage />} />
+          <Route path={CALLBACK_PATH} element={<GitHubCallbackPage />} />
           <Route path="/options" element={<OptionsPage />} />
           <Route path="*" element={<Navigate to="/journal" replace />} />
         </Routes>

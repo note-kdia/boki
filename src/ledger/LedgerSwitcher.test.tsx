@@ -191,6 +191,7 @@ option "operating_currency" "JPY"
   fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
   fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
+  fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
 
   fireEvent.change(screen.getByLabelText("リモートの URL"), {
     target: { value: "http://git.example/test-ledger.git" },
@@ -249,6 +250,7 @@ it("clone に失敗したら、窓は開いたままで理由が出る", async (
   fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
   fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
+  fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
   fireEvent.change(screen.getByLabelText("リモートの URL"), {
     target: { value: "http://git.example/nowhere.git" },
   });

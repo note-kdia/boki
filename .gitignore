@@ -25,3 +25,7 @@ node_modules
 dist
 *.local
 *.tsbuildinfo
+
+# Cloudflare Workers (手元の wrangler dev が読む secret と、その作業ディレクトリ)
+.dev.vars*
+.wrangler
