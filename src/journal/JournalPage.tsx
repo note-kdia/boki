@@ -90,7 +90,7 @@ const VIEW_LABEL_KEY: Record<JournalView, keyof Messages["journal"]["views"]> =
   };
 
 export function JournalPage() {
-  const { state } = useLedger();
+  const { state, accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
   const [effective, remember] = useRememberedParams(CRITERIA_KEY);
@@ -211,7 +211,11 @@ export function JournalPage() {
       <FilterBar
         m={m}
         criteria={criteria}
-        accounts={collectAccounts(entries)}
+        accounts={collectAccounts(
+          entries,
+          accountOrder,
+          state.snapshot.accountRoots,
+        )}
         example={state.snapshot.accountRoots.expenses}
         onChange={update}
         // 消したことも覚える。消したのに次で戻ってくるのがいちばん困る

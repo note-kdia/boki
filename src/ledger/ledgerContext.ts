@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { AccountOrder } from "../accounts/accountOrder";
 import type { LedgerEntry } from "../storage/ledgers";
 import type {
   CloneOutcome,
@@ -138,6 +139,13 @@ export type LedgerContextValue = {
     /** 取り込みをやめ、合わせる前に戻す。 */
     mergeAbort(): Promise<void>;
   };
+  /**
+   * 勘定科目の表示順 (`accounts.json`)。台帳の読み込み・git 更新時に読み直し、
+   * 並び替えのたびに全画面へ即座に反映される。
+   */
+  accountOrder: AccountOrder;
+  /** 勘定科目の並び順を `accounts.json` へ保存してコミットする。 */
+  saveAccountOrder(next: AccountOrder): Promise<void>;
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を
    * 自前で足すと、`pad` の穴埋めのように台帳の側でしか分からないものを

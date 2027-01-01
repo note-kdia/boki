@@ -56,6 +56,7 @@ export function IncomeStatementPage() {
 }
 
 function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
+  const { accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
   const [params, setParams] = useRememberedParams(PERIOD_KEY);
@@ -103,16 +104,16 @@ function IncomeStatement({ ledger }: { ledger: ReadyLedger }) {
     rows === undefined
       ? undefined
       : !includeForecast
-        ? incomeStatement(rows, roots)
+        ? incomeStatement(rows, roots, accountOrder)
         : remaining === undefined
           ? undefined
           : // 計画だけがある勘定科目にも行を出す。来月の家賃は実績がまだ無い
-            incomeStatement(projectedRows(rows, remaining), roots);
+            incomeStatement(projectedRows(rows, remaining), roots, accountOrder);
   // 実績も同じ計算書として組む。符号も部分木の合計も、予測と同じ扱いになる
   const actual =
     rows === undefined || !includeForecast
       ? undefined
-      : incomeStatement(rows, roots);
+      : incomeStatement(rows, roots, accountOrder);
 
   const update = (key: "from" | "to", value: string) => {
     const next = new URLSearchParams(params);

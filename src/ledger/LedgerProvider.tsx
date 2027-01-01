@@ -8,6 +8,13 @@ import {
 } from "react";
 
 import {
+  ACCOUNTS_FILE,
+  EMPTY_ACCOUNT_ORDER,
+  formatAccountOrder,
+  parseAccountOrder,
+  type AccountOrder,
+} from "../accounts/accountOrder";
+import {
   adoptEntryPoint,
   installSampleLedger,
   isLedgerFile,
@@ -91,6 +98,9 @@ export function LedgerProvider({
   const remoteWork = useRef(0);
   // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
   const [remote, rememberRemote] = useState<string | undefined>(undefined);
+  // 勘定科目の並び順 (`accounts.json`)。台帳の読み込みや git 更新のたびに読み直す。
+  const [accountOrder, setAccountOrder] =
+    useState<AccountOrder>(EMPTY_ACCOUNT_ORDER);
   const registry = useRef<LedgerRegistry | undefined>(undefined);
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
@@ -245,10 +255,17 @@ export function LedgerProvider({
       // 履歴が伸びたらここで数え直す
       unlisten = files.history.onCommitted(countAgain);
 
+      const readAccountOrder = async () =>
+        parseAccountOrder((await files.read(ACCOUNTS_FILE))?.content);
+
       // 働く木が動いたら、そのテキストで組み直す
       const refresh = async () => {
         const snapshot = await scheduler.request(await readAll(), entryPoint);
-        if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+        const order = await readAccountOrder();
+        if (!cancelled) {
+          setAccountOrder(order);
+          setState({ status: "ready", snapshot, files: latest });
+        }
         countAgain();
       };
 
@@ -302,7 +319,11 @@ export function LedgerProvider({
       if (!cancelled) rememberRemote(openRemote);
 
       const snapshot = await build(await readAll(), entryPoint);
-      if (!cancelled) setState({ status: "ready", snapshot, files: latest });
+      const order = await readAccountOrder();
+      if (!cancelled) {
+        setAccountOrder(order);
+        setState({ status: "ready", snapshot, files: latest });
+      }
       countAgain();
 
       // 一覧に出す名前は、開いて分かった題名で覚え直す
@@ -366,6 +387,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
+            setAccountOrder(EMPTY_ACCOUNT_ORDER);
             setCurrent(id);
           },
           create: async (name) => {
@@ -388,6 +410,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
+            setAccountOrder(EMPTY_ACCOUNT_ORDER);
             setCurrent(entry.id);
           },
           clone: async (url) => {
@@ -424,6 +447,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
+            setAccountOrder(EMPTY_ACCOUNT_ORDER);
             setCurrent(entry.id);
             return outcome;
           },
@@ -462,6 +486,15 @@ export function LedgerProvider({
           return await list(source, line, character);
         },
         sidecar,
+        accountOrder,
+        saveAccountOrder: async (next) => {
+          await sidecar.write(
+            ACCOUNTS_FILE,
+            formatAccountOrder(next),
+            "Update account order",
+          );
+          setAccountOrder(next);
+        },
         git: {
           tracking,
           syncing,

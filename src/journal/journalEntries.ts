@@ -1,3 +1,9 @@
+import {
+  EMPTY_ACCOUNT_ORDER,
+  hasCustomOrder,
+  sortAccounts,
+  type AccountOrder,
+} from "../accounts/accountOrder";
 import { isUnder, type AccountRoots } from "../ledger/accountRoots";
 import { isBokiOption } from "../ledger/bokiOptions";
 import { FORECAST_FLAG } from "../ledger/forecast";
@@ -455,9 +461,14 @@ export function matchesAccount(account: string, prefix: string): boolean {
   return account === prefix || account.startsWith(`${prefix}:`);
 }
 
-/** 絞り込みに使える口座名を、台帳に現れる順で重複なく集める。 */
+/** 絞り込みに使える口座名を重複なく集める。並び順が設定されていればそれに従う。 */
 export function collectAccounts(
   entries: readonly JournalEntry[],
+  accountOrder: AccountOrder = EMPTY_ACCOUNT_ORDER,
+  roots?: AccountRoots,
 ): string[] {
-  return [...new Set(entries.flatMap((entry) => entry.accounts))].sort();
+  const unique = [...new Set(entries.flatMap((entry) => entry.accounts))];
+  return hasCustomOrder(accountOrder)
+    ? sortAccounts(unique, accountOrder, roots)
+    : unique.sort();
 }

@@ -44,6 +44,7 @@ export function BalanceSheetPage() {
 }
 
 function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
+  const { accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
   const [params, setParams] = useRememberedParams(AS_OF_KEY);
@@ -62,7 +63,7 @@ function BalanceSheet({ ledger }: { ledger: ReadyLedger }) {
   const statement =
     rows === undefined
       ? undefined
-      : balanceSheet(rows, ledger.snapshot.accountRoots);
+      : balanceSheet(rows, ledger.snapshot.accountRoots, accountOrder);
 
   const update = (value: string) => {
     const next = new URLSearchParams(params);

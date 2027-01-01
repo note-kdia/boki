@@ -422,7 +422,7 @@ function LoadedEntryForm({
   onSaved,
   onSimple,
 }: EntryFormProps & { ledger: ReadyLedger }) {
-  const { check, save } = useLedger();
+  const { check, save, accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
 
@@ -430,8 +430,14 @@ function LoadedEntryForm({
   const roots = snapshot.accountRoots;
 
   const suggestions = useMemo(
-    () => collectSuggestions(snapshot.directives, snapshot.options),
-    [snapshot],
+    () =>
+      collectSuggestions(
+        snapshot.directives,
+        snapshot.options,
+        accountOrder,
+        roots,
+      ),
+    [snapshot, accountOrder, roots],
   );
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),

@@ -1,3 +1,8 @@
+import {
+  compareSiblings,
+  EMPTY_ACCOUNT_ORDER,
+  type AccountOrder,
+} from "../accounts/accountOrder";
 import { isUnder, rootNames, type AccountRoots } from "../ledger/accountRoots";
 
 /**
@@ -44,6 +49,7 @@ export type AccountBranch = {
 export function accountBranches(
   accounts: readonly string[],
   root: string,
+  order: AccountOrder = EMPTY_ACCOUNT_ORDER,
 ): AccountBranch[] {
   const nodes = new Map<string, AccountBranch>();
   const top: AccountBranch[] = [];
@@ -74,13 +80,22 @@ export function accountBranches(
     nodeAt(account).selectable = true;
   }
 
-  return sortBranches(top);
+  return sortBranches(top, root, order);
 }
 
-function sortBranches(branches: AccountBranch[]): AccountBranch[] {
-  return branches
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .map((branch) => ({ ...branch, children: sortBranches(branch.children) }));
+function sortBranches(
+  branches: AccountBranch[],
+  parent: string,
+  order: AccountOrder,
+): AccountBranch[] {
+  return [...branches]
+    .sort((left, right) =>
+      compareSiblings(parent, left.account, right.account, order),
+    )
+    .map((branch) => ({
+      ...branch,
+      children: sortBranches(branch.children, branch.account, order),
+    }));
 }
 
 /**
@@ -96,13 +111,14 @@ function sortBranches(branches: AccountBranch[]): AccountBranch[] {
 export function rootBranches(
   accounts: readonly string[],
   roots: AccountRoots,
+  order: AccountOrder = EMPTY_ACCOUNT_ORDER,
 ): AccountBranch[] {
   return rootNames(roots)
     .map((root) => ({
       account: root,
       name: root,
       selectable: accounts.includes(root),
-      children: accountBranches(accounts, root),
+      children: accountBranches(accounts, root, order),
     }))
     .filter((branch) => branch.selectable || branch.children.length > 0);
 }

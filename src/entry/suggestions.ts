@@ -1,3 +1,10 @@
+import {
+  EMPTY_ACCOUNT_ORDER,
+  hasCustomOrder,
+  sortAccounts,
+  type AccountOrder,
+} from "../accounts/accountOrder";
+import type { AccountRoots } from "../ledger/accountRoots";
 import type { DirectiveJson, LedgerOptions } from "../ledger/rustledger";
 
 /**
@@ -24,6 +31,8 @@ export type EntrySuggestions = {
 export function collectSuggestions(
   directives: readonly DirectiveJson[],
   options?: LedgerOptions,
+  accountOrder: AccountOrder = EMPTY_ACCOUNT_ORDER,
+  roots?: AccountRoots,
 ): EntrySuggestions {
   const accounts = new Set<string>();
   const currencies = new Set<string>();
@@ -48,7 +57,9 @@ export function collectSuggestions(
   }
 
   return {
-    accounts: sorted(accounts),
+    accounts: hasCustomOrder(accountOrder)
+      ? sortAccounts([...accounts], accountOrder, roots)
+      : sorted(accounts),
     // 運用通貨を先に出す
     currencies: [
       ...(options?.operating_currencies ?? []),

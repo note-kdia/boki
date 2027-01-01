@@ -11,6 +11,7 @@ import {
   Settings,
   SidePanelClose,
   SidePanelOpen,
+  TreeViewAlt,
   WarningAlt,
 } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ import { ActionFab } from "./ui/ActionFab";
 import { readLocal, removeLocal, writeLocal } from "./ui/localMemory";
 import type { Messages } from "./ui/messages";
 import { useMessages } from "./ui/useMessages";
+import { AccountsPage } from "./accounts/AccountsPage";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
 import { BudgetPage } from "./plan/BudgetPage";
@@ -63,6 +65,8 @@ function titleForPath(pathname: string, m: Messages): string | undefined {
       return m.nav.budget;
     case "/journal":
       return m.nav.journal;
+    case "/accounts":
+      return m.nav.accounts;
     case "/import":
       return m.nav.csvImport;
     case "/editor":
@@ -201,6 +205,13 @@ export function App() {
         <div className="nav-group">
           <p className="nav-group-label">{m.nav.groups.ledger}</p>
           <NavLink
+            to="/accounts"
+            title={collapsed ? m.nav.accounts : undefined}
+          >
+            <TreeViewAlt size={16} aria-hidden="true" className="nav-icon" />
+            <span className="nav-label">{m.nav.accounts}</span>
+          </NavLink>
+          <NavLink
             to="/import"
             title={collapsed ? m.nav.csvImport : undefined}
           >
@@ -306,6 +317,7 @@ export function App() {
           <Route path="/income-statement" element={<IncomeStatementPage />} />
           <Route path="/budget" element={<BudgetPage />} />
           <Route path="/new" element={<EntryFormPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/editor" element={<EditorPage />} />
           <Route path="/errors" element={<ErrorsPage />} />

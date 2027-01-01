@@ -1,3 +1,8 @@
+import {
+  compareSiblings,
+  EMPTY_ACCOUNT_ORDER,
+  type AccountOrder,
+} from "../accounts/accountOrder";
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { sumByCurrency } from "../journal/amounts";
 import type { AmountValue } from "../ledger/rustledger";
@@ -29,6 +34,7 @@ export type AccountNode = {
 export function toAccountTree(
   rows: readonly AccountAmounts[],
   roots: AccountRoots,
+  order: AccountOrder = EMPTY_ACCOUNT_ORDER,
 ): AccountNode[] {
   const nodes = new Map<string, AccountNode>();
 
@@ -55,18 +61,23 @@ export function toAccountTree(
 
   for (const row of rows) nodeAt(row.account).amounts = row.amounts;
 
-  const order = rootNames(roots);
+  const rootOrder = rootNames(roots);
   return [...nodes.values()]
     .filter((node) => node.depth === 0)
-    .sort((left, right) => order.indexOf(left.account) - order.indexOf(right.account))
-    .map(rollUp);
+    .sort(
+      (left, right) =>
+        rootOrder.indexOf(left.account) - rootOrder.indexOf(right.account),
+    )
+    .map((node) => rollUp(node, order));
 }
 
-/** 子を口座名の順に並べ、子の合計を親に積み上げる。 */
-function rollUp(node: AccountNode): AccountNode {
-  const children = node.children
-    .sort((left, right) => left.account.localeCompare(right.account))
-    .map(rollUp);
+/** 子を並び順に従って並べ、子の合計を親に積み上げる。 */
+function rollUp(node: AccountNode, order: AccountOrder): AccountNode {
+  const children = [...node.children]
+    .sort((left, right) =>
+      compareSiblings(node.account, left.account, right.account, order),
+    )
+    .map((child) => rollUp(child, order));
 
   return {
     ...node,

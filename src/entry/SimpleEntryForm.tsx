@@ -166,7 +166,7 @@ function LoadedSimpleForm({
 }: SimpleEntryFormProps & {
   ledger: Extract<LedgerState, { status: "ready" }>;
 }) {
-  const { check, save } = useLedger();
+  const { check, save, accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
 
@@ -174,8 +174,14 @@ function LoadedSimpleForm({
   const roots = snapshot.accountRoots;
 
   const suggestions = useMemo(
-    () => collectSuggestions(snapshot.directives, snapshot.options),
-    [snapshot],
+    () =>
+      collectSuggestions(
+        snapshot.directives,
+        snapshot.options,
+        accountOrder,
+        roots,
+      ),
+    [snapshot, accountOrder, roots],
   );
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),
@@ -677,6 +683,7 @@ function AccountPicker({
   value: string;
   onChoose(account: string): void;
 }) {
+  const { accountOrder } = useLedger();
   const m = useMessages();
   const lately = recentIn(recent, options, RECENT_SHOWN);
 
@@ -695,7 +702,7 @@ function AccountPicker({
         <h3>{m.entry.simple.all}</h3>
         {/* 根 (資産・負債・費用…) を頭にした木。名前は台帳に書いてあるとおり */}
         <AccountTree
-          branches={rootBranches(options, roots)}
+          branches={rootBranches(options, roots, accountOrder)}
           value={value}
           onChoose={onChoose}
         />

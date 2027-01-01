@@ -1,4 +1,8 @@
 import {
+  EMPTY_ACCOUNT_ORDER,
+  type AccountOrder,
+} from "../accounts/accountOrder";
+import {
   accountTypeOf,
   type AccountRoots,
   type AccountType,
@@ -47,8 +51,9 @@ const SIGN: Record<AccountType, 1 | -1> = {
 export function balanceSheet(
   rows: readonly AccountAmounts[],
   roots: AccountRoots,
+  order: AccountOrder = EMPTY_ACCOUNT_ORDER,
 ): Statement {
-  const sections = build(rows, roots, ["assets", "liabilities", "equity"]);
+  const sections = build(rows, roots, ["assets", "liabilities", "equity"], order);
   return {
     sections,
     // 手元にいくら残っているか。純資産は差額合わせに使わず、並べるだけ
@@ -60,8 +65,9 @@ export function balanceSheet(
 export function incomeStatement(
   rows: readonly AccountAmounts[],
   roots: AccountRoots,
+  order: AccountOrder = EMPTY_ACCOUNT_ORDER,
 ): Statement {
-  const sections = build(rows, roots, ["income", "expenses"]);
+  const sections = build(rows, roots, ["income", "expenses"], order);
   return {
     sections,
     net: difference(totalOf(sections, "income"), totalOf(sections, "expenses")),
@@ -89,6 +95,7 @@ function build(
   rows: readonly AccountAmounts[],
   roots: AccountRoots,
   types: readonly AccountType[],
+  order: AccountOrder,
 ): StatementSection[] {
   return types.flatMap((type) => {
     const under = rows
@@ -97,7 +104,7 @@ function build(
 
     // 期間に動きのない根は出さない (一枚だった頃と同じ決め)
     if (under.length === 0) return [];
-    return [{ type, nodes: toAccountTree(under, roots) }];
+    return [{ type, nodes: toAccountTree(under, roots, order) }];
   });
 }
 

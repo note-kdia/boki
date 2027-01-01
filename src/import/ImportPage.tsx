@@ -62,13 +62,12 @@ export function ImportPage() {
 
 function Import({ ledger }: { ledger: ReadyLedger }) {
   const { settings, ignored, save } = useImportSettings();
-  const { save: saveLedger } = useLedger();
+  const { save: saveLedger, sidecar, accountOrder } = useLedger();
   const m = useMessages();
   const navigate = useNavigate();
   // 記入フォームから戻ってきた直後だけ、書いたことと取り消す道を出す
   const carried = useLocation().state;
   const [written, setWritten] = useState(() => writtenFrom(carried));
-  const { sidecar } = useLedger();
   const [session, setSession] = useState(currentImport());
   // プロファイルを作っている / 直している最中か。閉じているときは undefined
   const [editing, setEditing] = useState<"new" | "edit" | undefined>(undefined);
@@ -83,8 +82,14 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
 
   const { snapshot } = ledger;
   const accounts = useMemo(
-    () => collectSuggestions(snapshot.directives, snapshot.options).accounts,
-    [snapshot],
+    () =>
+      collectSuggestions(
+        snapshot.directives,
+        snapshot.options,
+        accountOrder,
+        snapshot.accountRoots,
+      ).accounts,
+    [snapshot, accountOrder],
   );
   // まだ何も選んでいなければ、前に使ったプロファイル (無ければ先頭) で始める
   const selected = session?.profileName ?? settings.profiles[0]?.name ?? "";
@@ -1004,10 +1009,17 @@ function ProfileForm({
   onSubmit: (profile: ImportProfile) => Promise<void>;
   onCancel: (() => void) | undefined;
 }) {
+  const { accountOrder } = useLedger();
   const { snapshot, files } = ledger;
   const suggestions = useMemo(
-    () => collectSuggestions(snapshot.directives, snapshot.options),
-    [snapshot],
+    () =>
+      collectSuggestions(
+        snapshot.directives,
+        snapshot.options,
+        accountOrder,
+        snapshot.accountRoots,
+      ),
+    [snapshot, accountOrder],
   );
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),
