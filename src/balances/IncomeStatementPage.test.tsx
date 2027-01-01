@@ -80,11 +80,10 @@ async function listedRows(): Promise<string[]> {
 }
 
 /** 科目の区切りに置かれた、桁の名前の行を上から順に。 */
-function columnHeads(): { main: string; other: string }[] {
-  return [...document.querySelectorAll(".statement-head")].map((head) => ({
-    main: head.querySelector(".cell-number")?.textContent ?? "",
-    other: head.querySelector(".cell-other")?.textContent ?? "",
-  }));
+function columnHeads(): string[] {
+  return [...document.querySelectorAll(".statement-head")].map(
+    (head) => head.querySelector(".cell-number")?.textContent ?? "",
+  );
 }
 
 /** 予測を含めたときの、その口座の行を「実績 / 予測」で読み取る。 */
@@ -99,16 +98,19 @@ function forecastOf(account: string): { actual: string; forecast: string } {
   };
 }
 
-/** その口座の行を「メイン通貨の金額 / その他の通貨」で読み取る。 */
-function amountsOf(account: string): { main: string; other: string } {
+/** その口座の行に並ぶ「数値 通貨」の組を上から順に読み取る。 */
+function amountsOf(account: string): string[] {
   const row = [...document.querySelectorAll(".tree-row")].find(
     (each) => each.querySelector(".cell-main")?.textContent === account,
   );
   if (row === undefined) throw new Error(`${account} の行が無い`);
-  return {
-    main: row.querySelector(".cell-number")?.textContent ?? "",
-    other: row.querySelector(".cell-other")?.textContent ?? "",
-  };
+  const numbers = [...row.querySelectorAll(".cell-number .line")].map(
+    (el) => el.textContent ?? "",
+  );
+  const currencies = [...row.querySelectorAll(".cell-currency .line")].map(
+    (el) => el.textContent ?? "",
+  );
+  return numbers.map((n, i) => `${n} ${currencies[i] ?? ""}`.trim());
 }
 
 /** 二月に出ていく予定の家賃を、予測 (`#`) として書いてある台帳。 */
@@ -168,10 +170,16 @@ describe("これから出ていくもの (予測)", () => {
     await waitFor(() =>
       expect(forecastOf("Rent")).toEqual({ actual: "", forecast: "85000" }),
     );
-    // メイン通貨の桁が、実績と予測の二つに分かれる
+    // 金額の桁が、実績と予測の二つに分かれ、幅を広げる印が付く
     const head = document.querySelector(".statement-head");
-    expect(head?.querySelector(".cell-actual")?.textContent).toBe("実績 JPY");
-    expect(head?.querySelector(".cell-forecast")?.textContent).toBe("予測 JPY");
+    expect(head?.querySelector(".cell-actual")?.textContent).toBe("実績");
+    expect(head?.querySelector(".cell-forecast")?.textContent).toBe("予測");
+    expect(
+      document.querySelector(".statement")?.getAttribute("data-compare"),
+    ).toBe("true");
+    expect(
+      document.querySelector(".statement-net")?.getAttribute("data-compare"),
+    ).toBe("true");
   });
 
   it("予算枠のうち使った分は、予測に二重に計上されない", async () => {
@@ -299,19 +307,16 @@ describe("科目ごとに区切って読む", () => {
     await openIncomeStatement();
     const rows = await listedRows();
 
-    expect(columnHeads()).toEqual([
-      { main: "JPY", other: "その他" },
-      { main: "JPY", other: "その他" },
-    ]);
+    expect(columnHeads()).toEqual(["金額", "金額"]);
     // 科目の名前と合計は、区切りの下の根の行が持つ
     expect(rows).toContain("Income 320000");
   });
 
-  it("メイン通貨は数字だけ並び、通貨は桁の名前が持つ", async () => {
+  it("常に通貨単位を添えて表示する", async () => {
     await openIncomeStatement();
     await listedRows();
 
-    expect(amountsOf("Rent")).toEqual({ main: "85000", other: "" });
+    expect(amountsOf("Rent")).toEqual(["85000 JPY"]);
   });
 });
 

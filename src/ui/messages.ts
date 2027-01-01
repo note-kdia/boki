@@ -151,8 +151,8 @@ const en = {
     /** よく見る期間を、開始・終了に入れる近道。 */
     thisMonth: "This month",
     lastMonth: "Last month",
-    /** メイン通貨 (operating_currency) 以外を集める桁の名前。 */
-    otherCurrencies: "Other",
+    /** 金額の桁の名前。 */
+    amount: "Amount",
     /** 見込み (`#`) の取引を数字に入れるか。既定は入れない。 */
     includeForecast: "Forecasts",
     /** 予測を含めたときの、メイン通貨の二つの桁の名前。 */
@@ -699,7 +699,7 @@ const ja: Messages = {
     today: "今日",
     thisMonth: "今月",
     lastMonth: "先月",
-    otherCurrencies: "その他",
+    amount: "金額",
     includeForecast: "予測取引",
     actual: "実績",
     forecast: "予測",
