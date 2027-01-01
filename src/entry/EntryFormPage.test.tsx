@@ -83,7 +83,7 @@ function fill(entry: {
     });
   }
   if (entry.payee !== undefined) {
-    fireEvent.change(screen.getByLabelText("支払先"), {
+    fireEvent.change(screen.getByLabelText("取引先"), {
       target: { value: entry.payee },
     });
   }
@@ -237,7 +237,7 @@ describe("一件書いて台帳に入れる", () => {
     expect(screen.getByLabelText("日付")).toHaveProperty("value", "2025-02-05");
 
     // 日付の次の欄に移っているので、そのまま次の一件を打ち始められる
-    expect(document.activeElement).toBe(screen.getByLabelText("支払先"));
+    expect(document.activeElement).toBe(screen.getByLabelText("取引先"));
   });
 
   it("連続入力にすると、保存しても打ったものが残り、日付に戻る", async () => {
@@ -257,7 +257,7 @@ describe("一件書いて台帳に入れる", () => {
     await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     // 同じような記入を続けて打てるよう、欄はそのまま
-    expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
+    expect(screen.getByLabelText("取引先")).toHaveProperty("value", "コンビニ");
     expect(screen.getByLabelText("摘要")).toHaveProperty("value", "昼食");
     expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
     expect(screen.getByLabelText("勘定科目 1")).toHaveProperty(
@@ -328,9 +328,9 @@ describe("一件書いて台帳に入れる", () => {
     saveEntry();
     await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
-    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "キャンセル" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
     });
 
     // 書き足した記入は消え、元からある記入はそのまま
@@ -355,14 +355,14 @@ describe("一件書いて台帳に入れる", () => {
     await screen.findByText(MESSAGES.ja.entry.savedTo("main.beancount"));
 
     // 金額を打ち間違えたのに気付いて、書いたものを取り消す
-    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
 
     // 打っていた内容が欄に戻り、そのまま直せる。候補を出す欄 (支払先・勘定科目)
     // は見えている字を自分で持っていて、外から戻された値には効果一つ分遅れて
     // 追いつくので、揃うまで待つ
     await waitFor(() => {
       expect(screen.getByLabelText("摘要")).toHaveProperty("value", "昼食");
-      expect(screen.getByLabelText("支払先")).toHaveProperty("value", "コンビニ");
+      expect(screen.getByLabelText("取引先")).toHaveProperty("value", "コンビニ");
       expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "780");
     });
 
@@ -600,7 +600,7 @@ describe("口座を開く", () => {
   it("開いた口座は台帳に書かれ、次の記入では候補に出る", async () => {
     await openForm();
 
-    chooseKind("口座を開く");
+    chooseKind("開設");
     fillHead("2025-01-02", "Assets:Cash");
     fireEvent.change(screen.getByLabelText("通貨"), {
       target: { value: "JPY" },
@@ -612,7 +612,9 @@ describe("口座を開く", () => {
       "2025-01-02 open Assets:Cash JPY",
     );
 
-    fireEvent.click(screen.getByRole("link", { name: "記入" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "仕訳を追加" })[0],
+    );
     const account = screen.getByLabelText("勘定科目 1");
     fireEvent.change(account, { target: { value: "Assets:Ca" } });
     expect(suggested()).toContain("Assets:Cash");
@@ -650,7 +652,7 @@ describe("口座を開く", () => {
   it("変換を確める Enter では候補を選ばない", async () => {
     await openForm();
 
-    const payee = screen.getByLabelText<HTMLInputElement>("支払先");
+    const payee = screen.getByLabelText<HTMLInputElement>("取引先");
     fireEvent.compositionStart(payee);
     fireEvent.change(payee, { target: { value: "スー" } });
 
@@ -667,7 +669,7 @@ describe("口座を開く", () => {
   it("支払先は、何も打っていないうちは候補を出さない (Tab で素通りできる)", async () => {
     await openForm();
 
-    const payee = screen.getByLabelText("支払先");
+    const payee = screen.getByLabelText("取引先");
     fireEvent.focus(payee);
 
     // 空欄のままなので候補は無く、Tab は何も選ばずに次の欄へ抜ける
@@ -691,7 +693,7 @@ describe("口座を開く", () => {
   it("通貨は複数書ける (空白でもカンマでも区切れる)", async () => {
     await openForm();
 
-    chooseKind("口座を開く");
+    chooseKind("開設");
     fillHead("2025-01-02", "Assets:Bank:Foreign");
     fireEvent.change(screen.getByLabelText("通貨"), {
       target: { value: "JPY USD" },
@@ -707,7 +709,7 @@ describe("口座を開く", () => {
   it("通貨を書かなければ、その口座の通貨は限らない", async () => {
     await openForm();
 
-    chooseKind("口座を開く");
+    chooseKind("開設");
     fillHead("2025-01-02", "Assets:Cash");
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "" } });
     saveEntry();
@@ -723,10 +725,10 @@ describe("口座を閉じる", () => {
   it("日付と勘定科目だけで書ける", async () => {
     await openForm();
 
-    chooseKind("口座を閉じる");
+    chooseKind("閉鎖");
 
     // 取引の欄は出ていない
-    expect(screen.queryByLabelText("支払先")).toBeNull();
+    expect(screen.queryByLabelText("取引先")).toBeNull();
     expect(screen.queryByLabelText("金額")).toBeNull();
 
     fillHead("2025-06-30", "Expenses:Rent");
@@ -888,7 +890,7 @@ describe("種別を選び直す", () => {
     fireEvent.change(screen.getByLabelText("日付"), {
       target: { value: "2025-02-05" },
     });
-    chooseKind("口座を開く");
+    chooseKind("開設");
 
     expect(screen.getByLabelText("日付")).toHaveProperty("value", "2025-02-05");
   });
@@ -950,5 +952,51 @@ option "name_expenses" "費用"
       ),
     ).toBeTruthy();
     expect(screen.queryByText(MESSAGES.ja.entry.savedTo("main.beancount"))).toBeNull();
+  });
+});
+
+describe("入力中の認知支援 (貸借サマリとプレビュー)", () => {
+  it("空欄に自動補完される金額と、生成される Beancount テキストを保存前に確認できる", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      payee: "コンビニ",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho" },
+      ],
+    });
+
+    expect(
+      screen.getByText(MESSAGES.ja.entry.autoFill("-780 JPY")),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByText(MESSAGES.ja.entry.preview));
+    expect(document.querySelector(".entry-preview pre")?.textContent).toContain(
+      '2025-02-05 * "コンビニ" "昼食"',
+    );
+  });
+
+  it("全明細の金額を入れたときは貸借一致または差額を知らせる", async () => {
+    await openForm();
+
+    fill({
+      date: "2025-02-05",
+      narration: "昼食",
+      postings: [
+        { account: "Expenses:Food", amount: "780", currency: "JPY" },
+        { account: "Assets:Bank:Yucho", amount: "-700", currency: "JPY" },
+      ],
+    });
+    expect(
+      screen.getByText(MESSAGES.ja.entry.imbalance("80 JPY")),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("金額 2"), {
+      target: { value: "-780" },
+    });
+    expect(screen.getByText(MESSAGES.ja.entry.balanced)).toBeTruthy();
   });
 });

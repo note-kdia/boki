@@ -1,3 +1,4 @@
+import { ChevronRight } from "@carbon/icons-react";
 import { Link } from "react-router-dom";
 
 import type { AmountValue } from "../ledger/rustledger";
@@ -81,7 +82,14 @@ export function StatementTable({
                   style={{ paddingLeft: `${node.depth * 1.2}rem` }}
                 >
                   {/* 集計から明細へ降りる。仕訳帳の絞り込みをそのまま使う */}
-                  <Link to={journalLink(node.account)}>{node.name}</Link>
+                  <Link to={journalLink(node.account)} className="tree-link">
+                    <span className="tree-link-name">{node.name}</span>
+                    <ChevronRight
+                      size={14}
+                      aria-hidden="true"
+                      className="tree-link-chevron"
+                    />
+                  </Link>
                 </span>
                 <Units
                   units={node.amounts}

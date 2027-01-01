@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -241,12 +241,15 @@ describe("読み方を直す", () => {
   });
 
   it("消すと、読み方を決めるところに戻る", async () => {
-    vi.stubGlobal("confirm", () => true);
     await openImport();
     await drop("card.csv");
     await makeCardProfile();
 
     fireEvent.click(screen.getByRole("button", { name: m.csvImport.removeProfile }));
+    const confirm = screen.getByRole("dialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: m.csvImport.removeProfile }),
+    );
 
     // 明細はそのままで、読み方だけが無くなる
     await screen.findByLabelText(m.csvImport.name);

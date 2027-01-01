@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -270,15 +270,20 @@ describe("台帳のテキストを書く", () => {
     type(`${original}\n${GROCERIES}`);
 
     // 断れば、書きかけのテキストを開いたまま留まる
-    const asked = vi.fn().mockReturnValue(false);
-    vi.stubGlobal("confirm", asked);
-    screen.getByRole("button", { name: /accounts.beancount/ }).click();
-    expect(asked).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /accounts.beancount/ }));
+    const cancelDialog = screen.getByRole("dialog");
+    fireEvent.click(
+      cancelDialog.querySelector("button:first-child") as HTMLButtonElement,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(editor().state.doc.toString()).toContain("参考書");
 
     // 承知すれば、切り替えて書きかけは捨てる
-    asked.mockReturnValue(true);
-    screen.getByRole("button", { name: /accounts.beancount/ }).click();
+    fireEvent.click(screen.getByRole("button", { name: /accounts.beancount/ }));
+    const discardDialog = screen.getByRole("dialog");
+    fireEvent.click(
+      discardDialog.querySelector("button.danger-solid") as HTMLButtonElement,
+    );
     await waitFor(() => {
       expect(editor().state.doc.toString()).toContain("open Assets:Bank:Yucho");
     });

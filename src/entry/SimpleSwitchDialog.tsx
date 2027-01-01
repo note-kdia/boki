@@ -36,7 +36,7 @@ export function SimpleSwitchDialog({
         <button type="button" onClick={onCancel}>
           {m.entry.simple.keepDetailed}
         </button>
-        <button type="button" onClick={onConfirm}>
+        <button type="button" className="primary" onClick={onConfirm}>
           {m.entry.simple.switchAnyway}
         </button>
       </div>

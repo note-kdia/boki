@@ -1,9 +1,30 @@
+import {
+  Add,
+  Branch,
+  ChartLineData,
+  Code,
+  DocumentImport,
+  List,
+  Menu,
+  Meter,
+  Scale,
+  Settings,
+  WarningAlt,
+} from "@carbon/icons-react";
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import {
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 
 import { useLedger } from "./ledger/ledgerContext";
 import { LedgerSwitcher } from "./ledger/LedgerSwitcher";
 import { useBokiOptions } from "./ledger/useBokiOptions";
+import { ActionFab } from "./ui/ActionFab";
+import type { Messages } from "./ui/messages";
 import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
 import { IncomeStatementPage } from "./balances/IncomeStatementPage";
@@ -23,25 +44,47 @@ import { OptionsPage } from "./options/OptionsPage";
 /**
  * 画面の骨格。台帳の題名と誤りの件数を常に出し、画面を切り替える。
  *
- * 上のバーに台帳の題名と同期 (pull / push) を置き、その下を柱と中身に分ける。
- * 行き先は左の柱に縦に並べる。
- *
- * 記入だけは行き先の脇に「+」を添える。記入が他の画面を見ている途中で挟まる
- * ので、いま見ている画面のまま窓で書けるようにする。
- *
- * 柱を置くには狭い画面 (スマホ) では、柱を画面の外に隠し、上のバーの左端の
- * ボタンで左から引き出す。行き先を押せば柱はそのまま閉じる。
+ * 上のバーに台帳の題名と同期を置き、その下を左のサイドバーとメイン領域に分ける。
+ * 新規入力は PC ではサイドバー最上部のプライマリボタン (モーダル) に一本化し、
+ * スマホでは右下の固定 `+` ボタン (`ActionFab`) から簡易入力 (`/new`) を開く。
  */
+
+function titleForPath(pathname: string, m: Messages): string | undefined {
+  switch (pathname) {
+    case "/balance-sheet":
+      return m.nav.balanceSheet;
+    case "/income-statement":
+      return m.nav.incomeStatement;
+    case "/budget":
+      return m.nav.budget;
+    case "/journal":
+      return m.nav.journal;
+    case "/import":
+      return m.nav.csvImport;
+    case "/editor":
+      return m.nav.editor;
+    case "/errors":
+      return m.nav.errors;
+    case "/git":
+      return m.nav.git;
+    case "/options":
+      return m.nav.options;
+    default:
+      return undefined;
+  }
+}
 
 export function App() {
   const { state, git } = useLedger();
   const { options } = useBokiOptions();
+  const { pathname } = useLocation();
   const m = useMessages();
   /** 記入の窓を開いているか。どの画面の上にも開く。 */
   const [adding, setAdding] = useState(false);
   /** 行き先の柱を引き出しているか。狭い画面でだけ意味を持つ。 */
   const [menuOpen, setMenuOpen] = useState(false);
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
+  const pageTitle = titleForPath(pathname, m);
 
   // 引き出した柱は Escape でも閉じる。開いているあいだだけ見張る
   useEffect(() => {
@@ -69,7 +112,7 @@ export function App() {
           aria-controls="app-side"
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          <MenuIcon />
+          <Menu size={20} aria-hidden="true" />
         </button>
         <LedgerSwitcher title={snapshot?.options.title ?? "boki"} />
         <SyncBar />
@@ -83,46 +126,62 @@ export function App() {
           onClick={() => setMenuOpen(false)}
         />
       )}
-      {/* 見る画面・書く画面・設定の三組に分け、組のあいだに区切り線を引く */}
       <nav
         id="app-side"
         className="app-side"
         data-open={menuOpen}
-        // 行き先も「+」も、押せば用は済む。引き出したままにしない
         onClick={() => setMenuOpen(false)}
       >
+        <button
+          type="button"
+          className="primary nav-primary-add"
+          onClick={() => setAdding(true)}
+        >
+          <Add size={16} aria-hidden="true" />
+          <span>{m.entry.add}</span>
+        </button>
         <div className="nav-group">
-          <NavLink to="/balance-sheet">{m.nav.balanceSheet}</NavLink>
-          <NavLink to="/income-statement">{m.nav.incomeStatement}</NavLink>
-          <NavLink to="/budget">{m.nav.budget}</NavLink>
-          <NavLink to="/journal">{m.nav.journal}</NavLink>
+          <p className="nav-group-label">{m.nav.groups.reports}</p>
+          <NavLink to="/balance-sheet">
+            <Scale size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.balanceSheet}</span>
+          </NavLink>
+          <NavLink to="/income-statement">
+            <ChartLineData size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.incomeStatement}</span>
+          </NavLink>
+          <NavLink to="/budget">
+            <Meter size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.budget}</span>
+          </NavLink>
+          <NavLink to="/journal">
+            <List size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.journal}</span>
+          </NavLink>
         </div>
         <div className="nav-group">
-          <div className="nav-row">
-            <NavLink to="/new">{m.nav.newEntry}</NavLink>
-            {/* 記入の画面へ移らずに、いまの画面のまま一件書く */}
-            <button
-              type="button"
-              className="nav-add"
-              aria-label={m.entry.add}
-              title={m.entry.add}
-              onClick={() => setAdding(true)}
-            >
-              +
-            </button>
-          </div>
-          <NavLink to="/import">{m.nav.csvImport}</NavLink>
-          <NavLink to="/editor">{m.nav.editor}</NavLink>
+          <p className="nav-group-label">{m.nav.groups.ledger}</p>
+          <NavLink to="/import">
+            <DocumentImport size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.csvImport}</span>
+          </NavLink>
+          <NavLink to="/editor">
+            <Code size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.editor}</span>
+          </NavLink>
           <NavLink to="/errors">
-            {m.nav.errors}
+            <WarningAlt size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.errors}</span>
             {snapshot && snapshot.errors.length > 0 && (
               <span className="count-badge">{snapshot.errors.length}</span>
             )}
           </NavLink>
         </div>
         <div className="nav-group">
+          <p className="nav-group-label">{m.nav.groups.system}</p>
           <NavLink to="/git">
-            {m.nav.git}
+            <Branch size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.git}</span>
             {git.tracking !== undefined && (
               <span
                 className="tracking"
@@ -140,10 +199,18 @@ export function App() {
               </span>
             )}
           </NavLink>
-          <NavLink to="/options">{m.nav.options}</NavLink>
+          <NavLink to="/options">
+            <Settings size={16} aria-hidden="true" className="nav-icon" />
+            <span>{m.nav.options}</span>
+          </NavLink>
         </div>
       </nav>
       <main>
+        {pageTitle !== undefined && (
+          <header className="page-header">
+            <h2>{pageTitle}</h2>
+          </header>
+        )}
         <Routes>
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/balance-sheet" element={<BalanceSheetPage />} />
@@ -159,29 +226,8 @@ export function App() {
           <Route path="*" element={<Navigate to="/journal" replace />} />
         </Routes>
       </main>
+      <ActionFab suppressed={adding || menuOpen} />
       {adding && <EntryFormDialog onClose={() => setAdding(false)} />}
     </div>
-  );
-}
-
-/**
- * 三本線。柱を引き出すボタンの印として広く使われている形をそのまま描く。
- *
- * SVG で描く (`SyncBar` の印と同じ)。
- */
-function MenuIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M2 4h12M2 8h12M2 12h12" />
-    </svg>
   );
 }

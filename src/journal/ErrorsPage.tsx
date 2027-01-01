@@ -1,24 +1,25 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { findDuplicates } from "../ledger/duplicates";
 import { useLedger } from "../ledger/ledgerContext";
 import type { BeancountError, DirectiveJson } from "../ledger/rustledger";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
+import { EntryDialog } from "./EntryDialog";
 
 /**
  * 台帳の誤り一覧。
  *
  * パースエラーと検証エラーを、ファイルと行、直し方の助言とともに出す。
- *
- * 同じ記入を二度書いた候補も、誤りとは別の節に出す。候補は台帳の誤りではない
- * (同じ日に同じ額を二度買うことはある) ので、消すかどうかは利用者が
- * 決める。
+ * 各エラー位置はエディタの該当行へのリンクになり、重複候補はその場で
+ * EntryDialog を開いて修正・削除できる (Breakdown からの即座の回復)。
  */
 
 export function ErrorsPage() {
   const { state } = useLedger();
   const m = useMessages();
+  const [opened, setOpened] = useState<DirectiveJson | undefined>(undefined);
 
   if (state.status === "loading") {
     return <p className="notice">{m.status.loading}</p>;
@@ -34,9 +35,26 @@ export function ErrorsPage() {
       {errors.length === 0 ? (
         <p className="notice">{m.errors.none}</p>
       ) : (
-        <ErrorList errors={errors} entryPoint={state.snapshot.entryPoint} />
+        <ErrorList
+          errors={errors}
+          entryPoint={state.snapshot.entryPoint}
+          m={m}
+        />
       )}
-      <Duplicates directives={state.snapshot.directives} m={m} />
+      <Duplicates
+        directives={state.snapshot.directives}
+        onOpen={setOpened}
+        m={m}
+      />
+      {opened?.location !== undefined && (
+        <EntryDialog
+          location={opened.location}
+          directive={opened}
+          text={state.files[opened.location.file] ?? ""}
+          isEntryPoint={opened.location.file === state.snapshot.entryPoint}
+          onClose={() => setOpened(undefined)}
+        />
+      )}
     </>
   );
 }
@@ -44,26 +62,41 @@ export function ErrorsPage() {
 function ErrorList({
   errors,
   entryPoint,
+  m,
 }: {
   errors: readonly BeancountError[];
   entryPoint: string;
+  m: Messages;
 }) {
   return (
     <ul className="errors">
-      {errors.map((error, index) => (
-        <li key={index} className={`error-item severity-${error.severity}`}>
-          <p className="where">
-            {error.file ?? entryPoint}
-            {error.line !== null && `:${error.line}`}
-            {error.column !== null && `:${error.column}`}
-            <span className="phase">
-              {[error.phase, error.code].filter((part) => part).join(" ")}
-            </span>
-          </p>
-          <p className="message">{error.message}</p>
-          {error.hint && <p className="hint">{error.hint}</p>}
-        </li>
-      ))}
+      {errors.map((error, index) => {
+        const file = error.file ?? entryPoint;
+        const at =
+          file +
+          (error.line !== null ? `:${error.line}` : "") +
+          (error.column !== null ? `:${error.column}` : "");
+        const params = new URLSearchParams({ file });
+        if (error.line !== null) params.set("line", String(error.line));
+        return (
+          <li key={index} className={`error-item severity-${error.severity}`}>
+            <p className="where">
+              <Link
+                to={`/editor?${params.toString()}`}
+                className="where-link"
+                aria-label={m.errors.openInEditor(at)}
+              >
+                {at}
+              </Link>
+              <span className="phase">
+                {[error.phase, error.code].filter((part) => part).join(" ")}
+              </span>
+            </p>
+            <p className="message">{error.message}</p>
+            {error.hint && <p className="hint">{error.hint}</p>}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -79,9 +112,11 @@ function ErrorList({
  */
 function Duplicates({
   directives,
+  onOpen,
   m,
 }: {
   directives: readonly DirectiveJson[];
+  onOpen(directive: DirectiveJson): void;
   m: Messages;
 }) {
   const candidates = useMemo(() => findDuplicates(directives), [directives]);
@@ -94,8 +129,8 @@ function Duplicates({
       <ul className="errors">
         {candidates.map((candidate, index) => (
           <li key={index} className="error-item severity-warning">
-            <Written directive={candidate.earlier} />
-            <Written directive={candidate.entry} />
+            <Written directive={candidate.earlier} onOpen={onOpen} m={m} />
+            <Written directive={candidate.entry} onOpen={onOpen} m={m} />
           </li>
         ))}
       </ul>
@@ -105,17 +140,29 @@ function Duplicates({
 
 /**
  * 候補の一件。何を書いたものかと、台帳のどこに書いてあるか。
- *
- * 記号 (`*` `!` `#`) も台帳に書いてあるとおりに添える。
+ * 位置を押すとその場で EntryDialog が開き、重複した予測などを即座に削除できる。
  */
-function Written({ directive }: { directive: DirectiveJson }) {
+function Written({
+  directive,
+  onOpen,
+  m,
+}: {
+  directive: DirectiveJson;
+  onOpen(directive: DirectiveJson): void;
+  m: Messages;
+}) {
   return (
     <p className="message">
       {directive.date} {flagOf(directive)} {titleOf(directive)}
       {directive.location && (
-        <span className="where">
+        <button
+          type="button"
+          className="link-button where"
+          aria-label={m.journal.openEntry(directive.date)}
+          onClick={() => onOpen(directive)}
+        >
           {`${directive.location.file}:${directive.location.line}`}
-        </span>
+        </button>
       )}
     </p>
   );

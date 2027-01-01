@@ -1,3 +1,4 @@
+import { ChevronDown } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
 
 import { useMessages } from "../ui/useMessages";
@@ -60,7 +61,12 @@ export function LedgerSwitcher({ title }: { title: string }) {
           title={m.ledgers.switch}
           onClick={() => setOpen(!open)}
         >
-          {title}
+          <span>{title}</span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className="ledger-switcher-chevron"
+          />
         </button>
       </h1>
 

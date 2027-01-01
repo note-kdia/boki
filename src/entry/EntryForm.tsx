@@ -1,5 +1,7 @@
+import Decimal from "decimal.js";
 import { useMemo, useRef, useState } from "react";
 
+import { groupDigits } from "../journal/amounts";
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { duplicatesOf, signatureOfPostings } from "../ledger/duplicates";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
@@ -11,6 +13,7 @@ import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import {
+  stripGrouping,
   validateDraft,
   type DraftProblem,
   type EntryDraft,
@@ -18,6 +21,7 @@ import {
   type BalanceDraft,
   type TransactionDraft,
 } from "./draft";
+import { formatEntry } from "./format";
 import { simpleFrom, type SimpleState } from "./simpleDraft";
 import { SimpleSwitchDialog } from "./SimpleSwitchDialog";
 import { collectSuggestions } from "./suggestions";
@@ -440,7 +444,15 @@ function LoadedEntryForm({
     defaultFile: options.defaultFile,
     entryPoint: snapshot.entryPoint,
   });
-  const problems = validateDraft(toDraft(form), roots);
+  const draft = toDraft(form);
+  const problems = validateDraft(draft, roots);
+  const balance =
+    form.kind === "transaction"
+      ? summarizeBalance(form.postings, options.thousandsSeparator)
+      : undefined;
+  const previewText = formatEntry(draft, {
+    currencyColumn: options.currencyColumn,
+  }).trimEnd();
   // 打っている最中の欄は責めない。触り終えた欄と、保存を押したあとだけ見せる。
   const isShown = (problem: DraftProblem) =>
     attempted || touched.includes(keyOf(problem));
@@ -883,6 +895,19 @@ function LoadedEntryForm({
               </tbody>
             </table>
 
+            {balance !== undefined && (
+              <p
+                className={`entry-balance entry-balance-${balance.kind}`}
+                role="status"
+              >
+                {balance.kind === "balanced"
+                  ? m.entry.balanced
+                  : balance.kind === "autoFill"
+                    ? m.entry.autoFill(balance.text)
+                    : m.entry.imbalance(balance.text)}
+              </p>
+            )}
+
             <div className="entry-labels">
               <label>
                 {m.entry.tags}
@@ -909,6 +934,11 @@ function LoadedEntryForm({
         )}
 
       </div>
+
+      <details className="entry-preview">
+        <summary>{m.entry.preview}</summary>
+        <pre>{previewText}</pre>
+      </details>
 
       <div className="entry-bar">
         {/* 書き込み先の欄には見出しを置かず、ファイルの名前だけを出す */}
@@ -1005,6 +1035,65 @@ function countDuplicates(
     })),
   );
   return duplicatesOf(signature, directives).length;
+}
+
+/** 取引明細のリアルタイム貸借サマリ (Cognitive Artifacts)。 */
+type BalanceSummary =
+  | { kind: "balanced" }
+  | { kind: "autoFill"; text: string }
+  | { kind: "imbalance"; text: string };
+
+function summarizeBalance(
+  postings: readonly PostingDraft[],
+  separator: string,
+): BalanceSummary | undefined {
+  const filled = postings.filter((posting) => !isBlank(posting));
+  const totals = new Map<string, Decimal>();
+  let priced = 0;
+  let blankAmounts = 0;
+
+  for (const posting of filled) {
+    const raw = stripGrouping(posting.amount);
+    if (raw === "") {
+      blankAmounts += 1;
+      continue;
+    }
+    const currency = posting.currency.trim();
+    if (currency === "") continue;
+    let value: Decimal;
+    try {
+      value = new Decimal(raw);
+    } catch {
+      continue;
+    }
+    if (!value.isFinite()) continue;
+    priced += 1;
+    totals.set(currency, (totals.get(currency) ?? new Decimal(0)).plus(value));
+  }
+
+  if (priced === 0) return undefined;
+
+  const nonZero = [...totals.entries()].filter(([, sum]) => !sum.isZero());
+  if (blankAmounts === 1 && nonZero.length > 0) {
+    const text = nonZero
+      .map(
+        ([currency, sum]) =>
+          `${groupDigits(sum.negated().toFixed(), separator)} ${currency}`,
+      )
+      .join(", ");
+    return { kind: "autoFill", text };
+  }
+  if (blankAmounts === 0) {
+    if (nonZero.length === 0) return { kind: "balanced" };
+    const text = nonZero
+      .map(
+        ([currency, sum]) =>
+          `${groupDigits(sum.toFixed(), separator)} ${currency}`,
+      )
+      .join(", ");
+    return { kind: "imbalance", text };
+  }
+  return undefined;
 }
 
 /** 誤りを指す吹き出し。フォームの中の、その欄のすぐ下に置く。 */

@@ -1,3 +1,4 @@
+import { ChevronRight } from "@carbon/icons-react";
 import {
   useMemo,
   useState,
@@ -211,6 +212,7 @@ export function JournalPage() {
           onToggle={(toggle) =>
             update("hide", writeHidden(criteria.hidden ?? [], toggle))
           }
+          m={m}
         />
       </div>
       {/* 件数と並べ方を一行に置く */}
@@ -386,31 +388,47 @@ const TOGGLE_LABELS: Record<EntryToggle, string> = {
   balance: "Balance",
 };
 
+const TXN_SUB_TOGGLES: readonly EntryToggle[] = ["cleared", "pending", "forecast"];
+
 /**
  * 種別のトグル。押されている (aria-pressed) 種別が仕訳帳に出る。
  *
  * `*` `!` `#` は `Txn` の下にあり、`Txn` を出しているときだけ効く。
+ * グループ枠とツールチップで関係と意味を明示する。
  */
 function KindToggles({
   hidden,
   onToggle,
+  m,
 }: {
   hidden: readonly EntryToggle[];
   onToggle(toggle: EntryToggle): void;
+  m: Messages;
 }) {
+  const txnOff = hidden.includes("txn");
+  const button = (toggle: EntryToggle, dimmed = false) => (
+    <button
+      key={toggle}
+      type="button"
+      className={`toggle toggle-${toggle}`}
+      aria-pressed={!hidden.includes(toggle)}
+      data-dimmed={dimmed ? "true" : undefined}
+      title={m.journal.toggleHints[toggle]}
+      onClick={() => onToggle(toggle)}
+    >
+      {TOGGLE_LABELS[toggle]}
+    </button>
+  );
+
   return (
     <>
-      {ENTRY_TOGGLES.map((toggle) => (
-        <button
-          key={toggle}
-          type="button"
-          className={`toggle toggle-${toggle}`}
-          aria-pressed={!hidden.includes(toggle)}
-          onClick={() => onToggle(toggle)}
-        >
-          {TOGGLE_LABELS[toggle]}
-        </button>
-      ))}
+      {button("open")}
+      {button("close")}
+      <span className="toggle-group">
+        {button("txn")}
+        {TXN_SUB_TOGGLES.map((sub) => button(sub, txnOff))}
+      </span>
+      {button("balance")}
     </>
   );
 }
@@ -490,7 +508,13 @@ function DayGroup({
         </span>
         <Units units={day.total} separator={separator} />
         <span className="cell-cost" />
-        <span className="cell-postings" />
+        <span className="cell-postings">
+          <ChevronRight
+            size={14}
+            aria-hidden="true"
+            className="row-chevron"
+          />
+        </span>
       </button>
       {expanded && <ol className="day-entries">{children}</ol>}
     </li>
@@ -717,6 +741,7 @@ function PostingCount({ count, m }: { count: number; m: Messages }) {
       {Array.from({ length: count }, (_, index) => (
         <span key={index} className="dot" />
       ))}
+      <ChevronRight size={14} aria-hidden="true" className="row-chevron" />
     </span>
   );
 }

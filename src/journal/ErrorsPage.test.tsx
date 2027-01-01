@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -96,5 +96,47 @@ describe("重なっている記入", () => {
       "2026-03-01 # 大家 3月分家賃",
       "2026-03-01 * 大家 3月分家賃",
     ]);
+  });
+
+  it("重複候補の位置からその場で編集ダイアログを開ける", async () => {
+    await openErrors();
+    await screen.findByText(m.errors.duplicatesHint);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /2026-03-01/ })[0]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("エラーからエディタへ飛ぶ", () => {
+  it("エラー位置を押すと、エディタの該当ファイル・該当行へ移る", async () => {
+    const broken: FileMap = {
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-04-01 * "未登録科目"
+  Expenses:Unknown   1000 JPY
+  Assets:Bank:Yucho
+`,
+    };
+    render(
+      <MemoryRouter initialEntries={["/errors"]}>
+        <LedgerProvider
+          open={() =>
+            openTestLedger({ files: broken, entryPoint: "main.beancount" })
+          }
+        >
+          <App />
+        </LedgerProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("link", { name: "仕訳帳" });
+
+    const jump = await screen.findByRole("link", {
+      name: /main\.beancount:.*をエディタで開く/,
+    });
+    expect(jump.getAttribute("href")).toMatch(/^\/editor\?file=main\.beancount/);
+    fireEvent.click(jump);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: m.nav.editor }),
+    ).toBeTruthy();
   });
 });

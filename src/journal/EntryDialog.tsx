@@ -8,6 +8,7 @@ import { EditorView } from "@codemirror/view";
 import { beancountEditor, toDiagnostics } from "../editor/beancountEditor";
 import { useLedger } from "../ledger/ledgerContext";
 import type { DirectiveJson, SourceLocationJson } from "../ledger/rustledger";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useMessages } from "../ui/useMessages";
 import { readBlock, removeBlock, replaceBlock } from "./entryText";
 
@@ -58,6 +59,9 @@ export function EntryDialog({
   const [unsaved, setUnsaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  const [confirming, setConfirming] = useState<"remove" | "discard" | undefined>(
+    undefined,
+  );
 
   /** 窓で書いているブロックを、ファイル全文の形に戻す。 */
   const draftOf = useCallback(
@@ -111,15 +115,10 @@ export function EntryDialog({
   }, [draftOf, write]);
 
   /** 記入ごと消す。取り返しはつく (保存のたびにコミットされる) が、必ず確かめる。 */
-  const remove = useCallback(async () => {
-    const at = m.journal.entryAt(
-      location.file,
-      location.line,
-      location.end_line,
-    );
-    if (!window.confirm(m.journal.confirmRemove(at))) return;
+  const performRemove = useCallback(async () => {
+    setConfirming(undefined);
     await write(removeBlock(openedText.current, location));
-  }, [location, m, write]);
+  }, [location, write]);
 
   /**
    * 同じ内容をもう一件書く。ここでは複製せず、記入フォームに中身を渡して移る。
@@ -221,7 +220,10 @@ export function EntryDialog({
   /** 書きかけを黙って捨てない。 */
   const leave = () => {
     if (saving) return;
-    if (unsaved && !window.confirm(m.journal.discard)) return;
+    if (unsaved) {
+      setConfirming("discard");
+      return;
+    }
     onClose();
   };
 
@@ -270,7 +272,7 @@ export function EntryDialog({
               type="button"
               className="danger"
               disabled={saving}
-              onClick={() => void remove()}
+              onClick={() => setConfirming("remove")}
             >
               {m.journal.remove}
             </button>
@@ -286,6 +288,29 @@ export function EntryDialog({
           </div>
         </footer>
       </div>
+      {confirming === "remove" && (
+        <ConfirmDialog
+          message={m.journal.confirmRemove(at)}
+          confirmLabel={m.journal.remove}
+          cancelLabel={m.confirm.cancel}
+          danger
+          onCancel={() => setConfirming(undefined)}
+          onConfirm={() => void performRemove()}
+        />
+      )}
+      {confirming === "discard" && (
+        <ConfirmDialog
+          message={m.journal.discard}
+          confirmLabel={m.confirm.discard}
+          cancelLabel={m.confirm.cancel}
+          danger
+          onCancel={() => setConfirming(undefined)}
+          onConfirm={() => {
+            setConfirming(undefined);
+            onClose();
+          }}
+        />
+      )}
     </dialog>
   );
 }

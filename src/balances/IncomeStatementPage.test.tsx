@@ -321,7 +321,7 @@ describe("集計から明細へ降りる", () => {
 
     fireEvent.click(await screen.findByRole("link", { name: "Rent" }));
 
-    expect(screen.getByLabelText<HTMLInputElement>("口座").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("勘定科目").value).toBe(
       "Expenses:Rent",
     );
     expect(screen.getByLabelText<HTMLInputElement>("開始").value).toBe(

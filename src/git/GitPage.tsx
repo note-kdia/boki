@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { GitStatus, LedgerCommit } from "../storage/repository";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useMessages } from "../ui/useMessages";
 import { RemoteFields } from "./RemoteFields";
 import { fetched, pulled, pushed } from "./outcomes";
@@ -41,6 +42,12 @@ export function GitPage() {
   // 動かしている操作。二つ同時には走らせない。
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [result, setResult] = useState<string | undefined>(undefined);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { kind: "restore"; commit: LedgerCommit }
+    | { kind: "discard"; path: string }
+    | { kind: "abort" }
+    | undefined
+  >(undefined);
 
   /**
    * この画面がまだ表示されているかを表す ref。git の操作の結果が、画面を離れた
@@ -130,21 +137,36 @@ export function GitPage() {
   };
 
   const restore = (commit: LedgerCommit) => {
-    if (!window.confirm(m.git.confirm(short(commit.oid), commit.message)))
-      return;
-    run(`restore:${commit.oid}`, () => git.restore(commit.oid), () =>
-      m.git.restored,
-    );
+    setPendingConfirm({ kind: "restore", commit });
   };
 
   const discard = (path: string) => {
-    if (!window.confirm(m.git.confirmDiscard(path))) return;
-    run(`discard:${path}`, () => git.discard(path), () => m.git.discarded);
+    setPendingConfirm({ kind: "discard", path });
   };
 
   const abortMerge = () => {
-    if (!window.confirm(m.git.confirmAbort)) return;
-    run("abort", () => git.mergeAbort(), () => m.git.aborted);
+    setPendingConfirm({ kind: "abort" });
+  };
+
+  const executeConfirmed = () => {
+    const action = pendingConfirm;
+    setPendingConfirm(undefined);
+    if (action === undefined) return;
+    if (action.kind === "restore") {
+      run(
+        `restore:${action.commit.oid}`,
+        () => git.restore(action.commit.oid),
+        () => m.git.restored,
+      );
+    } else if (action.kind === "discard") {
+      run(
+        `discard:${action.path}`,
+        () => git.discard(action.path),
+        () => m.git.discarded,
+      );
+    } else {
+      run("abort", () => git.mergeAbort(), () => m.git.aborted);
+    }
   };
 
   // 競合しているファイルは競合の節にだけ出す。git も unmerged と modified を
@@ -233,7 +255,12 @@ export function GitPage() {
               <p className="notice">{m.git.conflictsLeft}</p>
             </>
           )}
-          <button type="button" onClick={abortMerge} disabled={!idle}>
+          <button
+            type="button"
+            className="danger"
+            onClick={abortMerge}
+            disabled={!idle}
+          >
             {m.git.abortMerge}
           </button>
         </section>
@@ -253,6 +280,7 @@ export function GitPage() {
                 </Link>
                 <button
                   type="button"
+                  className="danger"
                   onClick={() => discard(change.path)}
                   disabled={!idle}
                 >
@@ -272,7 +300,11 @@ export function GitPage() {
               data-form-type="other"
               onChange={(event) => setMessage(event.target.value)}
             />
-            <button type="submit" disabled={message.trim() === "" || !idle}>
+            <button
+              type="submit"
+              className="primary"
+              disabled={message.trim() === "" || !idle}
+            >
               {m.git.commit}
             </button>
           </form>
@@ -313,6 +345,31 @@ export function GitPage() {
           </ol>
         )}
       </section>
+      {pendingConfirm !== undefined && (
+        <ConfirmDialog
+          message={
+            pendingConfirm.kind === "restore"
+              ? m.git.confirm(
+                  short(pendingConfirm.commit.oid),
+                  pendingConfirm.commit.message,
+                )
+              : pendingConfirm.kind === "discard"
+                ? m.git.confirmDiscard(pendingConfirm.path)
+                : m.git.confirmAbort
+          }
+          confirmLabel={
+            pendingConfirm.kind === "restore"
+              ? m.git.restore
+              : pendingConfirm.kind === "discard"
+                ? m.git.discard
+                : m.git.abortMerge
+          }
+          cancelLabel={m.confirm.cancel}
+          danger={pendingConfirm.kind !== "restore"}
+          onCancel={() => setPendingConfirm(undefined)}
+          onConfirm={executeConfirmed}
+        />
+      )}
     </>
   );
 }

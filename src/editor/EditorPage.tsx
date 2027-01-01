@@ -14,6 +14,7 @@ import { EditorView } from "@codemirror/view";
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { FileMap } from "../ledger/rustledger";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { beancountEditor, toDiagnostics } from "./beancountEditor";
@@ -61,10 +62,14 @@ function EditorPane({
   const m = useMessages();
   const [params, setParams] = useSearchParams();
   const [unsaved, setUnsaved] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | undefined>(undefined);
 
   const requested = params.get("file");
   // 指定されたファイルが無ければ入口に戻す (消えたパスを指す URL も開ける)
   const path = requested !== null && requested in files ? requested : entryPoint;
+  const lineParam = Number(params.get("line"));
+  const targetLine =
+    Number.isInteger(lineParam) && lineParam > 0 ? lineParam : undefined;
   const paths = Object.keys(files).sort();
 
   // 書きかけのまま閉じられそうなときは引き止める
@@ -75,14 +80,21 @@ function EditorPane({
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
+  const moveTo = (next: string) => {
+    const nextParams = new URLSearchParams();
+    nextParams.set("file", next);
+    setParams(nextParams, { replace: true });
+    setUnsaved(false);
+  };
+
   const select = (next: string) => {
     if (next === path) return;
     // 書きかけを黙って捨てない
-    if (unsaved && !window.confirm(m.editor.discard)) return;
-    const params = new URLSearchParams();
-    params.set("file", next);
-    setParams(params, { replace: true });
-    setUnsaved(false);
+    if (unsaved) {
+      setPendingPath(next);
+      return;
+    }
+    moveTo(next);
   };
 
   return (
@@ -110,10 +122,25 @@ function EditorPane({
         key={path}
         path={path}
         text={files[path] ?? ""}
+        targetLine={targetLine}
         isEntryPoint={path === entryPoint}
         onUnsavedChange={setUnsaved}
         m={m}
       />
+      {pendingPath !== undefined && (
+        <ConfirmDialog
+          message={m.editor.discard}
+          confirmLabel={m.confirm.discard}
+          cancelLabel={m.confirm.cancel}
+          danger
+          onCancel={() => setPendingPath(undefined)}
+          onConfirm={() => {
+            const next = pendingPath;
+            setPendingPath(undefined);
+            moveTo(next);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -125,12 +152,15 @@ function EditorPane({
 function FileEditor({
   path,
   text,
+  targetLine,
   isEntryPoint,
   onUnsavedChange,
   m,
 }: {
   path: string;
   text: string;
+  /** URL の `line` クエリで指定されたジャンプ先行 (1始まり)。 */
+  targetLine?: number;
   isEntryPoint: boolean;
   onUnsavedChange: (unsaved: boolean) => void;
   m: Messages;
@@ -263,6 +293,19 @@ function FileEditor({
       view.current = null;
     };
   }, []);
+
+  // エラー画面などから `?line=` 付きで開かれたときは該当行へ移動する
+  useEffect(() => {
+    const editor = view.current;
+    if (editor === null || targetLine === undefined) return;
+    const clamped = Math.min(Math.max(1, targetLine), editor.state.doc.lines);
+    const pos = editor.state.doc.line(clamped).from;
+    editor.dispatch({
+      selection: { anchor: pos },
+      effects: EditorView.scrollIntoView(pos, { y: "center" }),
+    });
+    editor.focus();
+  }, [targetLine]);
 
   return (
     <section className="editor-pane">

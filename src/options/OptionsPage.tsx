@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useLedger } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useMessages } from "../ui/useMessages";
 
 /**
@@ -18,6 +19,9 @@ export function OptionsPage() {
   const m = useMessages();
 
   const [failure, setFailure] = useState<string | undefined>(undefined);
+  const [removing, setRemoving] = useState<
+    { id: string; name: string } | undefined
+  >(undefined);
 
   const statusLabels = {
     ledger: m.options.fromLedger,
@@ -42,9 +46,9 @@ export function OptionsPage() {
 
   const { options: ledgerOptions, entryPoint } = state.snapshot;
 
-  /** 台帳を消す関数。消す前に必ず利用者に確かめる。 */
-  const remove = ({ id, name }: { id: string; name: string }) => {
-    if (!window.confirm(m.options.confirmRemove(name))) return;
+  /** 台帳を消す関数。確認ダイアログを通ったあとに実行する。 */
+  const performRemove = ({ id }: { id: string; name: string }) => {
+    setRemoving(undefined);
     setFailure(undefined);
     ledgers
       .remove(id)
@@ -123,7 +127,11 @@ export function OptionsPage() {
               {entry.id === ledgers.current ? (
                 <span className="where">{m.options.open}</span>
               ) : (
-                <button type="button" onClick={() => remove(entry)}>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => setRemoving(entry)}
+                >
                   {m.options.remove}
                 </button>
               )}
@@ -131,6 +139,16 @@ export function OptionsPage() {
           ))}
         </ul>
       </section>
+      {removing !== undefined && (
+        <ConfirmDialog
+          message={m.options.confirmRemove(removing.name)}
+          confirmLabel={m.options.remove}
+          cancelLabel={m.confirm.cancel}
+          danger
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => performRemove(removing)}
+        />
+      )}
     </>
   );
 }

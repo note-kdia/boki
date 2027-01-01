@@ -78,3 +78,5 @@ rustledger (beancount) を扱う local-first な家計管理 Web アプリ。Fav
   期間の枠にし、実績がそれを食う一本の規則で消費率と予測を出す
 - [台帳を複数持つ](plans/ledgers.md) — 台帳の登録簿と切り替え、clone で
   台帳を増やす道
+- [UI再設計方針](plans/ui_redesign.md) — IBM Carbon v11準拠の堅牢な業務ソフトUIと、
+  Loam参照の使い味・HCI改善のロードマップ

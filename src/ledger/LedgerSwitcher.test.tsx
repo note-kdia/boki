@@ -115,10 +115,10 @@ it("新しい台帳を作ると、その名前の空の台帳が開く", async (
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
 
   // 既定は「ここに作る」。名前を訊かれる
-  fireEvent.change(screen.getByLabelText("台帳の名前"), {
+  fireEvent.change(screen.getByLabelText("台帳名"), {
     target: { value: "屋号の帳簿" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "作る" }));
+  fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
   // 見出しが新しい台帳の題名になり、仕訳帳は空
   expect(
@@ -190,13 +190,13 @@ option "operating_currency" "JPY"
 
   fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
-  fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
-  fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+  fireEvent.click(screen.getByRole("button", { name: "リモートからクローン" }));
+  fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
 
-  fireEvent.change(screen.getByLabelText("リモートの URL"), {
+  fireEvent.change(screen.getByLabelText("リモートURL"), {
     target: { value: "http://git.example/test-ledger.git" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "clone" }));
+  fireEvent.click(screen.getByRole("button", { name: "クローン" }));
 
   // 引いてきた台帳が開く。入口ファイルは boki.json が無くても決まる
   expect(await screen.findByText("三月分")).toBeTruthy();
@@ -249,18 +249,18 @@ it("clone に失敗したら、窓は開いたままで理由が出る", async (
 
   fireEvent.click(await screen.findByRole("button", { name: "家計簿" }));
   fireEvent.click(screen.getByRole("button", { name: "新しい台帳" }));
-  fireEvent.click(screen.getByRole("button", { name: "リモートから clone" }));
-  fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
-  fireEvent.change(screen.getByLabelText("リモートの URL"), {
+  fireEvent.click(screen.getByRole("button", { name: "リモートからクローン" }));
+  fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
+  fireEvent.change(screen.getByLabelText("リモートURL"), {
     target: { value: "http://git.example/nowhere.git" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "clone" }));
+  fireEvent.click(screen.getByRole("button", { name: "クローン" }));
 
   expect(
     await screen.findByText(MESSAGES.ja.git.unreachable("Failed to fetch")),
   ).toBeTruthy();
   // 窓は開いたまま。URL を直してやり直せる
-  expect(screen.getByLabelText("リモートの URL")).toBeTruthy();
+  expect(screen.getByLabelText("リモートURL")).toBeTruthy();
 
   // 開いている台帳は家計簿のまま。作りかけは残らない
   expect(screen.getByRole("button", { name: "家計簿" })).toBeTruthy();

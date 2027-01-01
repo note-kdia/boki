@@ -7,6 +7,7 @@ import { isForecast } from "../ledger/forecast";
 import { includedFiles } from "../ledger/includedFiles";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { readLocal, writeLocal } from "../ui/localMemory";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
 import { convertRows, normalize, ruleApplies, type ImportedRow } from "./convert";
@@ -77,6 +78,7 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
     names: [],
   });
   const [generation, setGeneration] = useState(0);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const { snapshot } = ledger;
   const accounts = useMemo(
@@ -216,9 +218,9 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
   /**
    * プロファイルを消す関数。ルールは残す。
    */
-  const removeProfile = async () => {
+  const performRemoveProfile = async () => {
+    setConfirmRemove(false);
     if (profile === undefined) return;
-    if (!window.confirm(m.csvImport.confirmRemoveProfile(profile.name))) return;
 
     const left = settings.profiles.filter((entry) => entry.name !== profile.name);
     await save({ ...settings, profiles: left }, `remove import profile ${profile.name}`);
@@ -305,7 +307,11 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
               <button type="button" onClick={() => setEditing("edit")}>
                 {m.csvImport.editProfile}
               </button>
-              <button type="button" onClick={() => void removeProfile()}>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => setConfirmRemove(true)}
+              >
                 {m.csvImport.removeProfile}
               </button>
             </>
@@ -368,6 +374,16 @@ function Import({ ledger }: { ledger: ReadyLedger }) {
           />
           <Rules rules={settings.rules} onRemove={removeRule} m={m} />
         </>
+      )}
+      {confirmRemove && profile !== undefined && (
+        <ConfirmDialog
+          message={m.csvImport.confirmRemoveProfile(profile.name)}
+          confirmLabel={m.csvImport.removeProfile}
+          cancelLabel={m.confirm.cancel}
+          danger
+          onCancel={() => setConfirmRemove(false)}
+          onConfirm={() => void performRemoveProfile()}
+        />
       )}
     </section>
   );
@@ -499,7 +515,8 @@ function Rows({
         </label>
         <span className="count">{m.csvImport.rows(shown.length, rows.length)}</span>
       </div>
-      <table className="import-rows">
+      <div className="table-scroll">
+        <table className="import-rows">
         <thead>
           <tr>
             <th>{m.csvImport.columns.date}</th>
@@ -553,7 +570,11 @@ function Rows({
                 {/* 重なっていても押せる。判定が外すことはあるし (同じ日に同じ額を
                     二度買うことは実際にある)、押すかどうかは人が決める */}
                 {row.draft !== undefined && (
-                  <button type="button" onClick={() => onWrite(row.draft as TransactionDraft)}>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => onWrite(row.draft as TransactionDraft)}
+                  >
                     {m.csvImport.write}
                   </button>
                 )}
@@ -580,7 +601,8 @@ function Rows({
             </Fragment>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </>
   );
 }
@@ -882,7 +904,11 @@ function Rules({
           {rules.map((rule, index) => (
             <li key={index}>
               <span>{ruleText(rule, m)}</span>
-              <button type="button" onClick={() => void onRemove(index)}>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => void onRemove(index)}
+              >
                 {m.csvImport.removeRule}
               </button>
             </li>
@@ -1116,7 +1142,8 @@ function ProfileForm({
         </label>
       </div>
 
-      <table className="import-columns">
+      <div className="table-scroll">
+        <table className="import-columns">
         <thead>
           <tr>
             <th>{m.csvImport.column}</th>
@@ -1155,7 +1182,8 @@ function ProfileForm({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
 
       {accountColumn >= 0 && (
         <fieldset className="import-accounts">

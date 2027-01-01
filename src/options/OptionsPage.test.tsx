@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
@@ -129,9 +129,10 @@ describe("台帳の始末", () => {
     expect(within(open).queryByRole("button")).toBeNull();
     expect(within(open).getByText("Open")).toBeTruthy();
 
-    vi.stubGlobal("confirm", () => true);
     const target = within(ledgers).getByText(old.name).closest("li")!;
     fireEvent.click(within(target).getByRole("button", { name: "Remove" }));
+    const confirm = screen.getByRole("dialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
 
     await waitFor(() => {
       expect(within(ledgers).queryByText(old.name)).toBeNull();

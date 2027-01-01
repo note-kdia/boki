@@ -338,10 +338,15 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("消すと、その記入だけが台帳から無くなる", async () => {
     await openJournal();
 
-    vi.stubGlobal("confirm", () => true);
     openEntry("2025-01-27");
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGES.en.journal.remove,
+      }),
+    );
+    const dialogs = screen.getAllByRole("dialog");
+    fireEvent.click(
+      within(dialogs[dialogs.length - 1]).getByRole("button", {
         name: MESSAGES.en.journal.remove,
       }),
     );
@@ -356,11 +361,16 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
   it("確認を断ると、記入はそのまま残る", async () => {
     await openJournal();
 
-    vi.stubGlobal("confirm", () => false);
     openEntry("2025-01-27");
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: MESSAGES.en.journal.remove,
+      }),
+    );
+    const dialogs = screen.getAllByRole("dialog");
+    fireEvent.click(
+      within(dialogs[dialogs.length - 1]).getByRole("button", {
+        name: MESSAGES.en.confirm.cancel,
       }),
     );
 

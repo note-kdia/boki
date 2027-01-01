@@ -262,7 +262,7 @@ describe("集計から明細へ降りる", () => {
 
     fireEvent.click(await screen.findByRole("link", { name: "Card" }));
 
-    expect(screen.getByLabelText<HTMLInputElement>("口座").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("勘定科目").value).toBe(
       "Liabilities:Card",
     );
     // 残高は累計なので、明細も期間で切らない

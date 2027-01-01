@@ -1,3 +1,4 @@
+import { Checkmark, Renew } from "@carbon/icons-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useLedger } from "../ledger/ledgerContext";
@@ -170,56 +171,16 @@ export function SyncBar() {
         onClick={run}
         disabled={!ready || !linked || busy}
       >
-        {done ? <DoneIcon /> : <SyncIcon />}
+        {done ? (
+          <Checkmark size={16} aria-hidden="true" />
+        ) : (
+          <Renew size={16} aria-hidden="true" />
+        )}
         {/* 数は左の柱の Git に ↑↓ で出ているので、ここでは未送信のコミットが
             あることだけを点で出す */}
         {unpushed > 0 && <span className="sync-dot" aria-hidden="true" />}
       </button>
     </div>
-  );
-}
-
-/**
- * 一回りする矢印。同期の印として広く使われている形をそのまま描く。
- *
- * SVG で描き、線の色は文字の色 (`currentColor`) に合わせる。
- */
-function SyncIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {/* 上から時計回りに四分の三周して、左で上を向いて終わる */}
-      <path d="M8 2.5A5.5 5.5 0 1 1 2.5 8" />
-      <path d="M1.1 9.4 2.5 8l1.4 1.4" />
-    </svg>
-  );
-}
-
-/** 通ったことの印。字にせず、ボタンの中でしばらく出す。 */
-function DoneIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 8.6 6.4 12 13 4.6" />
-    </svg>
   );
 }
 

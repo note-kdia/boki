@@ -68,7 +68,6 @@ async function openGitPage(
 describe("前のコミットに restore する", () => {
   it("誤って消してしまった記録を、前のコミットに戻して取り返せる", async () => {
     await openGitPage();
-    vi.stubGlobal("confirm", () => true);
 
     // 保存のたびにコミットが積まれ、新しいものが上に来る。先頭は HEAD なので
     // Restore のボタンが無く、その次が「消してしまう前」にあたる
@@ -78,6 +77,10 @@ describe("前のコミットに restore する", () => {
 
     const before = items.length;
     fireEvent.click(within(items[1]).getByRole("button"));
+    const confirm = screen.getByRole("dialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: MESSAGES.ja.git.restore }),
+    );
 
     // 戻したこと自体も履歴に積まれる
     await waitFor(async () =>
@@ -91,10 +94,13 @@ describe("前のコミットに restore する", () => {
 
   it("restore する前に確かめ、断れば台帳は変わらない", async () => {
     await openGitPage();
-    vi.stubGlobal("confirm", () => false);
 
     const items = await screen.findAllByRole("listitem");
     fireEvent.click(within(items[1]).getByRole("button"));
+    const confirm = screen.getByRole("dialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: MESSAGES.ja.confirm.cancel }),
+    );
 
     fireEvent.click(screen.getByRole("link", { name: "仕訳帳" }));
     await screen.findByRole("link", { name: "Git" });
@@ -107,7 +113,7 @@ describe("リモートリポジトリに push する", () => {
 
   /** 入力欄に URL を書いて登録する。 */
   const register = (url: string) => {
-    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+    fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: url },
     });
@@ -198,7 +204,7 @@ describe("リモートリポジトリに push する", () => {
 
     register(REMOTE);
     const pull = () =>
-      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+      screen.getByRole("button", { name: "プル" }) as HTMLButtonElement;
     await waitFor(() => expect(pull().disabled).toBe(false));
 
     fireEvent.click(pull());
@@ -206,7 +212,7 @@ describe("リモートリポジトリに push する", () => {
     // 取り込んだだけで、送ってはいない
     expect(push).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Push" }));
+    fireEvent.click(screen.getByRole("button", { name: "プッシュ" }));
     expect(await screen.findByText(MESSAGES.ja.git.pushed)).toBeTruthy();
   });
 
@@ -218,7 +224,7 @@ describe("リモートリポジトリに push する", () => {
 
     register(REMOTE);
     const fetch = () =>
-      screen.getByRole("button", { name: "Fetch" }) as HTMLButtonElement;
+      screen.getByRole("button", { name: "フェッチ" }) as HTMLButtonElement;
     await waitFor(() => expect(fetch().disabled).toBe(false));
     fireEvent.click(fetch());
 
@@ -274,7 +280,7 @@ describe("GitHub のリポジトリに push する", () => {
 
   it("GitHub の URL をそのまま書いたら、GitHub を選ぶように促す", async () => {
     await openGitPage();
-    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+    fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
 
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: "https://github.com/someone/ledger.git" },
@@ -293,7 +299,7 @@ describe("GitHub のリポジトリに push する", () => {
       fetch: () => Promise.resolve({ status: "unauthorized" as const }),
     }));
 
-    const button = await screen.findByRole("button", { name: "Fetch" });
+    const button = await screen.findByRole("button", { name: "フェッチ" });
     await waitFor(() =>
       expect((button as HTMLButtonElement).disabled).toBe(false),
     );
@@ -313,13 +319,13 @@ describe("GitHub のリポジトリに push する", () => {
     );
     await openGitPage();
 
-    expect(screen.getByText("GitHub にログイン済み")).toBeTruthy();
+    expect(screen.getByText("GitHubにログイン済み")).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("ghu_secret");
 
     fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
 
     expect(
-      await screen.findByRole("button", { name: "GitHub でログイン" }),
+      await screen.findByRole("button", { name: "GitHubでログイン" }),
     ).toBeTruthy();
     expect(localStorage.getItem("boki:github")).toBeNull();
   });
@@ -376,7 +382,7 @@ describe("開いたときの同期", () => {
     }));
 
     // 登録したつもりが送ってもいた、ということにならないように
-    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+    fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: REMOTE },
     });
@@ -409,7 +415,7 @@ describe("merge の途中", () => {
     await openGitPage(stuck(() => Promise.resolve()));
 
     // 節の見出しと、直す場所への行き先が出ている
-    await screen.findByText("Merge の競合");
+    await screen.findByText("マージコンフリクト");
     const link = await screen.findByRole("link", { name: "main.beancount" });
     expect(link.getAttribute("href")).toBe("/editor?file=main.beancount");
     expect(screen.getByText(MESSAGES.ja.git.conflictsLeft)).toBeTruthy();
@@ -418,10 +424,13 @@ describe("merge の途中", () => {
   it("merge をやめると、合わせる前に戻したことが分かる", async () => {
     const aborted = vi.fn(() => Promise.resolve());
     await openGitPage(stuck(aborted));
-    vi.stubGlobal("confirm", () => true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Merge をやめる" }),
+      await screen.findByRole("button", { name: "マージを中止" }),
+    );
+    const confirm = screen.getByRole("dialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: "マージを中止" }),
     );
 
     expect(await screen.findByText(MESSAGES.ja.git.aborted)).toBeTruthy();
@@ -447,10 +456,10 @@ describe("コミットされていない変更", () => {
     await screen.findByText("変更");
     expect(screen.getByTitle("変更").textContent).toBe("M");
 
-    fireEvent.change(screen.getByPlaceholderText("メッセージ"), {
+    fireEvent.change(screen.getByPlaceholderText("コミットメッセージ"), {
       target: { value: "fix the amount" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Commit" }));
+    fireEvent.click(screen.getByRole("button", { name: "コミット" }));
 
     expect(await screen.findByText(MESSAGES.ja.git.committed)).toBeTruthy();
     expect(committed).toHaveBeenCalledWith("fix the amount");
@@ -738,14 +747,14 @@ describe("同期の印", () => {
         }),
     }));
 
-    fireEvent.click(screen.getByRole("button", { name: "URL を指定" }));
+    fireEvent.click(screen.getByRole("button", { name: "URLを指定" }));
     fireEvent.change(screen.getByLabelText("リモートリポジトリ"), {
       target: { value: REMOTE },
     });
     fireEvent.click(screen.getByRole("button", { name: "登録" }));
 
     const pull = () =>
-      screen.getByRole("button", { name: "Pull" }) as HTMLButtonElement;
+      screen.getByRole("button", { name: "プル" }) as HTMLButtonElement;
     await waitFor(() => expect(pull().disabled).toBe(false));
     fireEvent.click(pull());
 
