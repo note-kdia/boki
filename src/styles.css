@@ -3012,6 +3012,11 @@ button.row-rest {
   box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
 }
 
+/* コンボボックス候補がダイアログの下端で切れないようにする */
+.modal:has(.new-ledger) {
+  overflow: visible;
+}
+
 .modal::backdrop {
   background: rgb(0 0 0 / 35%);
 }
@@ -3252,13 +3257,123 @@ button.row-rest {
   font-size: var(--text-base);
 }
 
-.remote label {
+.remote label,
+.remote-field > label {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 0.2rem;
   font-size: var(--text-xs);
   color: var(--muted);
+}
+
+.remote-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.repo-combo-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.repo-combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.repo-combo input {
+  width: 100%;
+  padding-right: 2.25rem;
+}
+
+.repo-combo-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .repo-combo-toggle:hover {
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+  }
+}
+
+.repo-combo-refresh .spin {
+  animation: sync-spin 1s linear infinite;
+}
+
+.repo-combo-chevron {
+  transition: transform 0.15s ease-out;
+}
+
+.repo-combo-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.repo-combo-refresh {
+  flex: 0 0 auto;
+  min-width: var(--control-height);
+  padding: 0.3rem;
+}
+
+.repo-combo-list {
+  width: 100%;
+  max-height: 16rem;
+}
+
+.repo-combo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.repo-combo-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+}
+
+.repo-combo-private {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--muted);
+}
+
+.repo-combo-empty {
+  padding: 0.45rem 0.5rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repo-combo-chevron {
+    transition: none;
+  }
+
+  .repo-combo-refresh .spin {
+    animation: none;
+  }
 }
 
 /* Fetch / Pull / Push と、origin との進み遅れ */

@@ -127,6 +127,14 @@ export async function githubCredentials(
     : { username: "x-access-token", password: token };
 }
 
+/**
+ * GitHub API (`api.github.com`) に渡すアクセストークン。
+ * 期限切れが近ければ更新し、未ログインなら undefined を返す。
+ */
+export async function githubAccessToken(): Promise<string | undefined> {
+  return await currentToken();
+}
+
 async function currentToken(): Promise<string | undefined> {
   const session = readSession();
   if (session === undefined || isFresh(session)) return session?.accessToken;

@@ -463,6 +463,15 @@ const en = {
     /** GitHub App を入れたリポジトリにだけアクセスできる。 */
     install: "Choose the repositories boki can access",
     backToGit: "Back to Git",
+    selectRepository: "Select or enter owner/name",
+    toggleRepositories: "Toggle repository list",
+    refreshRepositories: "Refresh repository list",
+    loadingRepositories: "Loading repositories…",
+    noRepositories:
+      'No accessible repositories found. Add them via "Choose the repositories boki can access" above, or enter owner/name directly.',
+    noMatchingRepositories: "No matching repositories.",
+    repositoriesFailed: "Could not load repositories. You can still enter owner/name directly.",
+    privateRepository: "Private",
   },
   git: {
     /** 履歴の先頭。いま画面に出ている台帳。 */
@@ -908,6 +917,15 @@ const ja: Messages = {
     logout: "ログアウト",
     install: "アクセス可能なリポジトリを設定",
     backToGit: "Gitに戻る",
+    selectRepository: "リポジトリを選択または入力（owner/name）",
+    toggleRepositories: "リポジトリ一覧を開閉",
+    refreshRepositories: "リポジトリ一覧を更新",
+    loadingRepositories: "リポジトリ一覧を取得中…",
+    noRepositories:
+      "アクセス可能なリポジトリがありません。上の「アクセス可能なリポジトリを設定」から追加するか、owner/nameを直接入力してください。",
+    noMatchingRepositories: "一致するリポジトリがありません。",
+    repositoriesFailed: "リポジトリ一覧の取得に失敗しました。owner/nameを直接入力できます。",
+    privateRepository: "非公開",
   },
   git: {
     current: "HEAD",
