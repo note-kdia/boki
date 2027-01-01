@@ -4448,7 +4448,7 @@ button.row-body::after {
  * ============================================================================ */
 
 .accounts-page {
-  max-width: 48rem;
+  max-width: 40rem;
 }
 
 .accounts-controls {
@@ -4460,7 +4460,7 @@ button.row-body::after {
 }
 
 .accounts-search {
-  flex: 1 1 12rem;
+  flex: 1 1 11rem;
   min-width: 0;
 }
 
@@ -4480,10 +4480,11 @@ button.row-body::after {
 }
 
 .account-close-form {
-  margin: 0;
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
 }
 
 .account-inline-fields {
@@ -4502,7 +4503,7 @@ button.row-body::after {
 }
 
 .account-field-name {
-  flex: 1 1 15rem;
+  flex: 1 1 14rem;
   min-width: 0;
 }
 
@@ -4523,7 +4524,8 @@ button.row-body::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.3rem 0.4rem;
+  min-height: 2.1rem;
+  padding: 0.25rem 0.4rem;
   background: var(--layer-01);
   border-bottom: 1px solid var(--border-strong);
 }
@@ -4548,13 +4550,28 @@ button.row-body::after {
   list-style: none;
 }
 
+/* 通常時・並び替え時とも必ず1行に収める */
 .account-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  column-gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
   align-items: center;
-  padding: 0.35rem 0.4rem;
+  width: 100%;
+  padding: 0.4rem 0.4rem;
+  border: 0;
   border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+.account-row-toggle {
+  cursor: pointer;
+}
+
+.account-row-toggle[data-expanded="true"] .row-chevron {
+  transform: rotate(90deg);
 }
 
 .account-row[data-drop-target="true"] {
@@ -4582,45 +4599,10 @@ button.row-body::after {
   cursor: grab;
 }
 
-.account-group-name {
+.account-name-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.account-row .tree-link {
-  color: var(--fg);
-  text-decoration: none;
-  min-width: 0;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .account-row .tree-link:hover {
-    color: var(--accent);
-    text-decoration: underline;
-  }
-
-  .account-row .tree-link:hover .tree-link-chevron {
-    color: var(--accent);
-    opacity: 1;
-  }
-}
-
-.account-meta-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  white-space: nowrap;
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.account-currencies {
-  color: var(--muted);
-}
-
-.account-usage {
-  color: var(--fg);
 }
 
 .account-actions-cell {
@@ -4633,8 +4615,8 @@ button.row-body::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
   border: 0;
   border-radius: var(--radius);
@@ -4655,27 +4637,46 @@ button.row-body::after {
   }
 }
 
+/* 行タップで展開する詳細・操作パネル（仕訳帳の明細パネルと同じ薄灰トーン） */
+.account-detail-panel {
+  padding: 0.5rem 0.65rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+}
+
+.account-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0 0 0.55rem;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-detail-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.account-detail-pair dt {
+  color: var(--muted);
+}
+
+.account-detail-pair dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+.account-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 @media (max-width: 36rem) {
   .accounts-toolbar-actions {
     margin-left: 0;
-  }
-
-  .account-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 0.2rem;
-    padding: 0.45rem 0.25rem;
-  }
-
-  .account-name-cell {
-    grid-column: 1 / -1;
-  }
-
-  .account-meta-cell {
-    grid-column: 1;
-  }
-
-  .account-actions-cell {
-    grid-column: 2;
   }
 }
 
@@ -4767,13 +4768,6 @@ button.row-body::after {
   .account-icon-btn {
     width: 2.25rem;
     height: 2.25rem;
-  }
-
-  /* ボタンが五つ並ぶ行では残りの幅が狭い。ボタンに重ねず折り返す */
-  .account-meta-cell {
-    flex-wrap: wrap;
-    gap: 0 0.65rem;
-    white-space: normal;
   }
 
   /* ---------- 簡易入力: 段に共通 ---------- */

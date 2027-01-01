@@ -60,9 +60,16 @@ function listedAccountNames(sectionTitle: string): string[] {
   );
   if (section === undefined) return [];
   return [...section.querySelectorAll(".account-row")].map(
-    (row) =>
-      row.querySelector(".tree-link-name, .account-group-name")?.textContent ?? "",
+    (row) => row.querySelector(".account-name-text")?.textContent ?? "",
   );
+}
+
+function clickAccountRow(name: string) {
+  const row = [...document.querySelectorAll(".account-row-toggle")].find(
+    (el) => el.querySelector(".account-name-text")?.textContent === name,
+  );
+  if (row === undefined) throw new Error(`Account row not found: ${name}`);
+  fireEvent.click(row);
 }
 
 afterEach(() => {
@@ -71,8 +78,18 @@ afterEach(() => {
 });
 
 describe("勘定科目の一覧と絞り込み", () => {
-  it("未使用・閉鎖済みを含め5科目ごとに表示し、状態や検索語で絞り込める", async () => {
+  it("通常時は1行の科目名だけを表示し、仕訳帳リンクを持たず、状態や検索語で絞り込める", async () => {
     await openAccounts();
+
+    // 整理専用画面なので一覧内に仕訳帳へのリンクを置かない
+    expect(document.querySelectorAll(".accounts-list a")).toHaveLength(0);
+    // 通常時は詳細パネルも並び替えボタンも出ない
+    expect(document.querySelectorAll(".account-detail-panel")).toHaveLength(0);
+    expect(
+      screen.queryByRole("button", {
+        name: MESSAGES.ja.accounts.moveUp("Expenses:Rent"),
+      }),
+    ).toBeNull();
 
     expect(listedAccountNames("Assets")).toEqual([
       "Bank",
@@ -86,6 +103,12 @@ describe("勘定科目の一覧と絞り込み", () => {
       "Rent",
       "Travel",
     ]);
+
+    // 行をクリックすると補助情報と操作パネルが展開する
+    clickAccountRow("Yucho");
+    const panel = document.querySelector(".account-detail-panel");
+    expect(panel?.textContent).toContain("JPY");
+    expect(panel?.textContent).toContain("2件");
 
     // 未使用フィルタでは取引の無い open 科目だけが残る
     fireEvent.click(
@@ -115,7 +138,7 @@ describe("勘定科目の一覧と絞り込み", () => {
 });
 
 describe("勘定科目の追加・閉鎖・定義編集", () => {
-  it("新しい勘定科目を追加でき、既存の open が集まるファイルへ書かれる", async () => {
+  it("新しい勘定科目を追加でき、展開パネルの編集から定義行を開ける", async () => {
     await openAccounts();
 
     fireEvent.click(
@@ -137,7 +160,8 @@ describe("勘定科目の追加・閉鎖・定義編集", () => {
       expect(listedAccountNames("Expenses")).toContain("Books");
     });
 
-    // 編集ボタンから開くと accounts.beancount 内の定義行が開く
+    // 行を展開して編集ボタンから開くと accounts.beancount 内の定義行が開く
+    clickAccountRow("Books");
     fireEvent.click(
       screen.getByRole("button", {
         name: MESSAGES.ja.accounts.editAccount("Expenses:Books"),
@@ -147,9 +171,10 @@ describe("勘定科目の追加・閉鎖・定義編集", () => {
     expect(dialog.getAttribute("aria-label")).toMatch(/^accounts\.beancount:/);
   });
 
-  it("有効な勘定科目を閉鎖できる", async () => {
+  it("行を展開して有効な勘定科目を閉鎖できる", async () => {
     await openAccounts();
 
+    clickAccountRow("Travel");
     fireEvent.click(
       screen.getByRole("button", {
         name: MESSAGES.ja.accounts.closeAccount("Expenses:Travel"),
@@ -168,9 +193,14 @@ describe("勘定科目の追加・閉鎖・定義編集", () => {
   });
 });
 
-describe("勘定科目の並び替えと他画面への反映", () => {
-  it("並び替えた順序がサジェスト・貸借対照表・モバイル簡易入力に反映され、リセットできる", async () => {
+describe("並び替えモードと他画面への反映", () => {
+  it("並び替えモードで変更した順序がサジェスト・貸借対照表・モバイル簡易入力に反映され、リセットできる", async () => {
     await openAccounts();
+
+    // 並び替えモードへ切り替え
+    fireEvent.click(
+      screen.getByRole("button", { name: MESSAGES.ja.accounts.reorder }),
+    );
 
     // Expenses の並び: Food, Old, Rent, Travel -> Rent を一番上まで上げる
     fireEvent.click(
@@ -236,14 +266,13 @@ describe("勘定科目の並び替えと他画面への反映", () => {
     );
     expect(bsNames.indexOf("Cash")).toBeLessThan(bsNames.indexOf("Bank"));
 
-    // 3. モバイル簡易入力の科目選択（すべて）に反映される
+    // 3. モバイル簡易入力の科目選択（一覧）に反映される
     narrowScreen();
     fireEvent.click(document.querySelector<HTMLButtonElement>(".action-fab")!);
-    // 金額の段から「次へ」で詳細へ進み、勘定科目選択を開く
     fireEvent.click(await screen.findByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: /勘定科目/ }),
+      await screen.findByRole("button", { name: /^勘定科目/ }),
     );
     const allSection = await screen.findByRole("region", {
       name: MESSAGES.ja.entry.simple.all,
@@ -255,9 +284,12 @@ describe("勘定科目の並び替えと他画面への反映", () => {
       pickerButtons.indexOf("Food"),
     );
 
-    // 4. 勘定科目画面に戻ってリセットすると元の名前順に戻る
+    // 4. 勘定科目画面に戻って並び替えモードからリセットすると元の名前順に戻る
     wideScreen();
     fireEvent.click(screen.getByRole("link", { name: "勘定科目" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: MESSAGES.ja.accounts.reorder }),
+    );
     fireEvent.click(
       await screen.findByRole("button", {
         name: MESSAGES.ja.accounts.resetOrder,

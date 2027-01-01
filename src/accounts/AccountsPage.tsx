@@ -9,7 +9,6 @@ import {
   Reset,
 } from "@carbon/icons-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 
 import { isoDate } from "../balances/monthRange";
 import { addEntry } from "../entry/addEntry";
@@ -58,10 +57,10 @@ type DragState = {
 };
 
 /**
- * 勘定科目の一覧・棚卸し・開閉・並び替えを行う画面。
+ * 勘定科目の確認・整理（開閉・並び替え）を行う専用画面。
  *
- * ここで決めた並び順は `accounts.json` に保存され、モバイルの簡易入力・
- * サジェスト候補・仕訳帳フィルタ・貸借対照表・損益計算書へ反映される。
+ * 通常時は科目名（と例外バッジ）だけの1行表示とし、行をタップして補助情報と
+ * 操作を展開する。並び替えはツールバーの「並び替え」モードに切り替えて行う。
  */
 export function AccountsPage() {
   const { state } = useLedger();
@@ -86,6 +85,10 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
 
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AccountStatusFilter>("all");
+  const [reordering, setReordering] = useState(false);
+  const [expandedAccount, setExpandedAccount] = useState<string | undefined>(
+    undefined,
+  );
   const [addingPrefix, setAddingPrefix] = useState<string | undefined>(
     undefined,
   );
@@ -116,12 +119,10 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
     [snapshot.directives, roots, accountOrder],
   );
   const visibleSections = useMemo(
-    () => filterAccountCatalog(sections, { status, query }),
-    [sections, status, query],
+    () =>
+      reordering ? sections : filterAccountCatalog(sections, { status, query }),
+    [sections, reordering, status, query],
   );
-
-  const isFiltered = status !== "all" || query.trim() !== "";
-  const canReorder = !isFiltered;
 
   const openAccounts = useMemo(() => {
     const set = new Set<string>();
@@ -167,220 +168,276 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
     }
   };
 
+  const toggleReordering = () => {
+    setReordering((prev) => {
+      const next = !prev;
+      if (next) {
+        setExpandedAccount(undefined);
+        setAddingPrefix(undefined);
+        setClosingAccount(undefined);
+      }
+      return next;
+    });
+  };
+
   const openAddForm = (prefix = "") => {
+    setReordering(false);
     setClosingAccount(undefined);
     setAddingPrefix(prefix);
   };
 
   const renderNodes = (nodes: readonly AccountCatalogNode[]) =>
     nodes.map((node, index) => {
-      const siblingDraggable = canReorder && nodes.length > 1;
+      const siblingDraggable = reordering && nodes.length > 1;
       const isDropTarget =
         dragging !== undefined &&
         dragging.parent === node.parent &&
         dragging.account !== node.account &&
         dropTarget === node.account;
+      const isExpanded = !reordering && expandedAccount === node.account;
+      const isClosing = !reordering && closingAccount?.account === node.account;
       const editableDirective =
         node.status === "closed"
           ? (node.closeDirective ?? node.openDirective)
           : node.openDirective;
       const editableLocation = editableDirective?.location;
-      const isClosing = closingAccount?.account === node.account;
+      const indent = `${Math.max(0, node.depth - 1) * 1.25}rem`;
 
       return (
         <li key={node.account} className="account-item">
-          <div
-            className="account-row"
-            data-status={node.status}
-            data-drop-target={isDropTarget ? "true" : undefined}
-            draggable={siblingDraggable}
-            onDragStart={(event) => {
-              if (!siblingDraggable) return;
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/plain", node.account);
-              setDragging({ parent: node.parent, account: node.account });
-            }}
-            onDragOver={(event) => {
-              if (
-                dragging === undefined ||
-                dragging.parent !== node.parent ||
-                dragging.account === node.account
-              ) {
-                return;
-              }
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              if (dropTarget !== node.account) setDropTarget(node.account);
-            }}
-            onDragLeave={() => {
-              if (dropTarget === node.account) setDropTarget(undefined);
-            }}
-            onDrop={(event) => {
-              if (dragging === undefined || dragging.parent !== node.parent) {
-                return;
-              }
-              event.preventDefault();
-              const fromIndex = nodes.findIndex(
-                (each) => each.account === dragging.account,
-              );
-              setDragging(undefined);
-              setDropTarget(undefined);
-              if (fromIndex !== -1 && fromIndex !== index) {
-                void applyOrder(node.parent, nodes, fromIndex, index);
-              }
-            }}
-            onDragEnd={() => {
-              setDragging(undefined);
-              setDropTarget(undefined);
-            }}
-          >
+          {reordering ? (
             <div
-              className="account-name-cell"
-              style={{
-                paddingLeft: `${Math.max(0, node.depth - 1) * 1.25}rem`,
+              className="account-row"
+              data-status={node.status}
+              data-reordering="true"
+              data-drop-target={isDropTarget ? "true" : undefined}
+              draggable={siblingDraggable}
+              onDragStart={(event) => {
+                if (!siblingDraggable) return;
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", node.account);
+                setDragging({ parent: node.parent, account: node.account });
+              }}
+              onDragOver={(event) => {
+                if (
+                  dragging === undefined ||
+                  dragging.parent !== node.parent ||
+                  dragging.account === node.account
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (dropTarget !== node.account) setDropTarget(node.account);
+              }}
+              onDragLeave={() => {
+                if (dropTarget === node.account) setDropTarget(undefined);
+              }}
+              onDrop={(event) => {
+                if (dragging === undefined || dragging.parent !== node.parent) {
+                  return;
+                }
+                event.preventDefault();
+                const fromIndex = nodes.findIndex(
+                  (each) => each.account === dragging.account,
+                );
+                setDragging(undefined);
+                setDropTarget(undefined);
+                if (fromIndex !== -1 && fromIndex !== index) {
+                  void applyOrder(node.parent, nodes, fromIndex, index);
+                }
+              }}
+              onDragEnd={() => {
+                setDragging(undefined);
+                setDropTarget(undefined);
               }}
             >
-              {siblingDraggable && (
-                <span className="account-drag-handle" aria-hidden="true">
-                  <Draggable size={14} />
-                </span>
-              )}
-              {node.status === "group" ? (
-                <span className="account-group-name">{node.name}</span>
-              ) : (
-                <Link
-                  to={`/journal?account=${encodeURIComponent(node.account)}`}
-                  className="tree-link"
-                >
-                  <span className="tree-link-name">{node.name}</span>
-                  <ChevronRight
-                    size={14}
-                    aria-hidden="true"
-                    className="tree-link-chevron"
-                  />
-                </Link>
-              )}
-              {node.status === "closed" && (
-                <span className="kind-badge">{m.accounts.status.closed}</span>
-              )}
-              {node.status === "unopened" && (
-                <span className="kind-badge flag-pending">
-                  {m.accounts.status.unopened}
-                </span>
-              )}
-            </div>
-
-            <div className="account-meta-cell">
-              {node.currencies.length > 0 && (
-                <span className="account-currencies">
-                  {node.currencies.join(", ")}
-                </span>
-              )}
-              {node.status !== "group" && (
-                <span className="account-usage">
-                  {node.txCount > 0 ? (
-                    <>
-                      {m.accounts.txCount(node.txCount)}
-                      {node.lastUsed !== undefined &&
-                        `・${formatDate(node.lastUsed)}`}
-                    </>
-                  ) : (
-                    m.accounts.unused
-                  )}
-                </span>
-              )}
-            </div>
-
-            <div className="account-actions-cell">
-              {siblingDraggable && (
-                <>
-                  <button
-                    type="button"
-                    className="account-icon-btn"
-                    disabled={index === 0}
-                    aria-label={m.accounts.moveUp(node.account)}
-                    title={m.accounts.moveUp(node.account)}
-                    onClick={() =>
-                      void applyOrder(node.parent, nodes, index, index - 1)
-                    }
-                  >
-                    <ArrowUp size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="account-icon-btn"
-                    disabled={index === nodes.length - 1}
-                    aria-label={m.accounts.moveDown(node.account)}
-                    title={m.accounts.moveDown(node.account)}
-                    onClick={() =>
-                      void applyOrder(node.parent, nodes, index, index + 1)
-                    }
-                  >
-                    <ArrowDown size={14} aria-hidden="true" />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="account-icon-btn"
-                aria-label={m.accounts.addChild(node.account)}
-                title={m.accounts.addChild(node.account)}
-                onClick={() => openAddForm(`${node.account}:`)}
-              >
-                <Add size={14} aria-hidden="true" />
-              </button>
-              {editableDirective !== undefined &&
-                editableLocation !== undefined && (
-                  <button
-                    type="button"
-                    className="account-icon-btn"
-                    aria-label={m.accounts.editAccount(node.account)}
-                    title={m.accounts.editAccount(node.account)}
-                    onClick={() =>
-                      setOpened({
-                        location: editableLocation,
-                        directive: editableDirective,
-                      })
-                    }
-                  >
-                    <Edit size={14} aria-hidden="true" />
-                  </button>
+              <div className="account-name-cell" style={{ paddingLeft: indent }}>
+                {siblingDraggable && (
+                  <span className="account-drag-handle" aria-hidden="true">
+                    <Draggable size={14} />
+                  </span>
                 )}
-              {node.status === "open" && (
+                <span className="account-name-text">{node.name}</span>
+                {node.status === "closed" && (
+                  <span className="kind-badge">{m.accounts.status.closed}</span>
+                )}
+                {node.status === "unopened" && (
+                  <span className="kind-badge flag-pending">
+                    {m.accounts.status.unopened}
+                  </span>
+                )}
+              </div>
+
+              <div className="account-actions-cell">
+                {siblingDraggable && (
+                  <>
+                    <button
+                      type="button"
+                      className="account-icon-btn"
+                      disabled={index === 0}
+                      aria-label={m.accounts.moveUp(node.account)}
+                      title={m.accounts.moveUp(node.account)}
+                      onClick={() =>
+                        void applyOrder(node.parent, nodes, index, index - 1)
+                      }
+                    >
+                      <ArrowUp size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="account-icon-btn"
+                      disabled={index === nodes.length - 1}
+                      aria-label={m.accounts.moveDown(node.account)}
+                      title={m.accounts.moveDown(node.account)}
+                      onClick={() =>
+                        void applyOrder(node.parent, nodes, index, index + 1)
+                      }
+                    >
+                      <ArrowDown size={14} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="account-row account-row-toggle"
+              data-status={node.status}
+              data-expanded={isExpanded ? "true" : undefined}
+              aria-expanded={isExpanded}
+              onClick={() => {
+                setExpandedAccount((current) =>
+                  current === node.account ? undefined : node.account,
+                );
+                if (closingAccount?.account === node.account) {
+                  setClosingAccount(undefined);
+                }
+              }}
+            >
+              <span
+                className="account-name-cell"
+                style={{ paddingLeft: indent }}
+              >
+                <span className="account-name-text">{node.name}</span>
+                {node.status === "closed" && (
+                  <span className="kind-badge">{m.accounts.status.closed}</span>
+                )}
+                {node.status === "unopened" && (
+                  <span className="kind-badge flag-pending">
+                    {m.accounts.status.unopened}
+                  </span>
+                )}
+              </span>
+              <span className="row-expand-slot" aria-hidden="true">
+                <ChevronRight size={14} className="row-chevron" />
+              </span>
+            </button>
+          )}
+
+          {isExpanded && (
+            <div className="account-detail-panel">
+              {node.status !== "group" && (
+                <dl className="account-detail-meta">
+                  {node.openDate !== undefined && (
+                    <div className="account-detail-pair">
+                      <dt>{m.accounts.openDate}</dt>
+                      <dd>{formatDate(node.openDate)}</dd>
+                    </div>
+                  )}
+                  {node.closeDate !== undefined && (
+                    <div className="account-detail-pair">
+                      <dt>{m.accounts.closeDate}</dt>
+                      <dd>{formatDate(node.closeDate)}</dd>
+                    </div>
+                  )}
+                  {node.currencies.length > 0 && (
+                    <div className="account-detail-pair">
+                      <dt>{m.accounts.currenciesLabel}</dt>
+                      <dd>{node.currencies.join(", ")}</dd>
+                    </div>
+                  )}
+                  <div className="account-detail-pair">
+                    <dt>{m.accounts.usage}</dt>
+                    <dd>
+                      {node.txCount > 0 ? (
+                        <>
+                          {m.accounts.txCount(node.txCount)}
+                          {node.lastUsed !== undefined &&
+                            `・${formatDate(node.lastUsed)}`}
+                        </>
+                      ) : (
+                        m.accounts.unused
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+
+              <div className="account-detail-actions">
                 <button
                   type="button"
-                  className="account-icon-btn"
-                  aria-label={m.accounts.closeAccount(node.account)}
-                  title={m.accounts.closeAccount(node.account)}
-                  onClick={() => {
-                    setAddingPrefix(undefined);
-                    setClosingAccount(isClosing ? undefined : node);
-                  }}
+                  className="btn"
+                  aria-label={m.accounts.addChild(node.account)}
+                  onClick={() => openAddForm(`${node.account}:`)}
                 >
-                  <CloseOutline size={14} aria-hidden="true" />
+                  <Add size={14} aria-hidden="true" />
+                  <span>{m.accounts.addChildLabel}</span>
                 </button>
+                {editableDirective !== undefined &&
+                  editableLocation !== undefined && (
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={m.accounts.editAccount(node.account)}
+                      onClick={() =>
+                        setOpened({
+                          location: editableLocation,
+                          directive: editableDirective,
+                        })
+                      }
+                    >
+                      <Edit size={14} aria-hidden="true" />
+                      <span>{m.accounts.edit}</span>
+                    </button>
+                  )}
+                {node.status === "open" && (
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-label={m.accounts.closeAccount(node.account)}
+                    onClick={() => {
+                      setAddingPrefix(undefined);
+                      setClosingAccount(isClosing ? undefined : node);
+                    }}
+                  >
+                    <CloseOutline size={14} aria-hidden="true" />
+                    <span>{m.accounts.close}</span>
+                  </button>
+                )}
+              </div>
+
+              {isClosing && (
+                <CloseAccountForm
+                  node={node}
+                  candidates={candidates}
+                  defaultFile={
+                    node.openDirective?.location?.file !== undefined &&
+                    candidates.includes(node.openDirective.location.file)
+                      ? node.openDirective.location.file
+                      : preferredFile
+                  }
+                  ledger={ledger}
+                  currencyColumn={options.currencyColumn}
+                  check={check}
+                  save={save}
+                  m={m}
+                  onDone={() => setClosingAccount(undefined)}
+                  onCancel={() => setClosingAccount(undefined)}
+                />
               )}
             </div>
-          </div>
-
-          {isClosing && (
-            <CloseAccountForm
-              node={node}
-              candidates={candidates}
-              defaultFile={
-                node.openDirective?.location?.file !== undefined &&
-                candidates.includes(node.openDirective.location.file)
-                  ? node.openDirective.location.file
-                  : preferredFile
-              }
-              ledger={ledger}
-              currencyColumn={options.currencyColumn}
-              check={check}
-              save={save}
-              m={m}
-              onDone={() => setClosingAccount(undefined)}
-              onCancel={() => setClosingAccount(undefined)}
-            />
           )}
 
           {node.children.length > 0 && (
@@ -393,29 +450,41 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
   return (
     <div className="accounts-page">
       <div className="accounts-controls">
-        <input
-          type="search"
-          className="accounts-search"
-          aria-label={m.accounts.searchPlaceholder}
-          placeholder={m.accounts.searchPlaceholder}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div className="toggles" role="group">
-          {STATUS_FILTERS.map((each) => (
-            <button
-              key={each}
-              type="button"
-              className="toggle"
-              aria-pressed={status === each}
-              onClick={() => setStatus(each)}
-            >
-              {m.accounts.filters[each]}
-            </button>
-          ))}
-        </div>
+        {!reordering && (
+          <>
+            <input
+              type="search"
+              className="accounts-search"
+              aria-label={m.accounts.searchPlaceholder}
+              placeholder={m.accounts.searchPlaceholder}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className="toggles" role="group">
+              {STATUS_FILTERS.map((each) => (
+                <button
+                  key={each}
+                  type="button"
+                  className="toggle"
+                  aria-pressed={status === each}
+                  onClick={() => setStatus(each)}
+                >
+                  {m.accounts.filters[each]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="accounts-toolbar-actions">
-          {hasCustomOrder(accountOrder) && (
+          <button
+            type="button"
+            className="toggle"
+            aria-pressed={reordering}
+            onClick={toggleReordering}
+          >
+            {m.accounts.reorder}
+          </button>
+          {reordering && hasCustomOrder(accountOrder) && (
             <button
               type="button"
               className="btn"
@@ -425,18 +494,20 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
               <span>{m.accounts.resetOrder}</span>
             </button>
           )}
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={addingPrefix !== undefined}
-            onClick={() =>
-              addingPrefix === undefined
-                ? openAddForm(`${roots.expenses}:`)
-                : setAddingPrefix(undefined)
-            }
-          >
-            + {m.accounts.add}
-          </button>
+          {!reordering && (
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={addingPrefix !== undefined}
+              onClick={() =>
+                addingPrefix === undefined
+                  ? openAddForm(`${roots.expenses}:`)
+                  : setAddingPrefix(undefined)
+              }
+            >
+              + {m.accounts.add}
+            </button>
+          )}
         </div>
       </div>
 
@@ -471,15 +542,17 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
             <section key={section.root} className="accounts-section">
               <div className="accounts-section-head">
                 <span className="accounts-section-title">{section.root}</span>
-                <button
-                  type="button"
-                  className="account-icon-btn"
-                  aria-label={m.accounts.addChild(section.root)}
-                  title={m.accounts.addChild(section.root)}
-                  onClick={() => openAddForm(`${section.root}:`)}
-                >
-                  <Add size={14} aria-hidden="true" />
-                </button>
+                {!reordering && (
+                  <button
+                    type="button"
+                    className="account-icon-btn"
+                    aria-label={m.accounts.addChild(section.root)}
+                    title={m.accounts.addChild(section.root)}
+                    onClick={() => openAddForm(`${section.root}:`)}
+                  >
+                    <Add size={14} aria-hidden="true" />
+                  </button>
+                )}
               </div>
               {section.node.children.length === 0 ? (
                 <p className="accounts-section-empty">
