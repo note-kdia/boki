@@ -22,12 +22,17 @@ export function EntryFormDialog({ onClose }: { onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    dialog.current?.showModal();
+    const el = dialog.current;
+    if (!el) return;
+    el.showModal();
+    // showModal() は先頭の「×」ボタンにフォーカスを当てるため、ダイアログ本体へ移す
+    el.focus();
   }, []);
 
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="entry-modal"
       aria-label={m.entry.add}
       onCancel={(event) => {

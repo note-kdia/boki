@@ -458,9 +458,14 @@ function FileField({
         if (file !== undefined) void onFile(file);
       }}
     >
-      <span>{fileName ?? m.csvImport.drop}</span>
+      <span className="import-drop-text">{fileName ?? m.csvImport.drop}</span>
+      <span className="import-drop-btn" aria-hidden="true">
+        {m.csvImport.choose}
+      </span>
       <input
         type="file"
+        className="sr-only"
+        aria-label={m.csvImport.choose}
         accept=".csv,text/csv"
         onChange={(event) => {
           const [file] = event.target.files ?? [];

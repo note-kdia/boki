@@ -21,6 +21,8 @@ const en = {
     /** 狭い画面で、行き先の柱を出し入れするボタン。 */
     menu: "Menu",
     closeMenu: "Close menu",
+    collapseNav: "Collapse sidebar",
+    expandNav: "Expand sidebar",
     groups: {
       reports: "Reports",
       ledger: "Ledger",
@@ -572,6 +574,8 @@ const ja: Messages = {
   nav: {
     menu: "メニュー",
     closeMenu: "メニューを閉じる",
+    collapseNav: "サイドバーを格納",
+    expandNav: "サイドバーを展開",
     groups: {
       reports: "帳票",
       ledger: "記帳・管理",

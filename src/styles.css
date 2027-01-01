@@ -24,8 +24,10 @@
   --warn-text: #8e6a00;
   --error: #da1e28;
   --danger-hover: #b81921;
-  /* 種別のトグル・主要ボタンの強調色。Carbon Interactive に一本化する */
-  --toggle-on: var(--primary);
+  /* 種別トグル・モード切替の強調色 (Carbon Content Switcher / High-Contrast 準拠) */
+  --toggle-on: #393939;
+  --toggle-on-hover: #4c4c4c;
+  --on-toggle: #ffffff;
   /* 残高の表明の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
   --tint-balance: color-mix(in srgb, var(--ok) 12%, var(--bg));
   /* 絞り込んだ口座に当たった明細の地色。同じ理由で背景に混ぜる */
@@ -96,6 +98,9 @@
     --warn-text: #f1c21b;
     --error: #fa4d56;
     --danger-hover: #da1e28;
+    --toggle-on: #f4f4f4;
+    --toggle-on-hover: #e0e0e0;
+    --on-toggle: #161616;
     --syntax-date: #a99cf0;
     --syntax-keyword: #d09ae0;
     --syntax-account: #42be65;
@@ -112,6 +117,19 @@
 html {
   /* スクロールバーの出入りで画面幅がガタつかないようにする (Loam 準拠) */
   scrollbar-gutter: stable;
+}
+
+/* 視覚的に隠しつつスクリーンリーダーとキーボード操作には残す */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* 押せるものは指の形にする。押せないものは変えない (押せないと分かるように) */
@@ -337,6 +355,7 @@ button.danger-solid {
   /* 中身の桁は縮んでよい。柱の幅は固定して、画面を変えても行き先が動かない */
   grid-template-columns: var(--side-width) minmax(0, 1fr);
   min-height: 100dvh;
+  transition: grid-template-columns 0.15s ease-out;
 }
 
 /*
@@ -454,6 +473,7 @@ button.danger-solid {
 }
 
 .app-side a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -476,6 +496,113 @@ button.danger-solid {
   box-shadow: inset 3px 0 0 var(--primary);
   color: var(--fg);
   font-weight: 600;
+}
+
+/* サイドバー下端の格納・展開トグル (PC 幅のみ表示) */
+.nav-collapse-toggle {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.45rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-collapse-toggle:hover {
+    background: var(--layer-hover);
+    color: var(--fg);
+  }
+}
+
+/*
+ * Carbon Side Nav Rail (48px アイコンレール)。
+ * PC 幅で格納したときだけ細レールにし、スマホのドロワーには影響させない。
+ */
+@media (min-width: 48.001rem) {
+  .app[data-collapsed="true"] {
+    --side-width: 3rem;
+  }
+
+  .app[data-collapsed="true"] .app-side {
+    align-items: center;
+    padding: 0.75rem 0.25rem 1rem;
+  }
+
+  .app[data-collapsed="true"] button.primary.nav-primary-add {
+    width: 2rem;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0;
+    gap: 0;
+  }
+
+  .app[data-collapsed="true"] .nav-group {
+    align-items: center;
+    width: 100%;
+    padding: 0.5rem 0;
+  }
+
+  .app[data-collapsed="true"] .nav-group-label,
+  .app[data-collapsed="true"] .nav-label,
+  .app[data-collapsed="true"] .app-side .tracking {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app[data-collapsed="true"] .app-side a {
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    gap: 0;
+  }
+
+  .app[data-collapsed="true"] .app-side .count-badge {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.05rem;
+    min-width: 1rem;
+    height: 1rem;
+    margin-left: 0;
+    padding: 0 0.2rem;
+    font-size: 0.625rem;
+    line-height: 1rem;
+  }
+
+  .app[data-collapsed="true"] .app-side a[data-activity="true"]::after {
+    content: "";
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+
+  .app[data-collapsed="true"] .nav-collapse-toggle {
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    gap: 0;
+  }
 }
 
 /* 引き出しているあいだ後ろを覆う幕。狭い画面でだけ出す */
@@ -547,7 +674,7 @@ button.danger-solid {
   }
 
   .app main {
-    padding: 0.75rem 0.75rem calc(5.5rem + var(--safe-area-bottom));
+    padding: 0.75rem 0.75rem calc(6rem + var(--safe-area-bottom));
   }
 
   .app:has(.simple-entry) main {
@@ -565,7 +692,8 @@ button.danger-solid {
   }
 
   /* スマホでは右下の ActionFab から簡易入力を開くため、ドロワー内の重複ボタンは隠す */
-  .nav-primary-add {
+  button.primary.nav-primary-add,
+  .nav-collapse-toggle {
     display: none;
   }
 
@@ -662,6 +790,7 @@ button.danger-solid {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app,
   .app-side,
   .action-fab-root {
     transition: none;
@@ -816,7 +945,7 @@ button.danger-solid {
   align-items: center;
   gap: 0.2rem;
   padding: 0.15rem;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 55%, transparent);
   background: var(--layer-01);
 }
 
@@ -866,18 +995,19 @@ button.danger-solid {
   }
 }
 
-/* 出している種別は、押されているものとして Carbon Primary で強調する */
+/* 出している種別は、主行動の青と競合しないニュートラル高コントラスト (Carbon 準拠) で示す */
 .toggle[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
+  border-color: var(--toggle-on);
+  background: var(--toggle-on);
+  color: var(--on-toggle);
+  font-weight: 500;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .toggle[aria-pressed="true"]:hover {
-    border-color: var(--primary-hover);
-    background: var(--primary-hover);
-    color: var(--on-primary);
+    border-color: var(--toggle-on-hover);
+    background: var(--toggle-on-hover);
+    color: var(--on-toggle);
   }
 }
 
@@ -1336,6 +1466,11 @@ button.row-rest {
   .cell-flag {
     flex: 0 0 auto;
     text-align: left;
+  }
+
+  /* 見出し行の T と 摘要 が詰まらないよう最小幅を確保する */
+  .row.journal-columns > .cell-flag {
+    min-width: 1.5rem;
   }
 
   /*
@@ -2903,6 +3038,10 @@ button.row-rest {
   color: inherit;
 }
 
+.entry-modal:focus {
+  outline: none;
+}
+
 .entry-modal[open] {
   display: flex;
   align-items: start;
@@ -2929,6 +3068,18 @@ button.row-rest {
   color: var(--fg);
   font-size: var(--text-base);
   box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Carbon Gray 100 のレイヤリング規約: モーダル面は layer-01、上の入力欄は一段明るい layer-02 */
+  .entry-window {
+    background: var(--layer-01);
+    --field-01: var(--layer-02);
+  }
+
+  .entry-window .entry-preview {
+    background: var(--layer-02);
+  }
 }
 
 .entry-window header {
@@ -3197,7 +3348,9 @@ button.row-rest {
 }
 
 .import-drop {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
@@ -3209,11 +3362,33 @@ button.row-rest {
   cursor: pointer;
 }
 
+.import-drop-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: var(--text-base);
+  line-height: 1.25;
+}
+
+.import-drop:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .import-drop:hover {
     border-color: var(--primary);
     background: var(--layer-hover);
     color: var(--fg);
+  }
+
+  .import-drop:hover .import-drop-btn {
+    border-color: var(--fg);
   }
 }
 

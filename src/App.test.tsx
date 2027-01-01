@@ -103,3 +103,26 @@ it("右下の追加ボタン (ActionFab) で新規入力画面へ移り、入力
   expect(document.querySelector(".action-fab")).toBeNull();
 });
 
+it("左サイドバーをアイコンレールへ格納・展開でき、状態が保持される", async () => {
+  localStorage.removeItem("boki.nav.collapsed");
+  await openApp();
+
+  const nav = screen.getByRole("navigation");
+  expect(nav.getAttribute("data-collapsed")).toBe("false");
+
+  const collapse = screen.getByRole("button", { name: m.nav.collapseNav });
+  fireEvent.click(collapse);
+
+  expect(nav.getAttribute("data-collapsed")).toBe("true");
+  expect(localStorage.getItem("boki.nav.collapsed")).toBe("on");
+  // 格納中でもアイコンリンクのアクセシブル名とツールチップは維持される
+  const bsLink = screen.getByRole("link", { name: m.nav.balanceSheet });
+  expect(bsLink.getAttribute("title")).toBe(m.nav.balanceSheet);
+
+  const expand = screen.getByRole("button", { name: m.nav.expandNav });
+  fireEvent.click(expand);
+
+  expect(nav.getAttribute("data-collapsed")).toBe("false");
+  expect(localStorage.getItem("boki.nav.collapsed")).toBeNull();
+});
+

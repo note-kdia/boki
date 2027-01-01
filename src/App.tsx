@@ -7,8 +7,10 @@ import {
   List,
   Menu,
   Meter,
-  Scale,
+  Scales,
   Settings,
+  SidePanelClose,
+  SidePanelOpen,
   WarningAlt,
 } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
@@ -24,6 +26,7 @@ import { useLedger } from "./ledger/ledgerContext";
 import { LedgerSwitcher } from "./ledger/LedgerSwitcher";
 import { useBokiOptions } from "./ledger/useBokiOptions";
 import { ActionFab } from "./ui/ActionFab";
+import { readLocal, removeLocal, writeLocal } from "./ui/localMemory";
 import type { Messages } from "./ui/messages";
 import { useMessages } from "./ui/useMessages";
 import { BalanceSheetPage } from "./balances/BalanceSheetPage";
@@ -74,6 +77,9 @@ function titleForPath(pathname: string, m: Messages): string | undefined {
   }
 }
 
+/** PC で左サイドバーをアイコンレールに格納しているか。端末ごとに覚えておく。 */
+const SIDEBAR_COLLAPSED_KEY = "boki.nav.collapsed";
+
 export function App() {
   const { state, git } = useLedger();
   const { options } = useBokiOptions();
@@ -83,8 +89,25 @@ export function App() {
   const [adding, setAdding] = useState(false);
   /** 行き先の柱を引き出しているか。狭い画面でだけ意味を持つ。 */
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 左サイドバーをアイコンのみの細レール (48px) に格納しているか。PC 幅で効く。 */
+  const [collapsed, setCollapsed] = useState(
+    () => readLocal(SIDEBAR_COLLAPSED_KEY) === "on",
+  );
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
   const pageTitle = titleForPath(pathname, m);
+  const errorCount = snapshot?.errors.length ?? 0;
+  const hasGitActivity =
+    git.tracking !== undefined &&
+    (git.tracking.ahead > 0 || git.tracking.behind > 0);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (next) writeLocal(SIDEBAR_COLLAPSED_KEY, "on");
+      else removeLocal(SIDEBAR_COLLAPSED_KEY);
+      return next;
+    });
+  };
 
   // 引き出した柱は Escape でも閉じる。開いているあいだだけ見張る
   useEffect(() => {
@@ -102,7 +125,7 @@ export function App() {
   }, [options.language]);
 
   return (
-    <div className="app">
+    <div className="app" data-collapsed={collapsed}>
       <header className="app-top">
         <button
           type="button"
@@ -130,58 +153,98 @@ export function App() {
         id="app-side"
         className="app-side"
         data-open={menuOpen}
+        data-collapsed={collapsed}
         onClick={() => setMenuOpen(false)}
       >
         <button
           type="button"
           className="primary nav-primary-add"
+          aria-label={m.entry.add}
+          title={collapsed ? m.entry.add : undefined}
           onClick={() => setAdding(true)}
         >
           <Add size={16} aria-hidden="true" />
-          <span>{m.entry.add}</span>
+          <span className="nav-label">{m.entry.add}</span>
         </button>
         <div className="nav-group">
           <p className="nav-group-label">{m.nav.groups.reports}</p>
-          <NavLink to="/balance-sheet">
-            <Scale size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.balanceSheet}</span>
+          <NavLink
+            to="/balance-sheet"
+            title={collapsed ? m.nav.balanceSheet : undefined}
+          >
+            <Scales size={16} aria-hidden="true" className="nav-icon" />
+            <span className="nav-label">{m.nav.balanceSheet}</span>
           </NavLink>
-          <NavLink to="/income-statement">
+          <NavLink
+            to="/income-statement"
+            title={collapsed ? m.nav.incomeStatement : undefined}
+          >
             <ChartLineData size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.incomeStatement}</span>
+            <span className="nav-label">{m.nav.incomeStatement}</span>
           </NavLink>
-          <NavLink to="/budget">
+          <NavLink
+            to="/budget"
+            title={collapsed ? m.nav.budget : undefined}
+          >
             <Meter size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.budget}</span>
+            <span className="nav-label">{m.nav.budget}</span>
           </NavLink>
-          <NavLink to="/journal">
+          <NavLink
+            to="/journal"
+            title={collapsed ? m.nav.journal : undefined}
+          >
             <List size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.journal}</span>
+            <span className="nav-label">{m.nav.journal}</span>
           </NavLink>
         </div>
         <div className="nav-group">
           <p className="nav-group-label">{m.nav.groups.ledger}</p>
-          <NavLink to="/import">
+          <NavLink
+            to="/import"
+            title={collapsed ? m.nav.csvImport : undefined}
+          >
             <DocumentImport size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.csvImport}</span>
+            <span className="nav-label">{m.nav.csvImport}</span>
           </NavLink>
-          <NavLink to="/editor">
+          <NavLink
+            to="/editor"
+            title={collapsed ? m.nav.editor : undefined}
+          >
             <Code size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.editor}</span>
+            <span className="nav-label">{m.nav.editor}</span>
           </NavLink>
-          <NavLink to="/errors">
+          <NavLink
+            to="/errors"
+            title={
+              collapsed
+                ? errorCount > 0
+                  ? `${m.nav.errors} (${errorCount})`
+                  : m.nav.errors
+                : undefined
+            }
+          >
             <WarningAlt size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.errors}</span>
-            {snapshot && snapshot.errors.length > 0 && (
-              <span className="count-badge">{snapshot.errors.length}</span>
+            <span className="nav-label">{m.nav.errors}</span>
+            {errorCount > 0 && (
+              <span className="count-badge">{errorCount}</span>
             )}
           </NavLink>
         </div>
         <div className="nav-group">
           <p className="nav-group-label">{m.nav.groups.system}</p>
-          <NavLink to="/git">
+          <NavLink
+            to="/git"
+            data-activity={hasGitActivity || undefined}
+            title={
+              collapsed
+                ? git.tracking !== undefined
+                  ? `${m.nav.git} (${m.git.trackingLabel(git.tracking.ahead, git.tracking.behind)})`
+                  : m.nav.git
+                : undefined
+            }
+          >
             <Branch size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.git}</span>
+            <span className="nav-label">{m.nav.git}</span>
             {git.tracking !== undefined && (
               <span
                 className="tracking"
@@ -199,11 +262,35 @@ export function App() {
               </span>
             )}
           </NavLink>
-          <NavLink to="/options">
+          <NavLink
+            to="/options"
+            title={collapsed ? m.nav.options : undefined}
+          >
             <Settings size={16} aria-hidden="true" className="nav-icon" />
-            <span>{m.nav.options}</span>
+            <span className="nav-label">{m.nav.options}</span>
           </NavLink>
         </div>
+        <button
+          type="button"
+          className="nav-collapse-toggle"
+          aria-label={collapsed ? m.nav.expandNav : m.nav.collapseNav}
+          aria-expanded={!collapsed}
+          aria-controls="app-side"
+          title={collapsed ? m.nav.expandNav : m.nav.collapseNav}
+          onClick={(event) => {
+            event.stopPropagation();
+            toggleCollapsed();
+          }}
+        >
+          {collapsed ? (
+            <SidePanelOpen size={16} aria-hidden="true" className="nav-icon" />
+          ) : (
+            <SidePanelClose size={16} aria-hidden="true" className="nav-icon" />
+          )}
+          <span className="nav-label">
+            {collapsed ? m.nav.expandNav : m.nav.collapseNav}
+          </span>
+        </button>
       </nav>
       <main>
         {pageTitle !== undefined && (
