@@ -1,0 +1,30 @@
+{
+  "id": "/",
+  "name": "boki",
+  "short_name": "boki",
+  "description": "beancountの台帳を端末の中で管理する家計簿",
+  "lang": "ja",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#f4f4f4",
+  "background_color": "#ffffff",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icons/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    {
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "新規入力", "url": "/new" },
+    { "name": "仕訳帳", "url": "/journal" },
+    { "name": "貸借対照表", "url": "/balance-sheet" },
+    { "name": "エディタ", "url": "/editor" }
+  ]
+}
