@@ -1140,6 +1140,7 @@ button.danger-solid {
   position: sticky;
   top: var(--top-height);
   z-index: var(--z-sticky-row);
+  padding: 0.3rem 0.25rem;
   background: var(--layer-01);
   border-bottom: 1px solid var(--border-strong);
   color: var(--muted);
@@ -1158,13 +1159,31 @@ button.danger-solid {
   border-bottom: 1px solid var(--line);
 }
 
-/* 同日の2件目以降で日付を省略するとき、同日内の境界だけ少し弱めて自然なまとまりを作る */
-.entry:has(+ .entry[data-same-date="true"]) {
-  border-bottom-color: color-mix(in srgb, var(--line) 45%, transparent);
+/* 金額優先（日付省略）: 同日内の細い行区切りは金額位置から右へ引く */
+.journal-table[data-compact-dates="true"]
+  .entry:has(+ .entry[data-same-date="true"]) {
+  position: relative;
+  border-bottom-color: transparent;
+}
+
+.journal-table[data-compact-dates="true"]
+  .entry:has(+ .entry[data-same-date="true"])::after {
+  content: "";
+  position: absolute;
+  left: var(--col-date);
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  pointer-events: none;
 }
 
 /* 日付でまとめたとき。日ごとのセクション見出し＋1remインセットされた子矩形 */
-.day {
+.journal-table[data-grouped="true"] .journal {
+  border-top: 0;
+}
+
+.day:last-child:has(.day-entries) {
   border-bottom: 1px solid var(--line);
 }
 
@@ -1190,7 +1209,7 @@ button.danger-solid {
   background: var(--line);
 }
 
-/* 日付の見出しは全幅のセクション帯にする。広い幅では日付の右に独立した日計列を置く */
+/* 日付の見出しは全幅のセクション帯にし、上下の罫線は帯の内側 1px に描く。縦幅は仕訳行より少しだけ詰める */
 .row.day-head {
   grid-template-columns:
     var(--col-date)
@@ -1198,8 +1217,17 @@ button.danger-solid {
     var(--col-currency)
     minmax(0, 1fr)
     var(--col-actions);
+  padding: 0.3rem 0.25rem;
   background: var(--layer-01);
-  border-bottom: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 var(--line),
+    inset 0 -1px 0 var(--line);
+}
+
+/* 先頭の日付行は列見出しの下線と、畳まれた日の直後は前日の下線と重ならないよう上辺を省く */
+.day:first-child > .row.day-head,
+.day:not(:has(.day-entries)) + .day > .row.day-head {
+  box-shadow: inset 0 -1px 0 var(--line);
 }
 
 /* 日付・日計とも通常色・通常太さを維持する */
@@ -1223,10 +1251,6 @@ button.danger-solid {
   }
 }
 
-.row.day-head[aria-expanded="false"] {
-  border-bottom: 0;
-}
-
 .day-more {
   color: var(--muted);
 }
@@ -1243,7 +1267,7 @@ button.danger-solid {
   column-gap: var(--col-gap);
   align-items: center;
   width: 100%;
-  padding: 0.3rem 0.25rem;
+  padding: 0.4rem 0.25rem;
   border: 0;
   background: none;
   color: inherit;
@@ -1258,6 +1282,7 @@ button.danger-solid {
 }
 
 .row-inset {
+  position: relative;
   display: grid;
   grid-template-columns:
     var(--col-number)
@@ -1267,7 +1292,7 @@ button.danger-solid {
   column-gap: var(--col-gap);
   align-items: center;
   min-width: 0;
-  padding: 0.3rem 0.25rem 0.3rem 0.65rem;
+  padding: 0.4rem 0.25rem 0.4rem 0.65rem;
 }
 
 .day .entry + .entry .row-inset {
@@ -1310,6 +1335,13 @@ button.row-body {
   cursor: pointer;
 }
 
+/* 展開ボタンのクリック領域を行（グループ時は .row-inset）全体へ広げる */
+button.row-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 /* 右端の操作列 ([>] または [編集]) */
 .cell-actions {
   display: inline-flex;
@@ -1333,7 +1365,6 @@ button.row-body {
   cursor: pointer;
 }
 
-.row-expand-btn,
 .row-expand-slot {
   display: inline-flex;
   align-items: center;
@@ -1344,10 +1375,6 @@ button.row-body {
   border: 0;
   background: none;
   color: var(--muted);
-}
-
-.row-expand-btn {
-  cursor: pointer;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1391,6 +1418,19 @@ button.row-body {
   .row[data-grouped="true"]:has(.open-entry:hover) .row-inset {
     background-color: color-mix(in srgb, var(--accent) 8%, transparent);
   }
+
+  /* 金額優先（日付省略）: ホバー時は日付を塗らず金額位置から右だけハイライトする */
+  .journal-table[data-compact-dates="true"]
+    .row[data-expandable="true"]:not([data-grouped="true"]):hover,
+  .journal-table[data-compact-dates="true"]
+    .row:not([data-grouped="true"]):has(.open-entry:hover) {
+    background-color: transparent;
+    background-image: linear-gradient(
+      to right,
+      transparent var(--col-date),
+      color-mix(in srgb, var(--accent) 8%, transparent) var(--col-date)
+    );
+  }
 }
 
 .cell-date,
@@ -1400,7 +1440,7 @@ button.row-body {
 }
 
 .cell-date {
-  color: var(--fg);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1422,15 +1462,23 @@ button.row-body {
 }
 
 .cell-currency {
+  min-width: 0;
+  max-width: var(--col-currency);
   color: var(--muted);
   font-size: var(--text-xs);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* 通貨をまたぐ取引では金額が複数並ぶ */
 .cell-number .line,
 .cell-currency .line {
   display: block;
+}
+
+.cell-currency .line {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 残高の表明は増減ではないため金額列ではなく摘要側へ並べる */
@@ -1621,7 +1669,7 @@ button.row-body {
     var(--col-currency)
     minmax(0, 1fr)
     var(--col-actions);
-  padding: 0.3rem 0.25rem 0.3rem 0;
+  padding-left: 0;
 }
 
 .journal-table[data-layout="amount"] .entry > .row > .row-body {
@@ -1655,6 +1703,24 @@ button.row-body {
   padding-left: 0.75rem;
 }
 
+/* 金額優先（日付省略）: 展開した明細パネルの薄灰背景も日付列に入らず金額位置から始める */
+.journal-table[data-compact-dates="true"] .postings-panel {
+  margin-left: var(--col-date);
+}
+
+.journal-table[data-compact-dates="true"] .row.posting {
+  grid-template-columns:
+    calc(0.4rem + var(--col-number))
+    var(--col-currency)
+    minmax(0, 1fr)
+    var(--col-actions);
+  padding: 0.15rem 0.25rem 0.15rem var(--col-gap);
+}
+
+.journal-table[data-compact-dates="true"] .row.posting > .cell-date {
+  display: none;
+}
+
 @container (max-width: 36rem) {
   .journal-table[data-layout="amount"] .row.journal-columns {
     display: none;
@@ -1663,7 +1729,7 @@ button.row-body {
   .journal-table[data-layout="amount"] .entry > .row {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    padding: 0.45rem 0.25rem;
+    padding-left: 0.25rem;
   }
 
   .journal-table[data-layout="amount"] .entry > .row > .row-body {
@@ -1717,6 +1783,29 @@ button.row-body {
 
   .journal-table[data-layout="amount"] .row.posting > .cell-main {
     padding-left: 0.25rem;
+  }
+
+  /* 狭い2行構成では摘要が左端から始まるため、同日区切り・ホバー・明細パネルも全幅に戻す */
+  .journal-table[data-compact-dates="true"] .postings-panel {
+    margin-left: 0;
+  }
+
+  .journal-table[data-compact-dates="true"] .row.posting {
+    grid-template-columns: var(--col-number) auto minmax(0, 1fr);
+    padding: 0.2rem 0.25rem 0.2rem 0.75rem;
+  }
+
+  .journal-table[data-compact-dates="true"]
+    .entry:has(+ .entry[data-same-date="true"])::after {
+    left: 0;
+  }
+
+  .journal-table[data-compact-dates="true"]
+    .row[data-expandable="true"]:not([data-grouped="true"]):hover,
+  .journal-table[data-compact-dates="true"]
+    .row:not([data-grouped="true"]):has(.open-entry:hover) {
+    background-image: none;
+    background-color: color-mix(in srgb, var(--accent) 8%, transparent);
   }
 }
 
@@ -1901,7 +1990,7 @@ button.row-body {
     var(--col-number)
     var(--col-currency)
     var(--col-actions);
-  padding: 0.3rem 0.25rem 0.3rem 0.85rem;
+  padding-left: 0.85rem;
 }
 
 .journal-table[data-layout="description"] .row-inset .row-body {
@@ -1958,6 +2047,14 @@ button.row-body {
   grid-row: 1;
 }
 
+/* 摘要優先の展開明細は右側に要素が無いため、長い単位名は薄灰パネルを超えて全表示する */
+.journal-table[data-layout="description"] .row.posting .cell-currency,
+.journal-table[data-layout="description"] .row.posting .cell-currency .line {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .journal-table[data-layout="description"] .row.posting > .cell-actions {
   grid-column: 5;
   grid-row: 1;
@@ -2005,7 +2102,6 @@ button.row-body {
   .journal-table[data-layout="description"] .entry > .row:not([data-grouped="true"]) {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    padding: 0.45rem 0.25rem;
   }
 
   .journal-table[data-layout="description"]
@@ -2073,7 +2169,7 @@ button.row-body {
   .journal-table[data-layout="description"] .row-inset {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.35rem;
-    padding: 0.4rem 0.25rem 0.4rem 0.65rem;
+    padding-left: 0.65rem;
   }
 
   .journal-table[data-layout="description"] .row-inset .row-body {
@@ -2117,6 +2213,14 @@ button.row-body {
 
   .journal-table[data-layout="description"] .row.posting > .cell-currency {
     grid-column: 3;
+    max-width: 6.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .journal-table[data-layout="description"] .row.posting .cell-currency .line {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .journal-table[data-layout="description"] .row.posting > .cell-date,

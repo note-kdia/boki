@@ -172,9 +172,9 @@ describe("仕訳帳を見る", () => {
   it("残高の確認は増減ではないため金額列を空にし、摘要側に = 付きで出す", async () => {
     await openJournal();
 
-    const balance = screen
-      .getAllByRole("listitem")
-      .find((item) => item.textContent?.startsWith("2025-02-10"))!;
+    const balance = document.querySelector<HTMLElement>(
+      'li.entry[data-kind="balance"]',
+    )!;
 
     expect(balance.querySelector(".cell-number")?.textContent).toBe("");
     expect(balance.querySelector(".cell-currency")?.textContent).toBe("");
@@ -329,7 +329,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect((await screen.findAllByText("90000")).length).toBeGreaterThan(0);
     // 直したのはその記入だけ。前後の仕訳はそのまま (給与は流入なので負)
-    expect(screen.getByText("-320000")).toBeTruthy();
+    expect(screen.getAllByText("-320000").length).toBeGreaterThan(0);
   });
 
   it("書きかけの誤りは、窓の中の行に下線が出る", async () => {
@@ -688,9 +688,9 @@ ${LEDGER["main.beancount"]}`,
 
   /** 日付の桁に出ている字を、並んでいる順に読み取る。 */
   const shownDates = () =>
-    Array.from(document.querySelectorAll(".entry .cell-date")).map(
-      (cell) => cell.textContent ?? "",
-    );
+    Array.from(
+      document.querySelectorAll(".entry .cell-date, .day-head .cell-date"),
+    ).map((cell) => cell.textContent ?? "");
 
   /**
    * 今日を決めて仕訳帳を開く。年を省くかどうかは今年かどうかで決まる。
@@ -849,24 +849,24 @@ describe("表示形式の切り替えと日付グループ", () => {
       target: { value },
     });
 
-  it("4つの表示形式をプルダウンから選べる", async () => {
+  it("4つの表示形式をプルダウンから選べる（既定は摘要優先・日別）", async () => {
     await openJournal();
 
     const select = screen.getByLabelText<HTMLSelectElement>(
       MESSAGES.en.journal.view,
     );
     expect([...select.options].map((option) => option.text)).toEqual([
-      MESSAGES.en.journal.views.amount,
-      MESSAGES.en.journal.views.amountCompact,
       MESSAGES.en.journal.views.description,
       MESSAGES.en.journal.views.descriptionByDay,
+      MESSAGES.en.journal.views.amount,
+      MESSAGES.en.journal.views.amountCompact,
     ]);
-    expect(select.value).toBe("amount");
+    expect(select.value).toBe("description-by-day");
 
-    selectView("description-by-day");
+    selectView("description");
 
     await waitFor(() => {
-      expect(select.value).toBe("description-by-day");
+      expect(select.value).toBe("description");
     });
   });
 
@@ -893,25 +893,25 @@ describe("表示形式の切り替えと日付グループ", () => {
     });
   });
 
-  it("摘要優先（日別）を選ぶと日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
+  it("既定の摘要優先（日別）では日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
     await openJournal();
-    expect(days()).toEqual([]);
 
-    selectView("description-by-day");
-
-    await waitFor(() => {
-      expect(days()).toEqual([
-        // 残高の表明だけの日。取引が無いので合計は出ない
-        ["2025-02-10", "", ""],
-        ["2025-02-03", "780", "JPY"],
-        ["2025-01-28", "4200", "JPY"],
-        ["2025-01-27", "85000", "JPY"],
-        ["2025-01-25", "-320000", "JPY"],
-        ["2025-01-01", "", ""],
-      ]);
-    });
-    // 並ぶ仕訳そのものは、まとめる前と変わらない
+    expect(days()).toEqual([
+      // 残高の表明だけの日。取引が無いので合計は出ない
+      ["2025-02-10", "", ""],
+      ["2025-02-03", "780", "JPY"],
+      ["2025-01-28", "4200", "JPY"],
+      ["2025-01-27", "85000", "JPY"],
+      ["2025-01-25", "-320000", "JPY"],
+      ["2025-01-01", "", ""],
+    ]);
+    // 並ぶ仕訳そのものは、フラット表示と変わらない
     expect(listedTitles()).toHaveLength(9);
+
+    selectView("description");
+    await waitFor(() => {
+      expect(days()).toEqual([]);
+    });
   });
 
   it("まとめても、記入は編集ボタンから台帳で開ける", async () => {

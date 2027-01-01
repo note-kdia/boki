@@ -16,7 +16,6 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useComposingText } from "../ui/composingText";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
-import { useNarrowScreen } from "../ui/useNarrowScreen";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import { groupDigits } from "./amounts";
@@ -69,25 +68,25 @@ let addingForm = false;
 /**
  * 表示形式。種別のトグルと同じく、「条件を消す」を押しても残す。
  *
- * - `amount`: 日付｜金額｜摘要
- * - `amount-compact`: 同上（同日の2件目以降は日付省略）
- * - `description`: 日付｜摘要｜金額（最大幅40rem）
- * - `description-by-day`: 日付帯＋日計、子行インデント（最大幅40rem）
+ * - `description`: 摘要優先（日付｜摘要｜金額、最大幅40rem）
+ * - `description-by-day`: 摘要優先（日別）（既定。日付帯＋日計、子行インデント）
+ * - `amount`: 金額優先（日付｜金額｜摘要）
+ * - `amount-compact`: 金額優先（日付省略）（同日の2件目以降は日付省略）
  */
 const VIEWS = [
-  "amount",
-  "amount-compact",
   "description",
   "description-by-day",
+  "amount",
+  "amount-compact",
 ] as const;
 type JournalView = (typeof VIEWS)[number];
 
 const VIEW_LABEL_KEY: Record<JournalView, keyof Messages["journal"]["views"]> =
   {
-    amount: "amount",
-    "amount-compact": "amountCompact",
     description: "description",
     "description-by-day": "descriptionByDay",
+    amount: "amount",
+    "amount-compact": "amountCompact",
   };
 
 export function JournalPage() {
@@ -111,7 +110,6 @@ export function JournalPage() {
     [effective],
   );
   const [adding, setAdding] = useState(addingForm);
-  const narrow = useNarrowScreen();
   const viewParam = effective.get("view");
   const legacyGroupParam = effective.get("group");
   const view = useMemo<JournalView>(() => {
@@ -119,9 +117,9 @@ export function JournalPage() {
     if (explicit !== undefined) return explicit;
     // 旧 URL (`?group=day` / `?group=none`) との互換を保つ
     if (legacyGroupParam === "day") return "description-by-day";
-    if (legacyGroupParam === "none") return "amount";
-    return narrow ? "description-by-day" : "amount";
-  }, [viewParam, legacyGroupParam, narrow]);
+    if (legacyGroupParam === "none") return "description";
+    return "description-by-day";
+  }, [viewParam, legacyGroupParam]);
   const grouped = view === "description-by-day";
   const compactDates = view === "amount-compact";
   const layoutStyle =
@@ -269,6 +267,7 @@ export function JournalPage() {
           className="journal-table"
           data-layout={layoutStyle}
           data-grouped={grouped ? "true" : undefined}
+          data-compact-dates={compactDates ? "true" : undefined}
           style={{ "--date-columns": dateColumns } as CSSProperties}
         >
           {/* 桁の名前。表示案ごとに CSS Grid で列順を切り替える */}
@@ -683,19 +682,9 @@ function EntryRow({
   const actionsNode = (
     <span className="cell-actions">
       {expandable ? (
-        <button
-          type="button"
-          className="row-expand-btn"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={() => setExpanded((open) => !open)}
-        >
-          <ChevronRight
-            size={14}
-            aria-hidden="true"
-            className="row-chevron"
-          />
-        </button>
+        <span className="row-expand-slot" aria-hidden="true">
+          <ChevronRight size={14} className="row-chevron" />
+        </span>
       ) : (
         (editButton || <span className="row-expand-slot" />)
       )}
@@ -834,7 +823,11 @@ function Units({
       </span>
       <span className="cell-currency">
         {units.map((amount) => (
-          <span key={amount.currency} className="line">
+          <span
+            key={amount.currency}
+            className="line"
+            title={amount.currency}
+          >
             {amount.currency}
           </span>
         ))}
