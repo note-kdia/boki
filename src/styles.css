@@ -1112,22 +1112,27 @@ button.danger-solid {
 
 /*
  * 仕訳帳は CSS Grid ベースの 1 行テーブルとして組む。
- * 列: 日付 / 摘要・勘定科目 / 数値 / 通貨 / 右端操作 ([編集] [>])
+ * 列: 日付 / 数値 / 通貨 / 摘要・勘定科目 / 右端操作 ([>] または [編集])
  *
- * 確定済み取引 (*) は無印とし、例外 (! / # / open / balance) だけ摘要先頭に
- * バッジ表示する。展開・格納は行クリック、編集は右端の鉛筆アイコンに統一する。
+ * 左側の視線ラインに「日付・金額」を寄せて縦スキャンしやすくし、金額を太字で
+ * 優先表示する。確定済み取引 (*) は無印とし、例外 (! / # / open / balance) だけ
+ * 摘要先頭にバッジ表示する。
  */
+/* 摘要優先（金額右配置）では金額を摘要の近くに寄せるため表とツールバーの最大幅を締める */
+.journal-page[data-layout="description"] .journal-toolbar,
+.journal-page[data-layout="description"] .journal-table {
+  max-width: 40rem;
+}
+
 .journal-table {
-  /* 1行テーブルとスマホ2行リストの切り替えは、画面ではなく表に与えられた幅で決める */
+  /* 1行テーブルとスマホリストの切り替えは、画面ではなく表に与えられた幅で決める */
   container-type: inline-size;
-  /* 14px tabular-nums で YYYY/MM/DD が切れない幅を桁数から決める */
-  --col-date: max(calc(var(--date-columns, 10) * 0.56rem), 3rem);
-  --col-number: 6.5rem;
-  --col-currency: 2.5rem;
+  --col-date: max(calc(var(--date-columns, 10) * 0.56rem), 3.25rem);
+  --col-number: 4.85rem;
+  --col-currency: 2rem;
   --col-actions: 1.5rem;
-  --col-gap: 0.5rem;
-  /* 日付グループ時のインセット幅。日付列の幅 (90px) は空けず 1rem に締める */
-  --col-day-inset: 1rem;
+  --col-gap: 0.35rem;
+  --col-day-inset: 1.75rem;
 }
 
 /* 桁の名前。Carbon layer-01 の地色と明確な下線で一覧と分け、スクロール時も固定する */
@@ -1151,6 +1156,11 @@ button.danger-solid {
 
 .entry {
   border-bottom: 1px solid var(--line);
+}
+
+/* 同日の2件目以降で日付を省略するとき、同日内の境界だけ少し弱めて自然なまとまりを作る */
+.entry:has(+ .entry[data-same-date="true"]) {
+  border-bottom-color: color-mix(in srgb, var(--line) 45%, transparent);
 }
 
 /* 日付でまとめたとき。日ごとのセクション見出し＋1remインセットされた子矩形 */
@@ -1180,21 +1190,31 @@ button.danger-solid {
   background: var(--line);
 }
 
-/* 日付の見出しは全幅のセクション帯にする */
+/* 日付の見出しは全幅のセクション帯にする。広い幅では日付の右に独立した日計列を置く */
 .row.day-head {
+  grid-template-columns:
+    var(--col-date)
+    var(--col-number)
+    var(--col-currency)
+    minmax(0, 1fr)
+    var(--col-actions);
   background: var(--layer-01);
   border-bottom: 1px solid var(--line);
 }
 
-.day-head .cell-date {
+/* 日付・日計とも通常色・通常太さを維持する */
+.day-head .cell-date,
+.day-head .cell-number {
   color: var(--fg);
-  font-weight: 600;
+  font-weight: 400;
 }
 
-/* その日の合計は、計算した数字として記録より一段落として出す */
-.day-head .cell-number,
 .day-head .cell-currency {
-  color: color-mix(in srgb, var(--fg) 65%, var(--bg));
+  font-weight: 400;
+}
+
+.day-head .cell-main {
+  padding-left: 0.75rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1216,9 +1236,9 @@ button.danger-solid {
   display: grid;
   grid-template-columns:
     var(--col-date)
-    minmax(0, 1fr)
     var(--col-number)
     var(--col-currency)
+    minmax(0, 1fr)
     var(--col-actions);
   column-gap: var(--col-gap);
   align-items: center;
@@ -1240,9 +1260,9 @@ button.danger-solid {
 .row-inset {
   display: grid;
   grid-template-columns:
-    minmax(0, 1fr)
     var(--col-number)
     var(--col-currency)
+    minmax(0, 1fr)
     var(--col-actions);
   column-gap: var(--col-gap);
   align-items: center;
@@ -1264,9 +1284,9 @@ button.row {
   display: grid;
   grid-template-columns:
     var(--col-date)
-    minmax(0, 1fr)
     var(--col-number)
-    var(--col-currency);
+    var(--col-currency)
+    minmax(0, 1fr);
   column-gap: var(--col-gap);
   align-items: baseline;
   min-width: 0;
@@ -1281,16 +1301,16 @@ button.row {
 .row-inset .row-body {
   grid-column: 1 / 4;
   grid-template-columns:
-    minmax(0, 1fr)
     var(--col-number)
-    var(--col-currency);
+    var(--col-currency)
+    minmax(0, 1fr);
 }
 
 button.row-body {
   cursor: pointer;
 }
 
-/* 右端の操作列 ([編集] [展開シェブロン]) */
+/* 右端の操作列 ([>] または [編集]) */
 .cell-actions {
   display: inline-flex;
   align-items: center;
@@ -1380,17 +1400,19 @@ button.row-body {
 }
 
 .cell-date {
-  color: var(--muted);
+  color: var(--fg);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+/* 金額の列と摘要の列のあいだに余白を置き、日付→金額と同程度の視覚的な区切りを作る */
 .cell-main {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.2rem 0.4rem;
   min-width: 0;
+  padding-left: 0.75rem;
 }
 
 .cell-number {
@@ -1401,6 +1423,7 @@ button.row-body {
 
 .cell-currency {
   color: var(--muted);
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
@@ -1410,15 +1433,11 @@ button.row-body {
   display: block;
 }
 
-/* 残高の表明は open と同様に主張を抑え、時点残高であることを = で示す */
-.row-balance .cell-number {
-  color: var(--muted);
-}
-
-.row-balance .cell-number .line::before {
-  content: "=";
-  margin-right: 0.05em;
-  opacity: 0.8;
+/* 残高の表明は増減ではないため金額列ではなく摘要側へ並べる */
+.balance-amount {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 取引でない行の種別 (open, close, balance) は摘要側の控えめな枠付きタグで示す */
@@ -1467,7 +1486,8 @@ button.row-body {
 }
 
 .payee {
-  font-weight: 600;
+  color: var(--fg);
+  font-weight: 400;
 }
 
 /* 支払先と摘要の区切りは中黒を CSS で描く。両方あるときにだけ出る */
@@ -1521,9 +1541,9 @@ button.row-body {
 
 .posting[data-grouped="true"] {
   grid-template-columns:
-    minmax(0, 1fr)
     var(--col-number)
     var(--col-currency)
+    minmax(0, 1fr)
     var(--col-actions);
   padding: 0.15rem 0.25rem 0.15rem 0.65rem;
 }
@@ -1544,7 +1564,7 @@ button.row-body {
   white-space: nowrap;
 }
 
-/* 原価がある明細だけ金額の左へインライン併記する */
+/* 原価がある明細だけ勘定科目の右へインライン併記する */
 .posting-cost {
   margin-left: auto;
   flex: 0 0 auto;
@@ -1559,30 +1579,439 @@ button.row-body {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
-/* 展開した明細の金額は、仕訳そのものの行より一段落として読ませる */
+/* 展開した明細の金額も通常色・通常太さで表示する */
 .posting .cell-number {
-  color: color-mix(in srgb, var(--fg) 70%, var(--bg));
+  color: var(--fg);
+  font-weight: 400;
 }
 
-/*
- * 狭い幅 (スマホ等、コンテナ幅 36rem 未満) では、列ヘッダーを隠して
- * 固定2行のリストへ切り替える。
- * 1行目: 日付                金額 通貨  [編集] [>]
- * 2行目: 摘要・バッジ・タグ
- */
+/* ============================================================================
+ * 仕訳帳の表示形式
+ *   - data-layout="amount"      : 金額優先 / 金額優先（日付省略） 日付｜金額｜摘要
+ *   - data-layout="description" : 摘要優先 / 摘要優先（日別）     日付｜摘要｜金額（最大幅 40rem）
+ * ============================================================================ */
+
+/* ---------- 金額優先（日付｜金額｜摘要） ---------- */
+.journal-table[data-layout="amount"] .row.journal-columns {
+  grid-template-columns:
+    var(--col-date)
+    calc(0.4rem + var(--col-number))
+    var(--col-currency)
+    minmax(0, 1fr)
+    var(--col-actions);
+  padding: 0.3rem 0.25rem 0.3rem 0;
+}
+
+.journal-table[data-layout="amount"] .journal-columns > .cell-date {
+  padding-left: 0.25rem;
+}
+
+.journal-table[data-layout="amount"] .journal-columns > .cell-number {
+  text-align: right;
+}
+
+.journal-table[data-layout="amount"] .journal-columns > .cell-main {
+  padding-left: 0.75rem;
+}
+
+.journal-table[data-layout="amount"] .entry > .row {
+  grid-template-columns:
+    var(--col-date)
+    calc(0.4rem + var(--col-number))
+    var(--col-currency)
+    minmax(0, 1fr)
+    var(--col-actions);
+  padding: 0.3rem 0.25rem 0.3rem 0;
+}
+
+.journal-table[data-layout="amount"] .entry > .row > .row-body {
+  grid-column: 1 / 5;
+  grid-template-columns:
+    var(--col-date)
+    calc(0.4rem + var(--col-number))
+    var(--col-currency)
+    minmax(0, 1fr);
+}
+
+.journal-table[data-layout="amount"] .entry > .row > .row-body > .cell-date {
+  padding-left: 0.25rem;
+}
+
+.journal-table[data-layout="amount"] .entry > .row > .row-body > .cell-main {
+  padding-left: 0.75rem;
+}
+
+.journal-table[data-layout="amount"] .row.posting {
+  grid-template-columns:
+    var(--col-date)
+    calc(0.4rem + var(--col-number))
+    var(--col-currency)
+    minmax(0, 1fr)
+    var(--col-actions);
+  padding: 0.15rem 0.25rem 0.15rem 0;
+}
+
+.journal-table[data-layout="amount"] .row.posting > .cell-main {
+  padding-left: 0.75rem;
+}
+
 @container (max-width: 36rem) {
-  .row.journal-columns {
+  .journal-table[data-layout="amount"] .row.journal-columns {
     display: none;
   }
 
-  .entry > .row:not([data-grouped="true"]) {
+  .journal-table[data-layout="amount"] .entry > .row {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    column-gap: 0.35rem;
     padding: 0.45rem 0.25rem;
   }
 
-  .entry > .row:not([data-grouped="true"]) > .row-body {
+  .journal-table[data-layout="amount"] .entry > .row > .row-body {
+    grid-column: 1;
+    grid-template-columns: var(--col-date) var(--col-number) auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 0.2rem;
+    column-gap: 0.3rem;
+  }
+
+  .journal-table[data-layout="amount"] .entry > .row > .row-body > .cell-date {
+    grid-column: 1;
+    grid-row: 1;
+    padding-left: 0;
+  }
+
+  .journal-table[data-layout="amount"]
+    .entry
+    > .row
+    > .row-body
+    > .cell-number {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .journal-table[data-layout="amount"]
+    .entry
+    > .row
+    > .row-body
+    > .cell-currency {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .journal-table[data-layout="amount"] .entry > .row > .row-body > .cell-main {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-left: 0;
+  }
+
+  .journal-table[data-layout="amount"] .row.posting {
+    grid-template-columns: var(--col-number) auto minmax(0, 1fr);
+    column-gap: 0.35rem;
+    padding: 0.2rem 0.25rem 0.2rem 0.75rem;
+  }
+
+  .journal-table[data-layout="amount"] .row.posting > .cell-date,
+  .journal-table[data-layout="amount"] .row.posting > .cell-actions {
+    display: none;
+  }
+
+  .journal-table[data-layout="amount"] .row.posting > .cell-main {
+    padding-left: 0.25rem;
+  }
+}
+
+/* ---------- 摘要優先（日付｜摘要｜金額、および日別グループ） ---------- */
+.journal-table[data-layout="description"] {
+  --col-day-inset: 1.75rem;
+}
+
+.journal-table[data-layout="description"] .row.journal-columns {
+  grid-template-columns:
+    var(--col-date)
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+}
+
+.journal-table[data-layout="description"][data-grouped="true"] .row.journal-columns {
+  grid-template-columns:
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+}
+
+.journal-table[data-layout="description"] .journal-columns > .cell-date {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .journal-columns > .cell-main {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0.5rem;
+}
+
+.journal-table[data-layout="description"] .journal-columns > .cell-number {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+}
+
+.journal-table[data-layout="description"] .journal-columns > .cell-currency {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .journal-columns > .cell-actions {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"][data-grouped="true"]
+  .journal-columns
+  > .cell-date {
+  display: none;
+}
+
+.journal-table[data-layout="description"][data-grouped="true"]
+  .journal-columns
+  > .cell-main {
+  grid-column: 1;
+  padding-left: 0;
+}
+
+.journal-table[data-layout="description"][data-grouped="true"]
+  .journal-columns
+  > .cell-number {
+  grid-column: 2;
+}
+
+.journal-table[data-layout="description"][data-grouped="true"]
+  .journal-columns
+  > .cell-currency {
+  grid-column: 3;
+}
+
+.journal-table[data-layout="description"][data-grouped="true"]
+  .journal-columns
+  > .cell-actions {
+  grid-column: 4;
+}
+
+/* 帳簿型 非グループ時: 日付 | 摘要 | 金額 | 通貨 | [>] */
+.journal-table[data-layout="description"] .entry > .row:not([data-grouped="true"]) {
+  grid-template-columns:
+    var(--col-date)
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+}
+
+.journal-table[data-layout="description"]
+  .entry
+  > .row:not([data-grouped="true"])
+  > .row-body {
+  grid-column: 1 / 5;
+  grid-template-columns:
+    var(--col-date)
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency);
+}
+
+.journal-table[data-layout="description"]
+  .entry
+  > .row:not([data-grouped="true"])
+  > .row-body
+  > .cell-date {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"]
+  .entry
+  > .row:not([data-grouped="true"])
+  > .row-body
+  > .cell-main {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0.5rem;
+}
+
+.journal-table[data-layout="description"]
+  .entry
+  > .row:not([data-grouped="true"])
+  > .row-body
+  > .cell-number {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"]
+  .entry
+  > .row:not([data-grouped="true"])
+  > .row-body
+  > .cell-currency {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+/* 帳簿型 グループ時: 日計と子金額が右端の金額列に1pxのズレもなく縦に揃う */
+.journal-table[data-layout="description"] .row.day-head {
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+}
+
+.journal-table[data-layout="description"] .day-head > .cell-date {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .day-head > .cell-main {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0.25rem;
+}
+
+.journal-table[data-layout="description"] .day-head > .cell-number {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .day-head > .cell-currency {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .day-head > .cell-actions {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row-inset {
+  grid-template-columns:
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+  padding: 0.3rem 0.25rem 0.3rem 0.85rem;
+}
+
+.journal-table[data-layout="description"] .row-inset .row-body {
+  grid-column: 1 / 4;
+  grid-template-columns:
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency);
+}
+
+.journal-table[data-layout="description"] .row-inset .row-body > .cell-main {
+  grid-column: 1;
+  grid-row: 1;
+  padding-left: 0;
+}
+
+.journal-table[data-layout="description"] .row-inset .row-body > .cell-number {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row-inset .row-body > .cell-currency {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row.posting {
+  grid-template-columns:
+    var(--col-date)
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+}
+
+.journal-table[data-layout="description"] .row.posting > .cell-date {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row.posting > .cell-main {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0.5rem;
+}
+
+.journal-table[data-layout="description"] .row.posting > .cell-number {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row.posting > .cell-currency {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row.posting > .cell-actions {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.journal-table[data-layout="description"] .row.posting[data-grouped="true"] {
+  grid-template-columns:
+    minmax(0, 1fr)
+    var(--col-number)
+    var(--col-currency)
+    var(--col-actions);
+  padding: 0.15rem 0.25rem 0.15rem 0.85rem;
+}
+
+.journal-table[data-layout="description"]
+  .row.posting[data-grouped="true"]
+  > .cell-main {
+  grid-column: 1;
+  padding-left: 0;
+}
+
+.journal-table[data-layout="description"]
+  .row.posting[data-grouped="true"]
+  > .cell-number {
+  grid-column: 2;
+}
+
+.journal-table[data-layout="description"]
+  .row.posting[data-grouped="true"]
+  > .cell-currency {
+  grid-column: 3;
+}
+
+.journal-table[data-layout="description"]
+  .row.posting[data-grouped="true"]
+  > .cell-actions {
+  grid-column: 4;
+}
+
+@container (max-width: 36rem) {
+  .journal-table[data-layout="description"] .row.journal-columns {
+    display: none;
+  }
+
+  .journal-table[data-layout="description"] .entry > .row:not([data-grouped="true"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    padding: 0.45rem 0.25rem;
+  }
+
+  .journal-table[data-layout="description"]
+    .entry
+    > .row:not([data-grouped="true"])
+    > .row-body {
     grid-column: 1;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
@@ -1590,75 +2019,108 @@ button.row-body {
     column-gap: 0.35rem;
   }
 
-  .entry > .row:not([data-grouped="true"]) > .row-body > .cell-date {
+  .journal-table[data-layout="description"]
+    .entry
+    > .row:not([data-grouped="true"])
+    > .row-body
+    > .cell-date {
     grid-column: 1;
     grid-row: 1;
   }
 
-  .entry > .row:not([data-grouped="true"]) > .row-body > .cell-number {
+  .journal-table[data-layout="description"]
+    .entry
+    > .row:not([data-grouped="true"])
+    > .row-body
+    > .cell-number {
     grid-column: 2;
     grid-row: 1;
+    text-align: right;
   }
 
-  .entry > .row:not([data-grouped="true"]) > .row-body > .cell-currency {
+  .journal-table[data-layout="description"]
+    .entry
+    > .row:not([data-grouped="true"])
+    > .row-body
+    > .cell-currency {
     grid-column: 3;
     grid-row: 1;
   }
 
-  .entry > .row:not([data-grouped="true"]) > .row-body > .cell-main {
+  .journal-table[data-layout="description"]
+    .entry
+    > .row:not([data-grouped="true"])
+    > .row-body
+    > .cell-main {
     grid-column: 1 / -1;
     grid-row: 2;
+    padding-left: 0;
   }
 
-  /* 日付でまとめたときは、縦線の右に 0.75rem インセットした1行の矩形として並べる */
-  .row.day-head {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  .journal-table[data-layout="description"] .row.day-head {
+    grid-template-columns: auto minmax(0, 1fr) auto auto var(--col-actions);
+    column-gap: 0.35rem;
   }
 
-  .day-entries {
-    padding-left: 0.75rem;
+  .journal-table[data-layout="description"] .day-entries {
+    padding-left: 1.25rem;
   }
 
-  .day-entries::before {
-    left: 0.75rem;
+  .journal-table[data-layout="description"] .day-entries::before {
+    left: 1.25rem;
   }
 
-  .row-inset {
+  .journal-table[data-layout="description"] .row-inset {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.35rem;
-    padding: 0.4rem 0.25rem 0.4rem 0.5rem;
+    padding: 0.4rem 0.25rem 0.4rem 0.65rem;
   }
 
-  .row-inset .row-body {
+  .journal-table[data-layout="description"] .row-inset .row-body {
     grid-column: 1;
     grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 0.35rem;
   }
 
-  .row-inset .cell-main {
-    flex-wrap: nowrap;
-    overflow: hidden;
+  .journal-table[data-layout="description"]
+    .row-inset
+    .row-body[data-empty-units="true"] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .row-inset .title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .journal-table[data-layout="description"]
+    .row-inset
+    .row-body[data-empty-units="true"]
+    > .cell-number,
+  .journal-table[data-layout="description"]
+    .row-inset
+    .row-body[data-empty-units="true"]
+    > .cell-currency {
+    display: none;
   }
 
-  /* 展開した明細は左に字下げし、勘定科目＋金額を1行に揃える */
-  .row.posting {
+  .journal-table[data-layout="description"] .row.posting,
+  .journal-table[data-layout="description"] .row.posting[data-grouped="true"] {
     grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 0.35rem;
-    padding: 0.2rem 0.25rem 0.2rem 0.75rem;
+    padding: 0.2rem calc(0.25rem + var(--col-actions) + 0.35rem) 0.2rem 0.65rem;
   }
 
-  .row.posting[data-grouped="true"] {
-    padding: 0.2rem 0.25rem 0.2rem 0.5rem;
+  .journal-table[data-layout="description"] .row.posting > .cell-main {
+    grid-column: 1;
+    padding-left: 0;
   }
 
-  .row.posting > .cell-date,
-  .row.posting > .cell-actions {
+  .journal-table[data-layout="description"] .row.posting > .cell-number {
+    grid-column: 2;
+  }
+
+  .journal-table[data-layout="description"] .row.posting > .cell-currency {
+    grid-column: 3;
+  }
+
+  .journal-table[data-layout="description"] .row.posting > .cell-date,
+  .journal-table[data-layout="description"] .row.posting > .cell-actions {
     display: none;
   }
 }

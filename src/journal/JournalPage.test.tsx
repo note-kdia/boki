@@ -16,6 +16,7 @@ import { App } from "../App";
 import { LedgerProvider } from "../ledger/LedgerProvider";
 import type { FileMap } from "../ledger/rustledger";
 import { openTestLedger } from "../test/ledgerHarness";
+import { narrowScreen, wideScreen } from "../test/viewport";
 import { MESSAGES } from "../ui/messages";
 
 /**
@@ -143,7 +144,7 @@ describe("仕訳帳を見る", () => {
       within(entry)
         .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toEqual(["Assets:Bank:Yucho320000JPY", "Income:Salary-320000JPY"]);
+    ).toEqual(["320000JPYAssets:Bank:Yucho", "-320000JPYIncome:Salary"]);
   });
 
   it("取引の行には、その取引の支出と収入の合計が出る", async () => {
@@ -168,23 +169,18 @@ describe("仕訳帳を見る", () => {
     expect(entry.querySelector(".postings-actions .open-entry")).toBeTruthy();
   });
 
-  it("残高の確認の金額は、仕訳の明細と同じ列に並ぶ", async () => {
+  it("残高の確認は増減ではないため金額列を空にし、摘要側に = 付きで出す", async () => {
     await openJournal();
 
-    // 展開した明細の金額と、balance の金額が同じ組み方で出る
-    fireEvent.click(screen.getByRole("button", { name: /1月分給与/ }));
-    const posting = screen.getAllByRole("listitem").find((item) =>
-      item.classList.contains("posting"),
-    )!;
     const balance = screen
       .getAllByRole("listitem")
       .find((item) => item.textContent?.startsWith("2025-02-10"))!;
 
-    for (const row of [posting, balance]) {
-      expect(row.querySelector(".cell-number")).toBeTruthy();
-      expect(row.querySelector(".cell-currency")?.textContent).toBe("JPY");
-    }
-    expect(balance.querySelector(".cell-number")?.textContent).toBe("230020");
+    expect(balance.querySelector(".cell-number")?.textContent).toBe("");
+    expect(balance.querySelector(".cell-currency")?.textContent).toBe("");
+    expect(balance.querySelector(".cell-main")?.textContent).toBe(
+      "balanceAssets:Bank:Yucho= 230020 JPY",
+    );
   });
 
   it("台帳の題名が見出しになる", async () => {
@@ -243,6 +239,7 @@ function openEntry(date: string, nth = 0): void {
 }
 
 afterEach(() => {
+  wideScreen();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -837,7 +834,7 @@ describe("種別のトグルで絞り込む", () => {
   });
 });
 
-describe("日付でまとめる", () => {
+describe("表示形式の切り替えと日付グループ", () => {
   /** 日付の見出しを、出ている順に「日付」と「その日の合計」で読み取る。 */
   const days = () =>
     Array.from(document.querySelectorAll(".day-head")).map((head) => [
@@ -846,41 +843,61 @@ describe("日付でまとめる", () => {
       head.querySelector(".cell-currency")?.textContent ?? "",
     ]);
 
-  /** まとめ方を選ぶ。 */
-  const groupBy = (label: string) =>
-    fireEvent.change(screen.getByLabelText(MESSAGES.en.journal.groupBy), {
-      target: { value: label },
+  /** 表示形式を選ぶ。 */
+  const selectView = (value: string) =>
+    fireEvent.change(screen.getByLabelText(MESSAGES.en.journal.view), {
+      target: { value },
     });
 
-  it("何もしていないときは、プルダウンに何をするものかが出る", async () => {
+  it("4つの表示形式をプルダウンから選べる", async () => {
     await openJournal();
 
     const select = screen.getByLabelText<HTMLSelectElement>(
-      MESSAGES.en.journal.groupBy,
+      MESSAGES.en.journal.view,
     );
-    /** 閉じているあいだに出る字。選んでいる選択肢のもの。 */
-    const closed = () => select.options[select.selectedIndex].text;
+    expect([...select.options].map((option) => option.text)).toEqual([
+      MESSAGES.en.journal.views.amount,
+      MESSAGES.en.journal.views.amountCompact,
+      MESSAGES.en.journal.views.description,
+      MESSAGES.en.journal.views.descriptionByDay,
+    ]);
+    expect(select.value).toBe("amount");
 
-    expect(closed()).toBe(MESSAGES.en.journal.groupBy);
-    // 一覧に並ぶのは「-」と「日付」だけ
-    expect(
-      [...select.options]
-        .filter((option) => !option.hidden)
-        .map((option) => option.text),
-    ).toEqual([MESSAGES.en.journal.groupNone, MESSAGES.en.journal.groupDay]);
-
-    groupBy("day");
+    selectView("description-by-day");
 
     await waitFor(() => {
-      expect(closed()).toBe(MESSAGES.en.journal.groupDay);
+      expect(select.value).toBe("description-by-day");
     });
   });
 
-  it("Day を選ぶと日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
+  it("金額優先（日付省略）では、同じ日付の2件目以降の日付表示を省く", async () => {
+    await openJournal();
+    selectView("amount-compact");
+
+    await waitFor(() => {
+      const dates = Array.from(
+        document.querySelectorAll(".entry > .row .cell-date"),
+      ).map((cell) => cell.textContent ?? "");
+      // 2025-01-01 の open 4件は先頭1件だけ日付が出る
+      expect(dates).toEqual([
+        "2025-02-10",
+        "2025-02-03",
+        "2025-01-28",
+        "2025-01-27",
+        "2025-01-25",
+        "2025-01-01",
+        "",
+        "",
+        "",
+      ]);
+    });
+  });
+
+  it("摘要優先（日別）を選ぶと日付ごとにまとまり、その日の取引の合計が見出しに出る", async () => {
     await openJournal();
     expect(days()).toEqual([]);
 
-    groupBy("day");
+    selectView("description-by-day");
 
     await waitFor(() => {
       expect(days()).toEqual([
@@ -897,9 +914,9 @@ describe("日付でまとめる", () => {
     expect(listedTitles()).toHaveLength(9);
   });
 
-  it("まとめても、記入は種別の桁から台帳で開ける", async () => {
+  it("まとめても、記入は編集ボタンから台帳で開ける", async () => {
     await openJournal();
-    groupBy("day");
+    selectView("description-by-day");
     await waitFor(() => {
       expect(days()).not.toEqual([]);
     });
@@ -915,7 +932,7 @@ describe("日付でまとめる", () => {
 
   it("日付の見出しを押すと、その日を畳める", async () => {
     await openJournal();
-    groupBy("day");
+    selectView("description-by-day");
     await waitFor(() => {
       expect(days()).not.toEqual([]);
     });
@@ -939,7 +956,7 @@ describe("日付でまとめる", () => {
     });
   });
 
-  it("まとめ方は絞り込みではないので、条件を消しても残る", async () => {
+  it("表示形式は絞り込みではないので、条件を消しても残る（旧 group=day URL 互換）", async () => {
     await openJournal(LEDGER, "/journal?group=day&q=昼食");
     expect(days()).toEqual([["2025-02-03", "780", "JPY"]]);
 
@@ -949,6 +966,20 @@ describe("日付でまとめる", () => {
       expect(listedTitles()).toHaveLength(9);
     });
     expect(days()).toHaveLength(6);
+  });
+
+  it("スマホ幅では既定で摘要優先（日別）になり、金額優先へ切り替えてフラット表示に戻せる", async () => {
+    narrowScreen();
+    await openJournal();
+
+    expect(days()).toHaveLength(6);
+
+    selectView("amount");
+
+    await waitFor(() => {
+      expect(days()).toEqual([]);
+    });
+    expect(listedTitles()).toHaveLength(9);
   });
 });
 

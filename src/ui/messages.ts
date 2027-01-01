@@ -94,11 +94,14 @@ const en = {
     search: "Search",
     searchExample: "payee, narration or tag",
     clear: "Clear filters",
-    /** グループ化のプルダウン。読み上げのための名前と、選べるまとめ方。 */
-    groupBy: "Group by…",
-    /** グループ化しないときの選択肢。記号だけで、選んでいないことを表す。 */
-    groupNone: "-",
-    groupDay: "Day",
+    /** 表示形式のプルダウン。読み上げのための名前と、選べる4つの表示。 */
+    view: "View",
+    views: {
+      amount: "Amount first",
+      amountCompact: "Amount first (compact)",
+      description: "Description first",
+      descriptionByDay: "Description first (by day)",
+    },
     count: (shown: number, total: number) => `${shown} of ${total} entries`,
     empty: "No entries match these filters.",
     postings: (count: number) =>
@@ -654,9 +657,13 @@ const ja: Messages = {
     search: "検索",
     searchExample: "取引先・摘要・タグ",
     clear: "フィルタをクリア",
-    groupBy: "グループ化…",
-    groupNone: "-",
-    groupDay: "日付",
+    view: "表示",
+    views: {
+      amount: "金額優先",
+      amountCompact: "金額優先（日付省略）",
+      description: "摘要優先",
+      descriptionByDay: "摘要優先（日別）",
+    },
     count: (shown, total) => `${shown}/${total}件`,
     empty: "該当する仕訳がありません。",
     postings: (count) => `明細${count}件`,

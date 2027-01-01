@@ -16,6 +16,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import { useComposingText } from "../ui/composingText";
 import type { Messages } from "../ui/messages";
 import { useMessages } from "../ui/useMessages";
+import { useNarrowScreen } from "../ui/useNarrowScreen";
 import { useRememberedParams } from "../ui/useRememberedParams";
 import type { AmountValue, PostingJson } from "../ledger/rustledger";
 import { groupDigits } from "./amounts";
@@ -66,11 +67,28 @@ const FILTER_KEYS = ["account", "from", "to", "q"] as const;
 let addingForm = false;
 
 /**
- * 並べ方。いまは日付でまとめるかどうかだけ。種別のトグルと同じく、「条件を消す」
- * を押しても残す。
+ * 表示形式。種別のトグルと同じく、「条件を消す」を押しても残す。
+ *
+ * - `amount`: 日付｜金額｜摘要
+ * - `amount-compact`: 同上（同日の2件目以降は日付省略）
+ * - `description`: 日付｜摘要｜金額（最大幅40rem）
+ * - `description-by-day`: 日付帯＋日計、子行インデント（最大幅40rem）
  */
-const GROUPINGS = ["day"] as const;
-type Grouping = (typeof GROUPINGS)[number];
+const VIEWS = [
+  "amount",
+  "amount-compact",
+  "description",
+  "description-by-day",
+] as const;
+type JournalView = (typeof VIEWS)[number];
+
+const VIEW_LABEL_KEY: Record<JournalView, keyof Messages["journal"]["views"]> =
+  {
+    amount: "amount",
+    "amount-compact": "amountCompact",
+    description: "description",
+    "description-by-day": "descriptionByDay",
+  };
 
 export function JournalPage() {
   const { state } = useLedger();
@@ -93,10 +111,23 @@ export function JournalPage() {
     [effective],
   );
   const [adding, setAdding] = useState(addingForm);
-  const grouping = useMemo<Grouping | undefined>(
-    () => GROUPINGS.find((each) => each === effective.get("group")),
-    [effective],
-  );
+  const narrow = useNarrowScreen();
+  const viewParam = effective.get("view");
+  const legacyGroupParam = effective.get("group");
+  const view = useMemo<JournalView>(() => {
+    const explicit = VIEWS.find((each) => each === viewParam);
+    if (explicit !== undefined) return explicit;
+    // 旧 URL (`?group=day` / `?group=none`) との互換を保つ
+    if (legacyGroupParam === "day") return "description-by-day";
+    if (legacyGroupParam === "none") return "amount";
+    return narrow ? "description-by-day" : "amount";
+  }, [viewParam, legacyGroupParam, narrow]);
+  const grouped = view === "description-by-day";
+  const compactDates = view === "amount-compact";
+  const layoutStyle =
+    view === "description" || view === "description-by-day"
+      ? "description"
+      : "amount";
   const entries = useMemo(
     () =>
       toJournalEntries(
@@ -161,7 +192,7 @@ export function JournalPage() {
         ? dateText(until)
         : until;
 
-  const row = (entry: JournalEntry) => (
+  const row = (entry: JournalEntry, hideDate = false) => (
     <EntryRow
       key={entry.id}
       entry={entry}
@@ -170,14 +201,15 @@ export function JournalPage() {
       separator={options.thousandsSeparator}
       m={m}
       account={criteria.account}
-      // まとめたときは日付の桁が空くので、台帳への入口は種別の桁に移る
-      grouped={grouping === "day"}
+      // まとめたときは日付が見出し側へ出るので、行の日付列を省く
+      grouped={grouped}
+      hideDate={hideDate}
       onOpen={setOpened}
     />
   );
 
   return (
-    <>
+    <div className="journal-page" data-layout={layoutStyle}>
       <FilterBar
         m={m}
         criteria={criteria}
@@ -205,10 +237,16 @@ export function JournalPage() {
           <span className="count-text">
             {m.journal.count(shown.length, entries.length)}
           </span>
-          <GroupSelect
+          <ViewSelect
             m={m}
-            grouping={grouping}
-            onChange={(value) => update("group", value)}
+            view={view}
+            onChange={(value) => {
+              const next = new URLSearchParams(effective);
+              next.set("view", value);
+              next.delete("group");
+              next.delete("layout");
+              remember(next);
+            }}
           />
           <button
             type="button"
@@ -229,18 +267,20 @@ export function JournalPage() {
       ) : (
         <div
           className="journal-table"
+          data-layout={layoutStyle}
+          data-grouped={grouped ? "true" : undefined}
           style={{ "--date-columns": dateColumns } as CSSProperties}
         >
-          {/* 桁の名前。行と同じ CSS Grid に乗せて幅を完全に揃える */}
+          {/* 桁の名前。表示案ごとに CSS Grid で列順を切り替える */}
           <div className="row journal-columns">
             <span className="cell-date">{m.journal.columns.date}</span>
-            <span className="cell-main">{m.journal.columns.description}</span>
             <span className="cell-number">{m.journal.columns.amount}</span>
             <span className="cell-currency" />
+            <span className="cell-main">{m.journal.columns.description}</span>
             <span className="cell-actions" />
           </div>
           <ol className="journal">
-            {grouping === "day"
+            {grouped
               ? groupByDay(shown).map((day) => (
                   <DayGroup
                     key={day.date}
@@ -248,10 +288,17 @@ export function JournalPage() {
                     date={dateText(day.date)}
                     separator={options.thousandsSeparator}
                   >
-                    {day.entries.map(row)}
+                    {day.entries.map((entry) => row(entry))}
                   </DayGroup>
                 ))
-              : shown.map(row)}
+              : shown.map((entry, index) =>
+                  row(
+                    entry,
+                    compactDates &&
+                      index > 0 &&
+                      shown[index - 1].date === entry.date,
+                  ),
+                )}
           </ol>
         </div>
       )}
@@ -265,7 +312,7 @@ export function JournalPage() {
           onClose={() => setOpened(undefined)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -431,38 +478,28 @@ function KindToggles({
   );
 }
 
-/**
- * グループ化のプルダウン。件数と同じ行の右端に置く。
- *
- * 閉じているときは、何もしていなければ「グループ化…」、選んでいればその名前
- * (「日付」) が出る。一覧に並ぶのは「-」と「日付」。
- *
- * そのために、値が同じ選択肢を二つ置いている。前の一つは `hidden` なので一覧に
- * は出ないが、値が空のときに選ばれるのはこちらなので、閉じているときはこの字が
- * 出る。外に見出しは置かず、読み上げのための名前だけを付ける。
- */
-function GroupSelect({
+/** 表示形式のプルダウン。件数と同じ行の右端に置く。 */
+function ViewSelect({
   m,
-  grouping,
+  view,
   onChange,
 }: {
   m: Messages;
-  grouping?: Grouping;
-  onChange(value: string): void;
+  view: JournalView;
+  onChange(value: JournalView): void;
 }) {
   return (
     <select
-      // 何も選んでいないときの「グループ化…」は薄く出す
-      className={grouping === undefined ? "group-by group-by-off" : "group-by"}
-      aria-label={m.journal.groupBy}
-      value={grouping ?? ""}
-      onChange={(event) => onChange(event.target.value)}
+      className="group-by"
+      aria-label={m.journal.view}
+      value={view}
+      onChange={(event) => onChange(event.target.value as JournalView)}
     >
-      <option value="" hidden>
-        {m.journal.groupBy}
-      </option>
-      <option value="">{m.journal.groupNone}</option>
-      <option value="day">{m.journal.groupDay}</option>
+      {VIEWS.map((each) => (
+        <option key={each} value={each}>
+          {m.journal.views[VIEW_LABEL_KEY[each]]}
+        </option>
+      ))}
     </select>
   );
 }
@@ -499,11 +536,11 @@ function DayGroup({
         <time className="cell-date" dateTime={day.date}>
           {date}
         </time>
+        <Units units={day.total} separator={separator} />
         <span className="cell-main">
           {/* 畳んでいるあいだの印。中身が続いていることだけを示す */}
           {!expanded && <span className="day-more">…</span>}
         </span>
-        <Units units={day.total} separator={separator} />
         <span className="cell-actions">
           <span className="row-expand-slot">
             <ChevronRight
@@ -527,6 +564,7 @@ function EntryRow({
   m,
   account,
   grouped,
+  hideDate = false,
   onOpen,
 }: {
   entry: JournalEntry;
@@ -540,11 +578,15 @@ function EntryRow({
   account?: string;
   /** 日付でまとめた中の行か。日付は見出しに出ているので、桁を空ける。 */
   grouped: boolean;
+  /** 前の行と同じ日付なので日付表示を省略するか（金額優先・日付省略時）。 */
+  hideDate?: boolean;
   /** 台帳への入口を押したとき。どこに書いてあるか分かる行だけ渡ってくる。 */
   onOpen(entry: JournalEntry): void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
+  const isBalance = entry.directive.type === "balance";
+  const rowUnits = isBalance ? [] : entry.units;
   // 確定済み取引 (*) は無印とし、要確認 (!)・予測 (#) など例外フラグだけ強調表示する
   const showFlagBadge =
     entry.kind === undefined && entry.flag !== "" && entry.flag !== "*";
@@ -559,13 +601,25 @@ function EntryRow({
     <>
       {!grouped && (
         <time className="cell-date" dateTime={entry.date}>
-          {date}
+          {hideDate ? "" : date}
         </time>
       )}
+      <Units units={rowUnits} separator={separator} />
       <span className="cell-main">
         {showFlagBadge && <span className={flagBadgeClass}>{entry.flag}</span>}
         {entry.kind && <span className="kind-badge">{entry.kind}</span>}
         <Title entry={entry} />
+        {isBalance && entry.units.length > 0 && (
+          <span className="balance-amount">
+            {"= "}
+            {entry.units
+              .map(
+                (amount) =>
+                  `${groupDigits(amount.number, separator)} ${amount.currency}`,
+              )
+              .join(", ")}
+          </span>
+        )}
         {/* 予算枠は期間を持つ。終わりはタグと同じ並びで、摘要の右に出す */}
         {until !== undefined && (
           <span className="until">{m.journal.until(until)}</span>
@@ -589,17 +643,19 @@ function EntryRow({
           </span>
         )}
       </span>
-      <Units units={entry.units} separator={separator} />
     </>
   );
 
   // 種別ごとに地色や金額表記を変えられるよう、行に種別を持たせる
   const rowClass = `row row-${entry.directive.type}`;
 
+  const emptyUnits = rowUnits.length === 0 ? "true" : undefined;
+
   const bodyNode = expandable ? (
     <button
       type="button"
       className="row-body"
+      data-empty-units={emptyUnits}
       aria-expanded={expanded}
       title={m.journal.postings(entry.postings.length)}
       onClick={() => setExpanded((open) => !open)}
@@ -607,7 +663,9 @@ function EntryRow({
       {bodyContent}
     </button>
   ) : (
-    <div className="row-body">{bodyContent}</div>
+    <div className="row-body" data-empty-units={emptyUnits}>
+      {bodyContent}
+    </div>
   );
 
   const editButton = entry.location !== undefined && (
@@ -645,7 +703,11 @@ function EntryRow({
   );
 
   return (
-    <li className="entry" data-kind={entry.kind ?? entry.flag}>
+    <li
+      className="entry"
+      data-kind={entry.kind ?? entry.flag}
+      data-same-date={hideDate ? "true" : undefined}
+    >
       {/*
         行のクリックは明細の展開・格納に統一 (明細がない行は何も起きない)。
         取引行のソース編集アイコンは展開後の明細パネル右下に、明細がない行
@@ -733,15 +795,15 @@ function PostingRow({
     >
       {/* 親の行と同じ CSS Grid に揃え、金額の縦位置を一致させる */}
       {!grouped && <span className="cell-date" />}
+      <Units
+        units={posting.units ? [posting.units] : []}
+        separator={separator}
+      />
       <span className="cell-main account">
         {posting.flag && <span className="posting-flag">{posting.flag}</span>}
         <span className="posting-account">{posting.account}</span>
         {cost !== "" && <span className="posting-cost">{cost}</span>}
       </span>
-      <Units
-        units={posting.units ? [posting.units] : []}
-        separator={separator}
-      />
       <span className="cell-actions" />
     </li>
   );
