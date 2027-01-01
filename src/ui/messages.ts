@@ -46,6 +46,15 @@ const en = {
     cancel: "Cancel",
     discard: "Discard",
   },
+  /** アプリの新しい版の知らせ。 */
+  update: {
+    available: "A new version is available.",
+    /** 更新はリロードを伴うので、未保存の入力があるあいだは押せない。 */
+    blocked: "Save or discard your input to update.",
+    apply: "Update",
+    applying: "Updating…",
+    dismiss: "Close notification",
+  },
   ledgers: {
     /** 見出しを押すと、この端末にある台帳が並ぶ。 */
     switch: "Switch ledger",
@@ -607,6 +616,13 @@ const ja: Messages = {
   confirm: {
     cancel: "キャンセル",
     discard: "破棄",
+  },
+  update: {
+    available: "新しいバージョンを利用できます。",
+    blocked: "入力中の内容を保存または破棄すると更新できます。",
+    apply: "更新",
+    applying: "更新中…",
+    dismiss: "通知を閉じる",
   },
   ledgers: {
     switch: "台帳を切り替える",

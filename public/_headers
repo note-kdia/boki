@@ -8,6 +8,12 @@
 /index.html
   Cache-Control: no-cache
 
+# 更新に気付けるよう、Service Worker と manifest も毎回確かめる。
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+
 # 台帳は端末から出ないので、外に繋がる口は開けない。
 /*
   X-Content-Type-Options: nosniff

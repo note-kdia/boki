@@ -20,8 +20,11 @@
   "include": ["src", "worker"],
   // node の API に触るもの (fixture をバイト列で読むテストと setup) は
   // ブラウザ側の型付けから外す。前者は tsconfig.test.json、後者は
-  // tsconfig.node.json の側で見る。
+  // tsconfig.node.json の側で見る。Service Worker の入口は tsconfig.sw.json、
+  // ビルド時だけ動く一覧作りは tsconfig.node.json。
   "exclude": [
+    "src/pwa/sw.ts",
+    "src/pwa/precache.ts",
     "src/test/setupRustledger.ts",
     "src/**/*.node.test.ts",
     "src/**/*.node.test.tsx"

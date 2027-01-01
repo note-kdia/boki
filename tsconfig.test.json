@@ -4,6 +4,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    // テストから読む src/pwa/precache.ts が、拡張子付きで import している
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "types": ["node", "vite/client"],
     "strict": true,

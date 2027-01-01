@@ -24,6 +24,7 @@
   --warn-text: #8e6a00;
   --error: #da1e28;
   --danger-hover: #b81921;
+  --info: #0043ce;
   /* 種別トグル・モード切替の強調色 (Carbon Content Switcher / High-Contrast 準拠) */
   --toggle-on: #393939;
   --toggle-on-hover: #4c4c4c;
@@ -96,6 +97,7 @@
     --warn-text: #f1c21b;
     --error: #fa4d56;
     --danger-hover: #da1e28;
+    --info: #4589ff;
     --toggle-on: #f4f4f4;
     --toggle-on-hover: #e0e0e0;
     --on-toggle: #161616;
@@ -399,6 +401,60 @@ button.danger-solid {
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;
+}
+
+/* 新しい版の知らせ (Carbon inline notification の info)。文が折り返しても、
+   ボタンは右端に揃える */
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--info);
+  background: var(--layer-01);
+}
+
+.update-bar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.update-bar button {
+  flex-shrink: 0;
+}
+
+.update-icon {
+  flex-shrink: 0;
+  color: var(--info);
+}
+
+.update-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .update-dismiss:hover {
+    background: var(--layer-hover);
+  }
+}
+
+@media (max-width: 48rem) {
+  /* 指で押す画面では、押せる範囲を広げる */
+  .update-bar button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 
 /* 簡易の記入だけは、頭の行が上のバーに接する (頭の余白はその行が持つ) */

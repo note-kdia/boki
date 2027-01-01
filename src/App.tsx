@@ -43,6 +43,7 @@ import { GitPage } from "./git/GitPage";
 import { SyncBar } from "./git/SyncBar";
 import { JournalPage } from "./journal/JournalPage";
 import { OptionsPage } from "./options/OptionsPage";
+import { UpdateBar } from "./pwa/UpdateBar";
 
 /**
  * 画面の骨格。台帳の題名と誤りの件数を常に出し、画面を切り替える。
@@ -293,6 +294,7 @@ export function App() {
         </button>
       </nav>
       <main>
+        <UpdateBar />
         {pageTitle !== undefined && (
           <header className="page-header">
             <h2>{pageTitle}</h2>
