@@ -1411,6 +1411,48 @@ button.row-body::after {
   padding-left: 0.75rem;
 }
 
+/* 詳細を閉じている仕訳行は1行に収め、あふれる摘要は … で省略する。展開時は折り返して全表示する */
+.journal-table .entry > .row:not([data-expanded="true"]) .row-body > .cell-main {
+  flex-wrap: nowrap;
+  align-items: center;
+  align-self: center;
+  overflow: hidden;
+}
+
+.journal-table
+  .entry
+  > .row:not([data-expanded="true"])
+  .row-body
+  > .cell-main
+  > .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journal-table
+  .entry
+  > .row:not([data-expanded="true"])
+  .row-body
+  > .cell-main
+  > .tag,
+.journal-table
+  .entry
+  > .row:not([data-expanded="true"])
+  .row-body
+  > .cell-main
+  > .link,
+.journal-table
+  .entry
+  > .row:not([data-expanded="true"])
+  .row-body
+  > .cell-main
+  > .until {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .cell-number {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2110,7 +2152,12 @@ button.row-body::after {
   }
 
   .journal-table[data-layout="description"] .row.day-head {
-    grid-template-columns: auto minmax(0, 1fr) auto auto var(--col-actions);
+    grid-template-columns:
+      auto
+      minmax(0, 1fr)
+      auto
+      var(--col-currency)
+      var(--col-actions);
     column-gap: 0.35rem;
   }
 
@@ -2123,14 +2170,14 @@ button.row-body::after {
   }
 
   .journal-table[data-layout="description"] .row-inset {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) var(--col-actions);
     column-gap: 0.35rem;
     padding-left: 0.65rem;
   }
 
   .journal-table[data-layout="description"] .row-inset .row-body {
     grid-column: 1;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto var(--col-currency);
     column-gap: 0.35rem;
   }
 
@@ -2153,7 +2200,7 @@ button.row-body::after {
 
   .journal-table[data-layout="description"] .row.posting,
   .journal-table[data-layout="description"] .row.posting[data-grouped="true"] {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(var(--col-currency), auto);
     column-gap: 0.35rem;
     padding: 0.2rem calc(0.25rem + var(--col-actions) + 0.35rem) 0.2rem 0.65rem;
   }
