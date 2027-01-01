@@ -4866,7 +4866,11 @@ button.row-body::after {
     overflow: hidden;
   }
 
-  .simple-entry[data-step="amount"] .step-head,
+  .simple-entry[data-step="amount"] .step-head {
+    position: static;
+    flex: none;
+  }
+
   .simple-entry[data-step="amount"] .entry-kind {
     flex: none;
   }
@@ -4912,13 +4916,19 @@ button.row-body::after {
     min-height: 2.75rem;
   }
 
-  /* 長い式は折り返す。二行を超えたら中でスクロールし、テンキーを押し出さない */
-  .simple-amount .number {
-    max-height: 2.2em;
+  /* 長い式は折り返す。通常1〜2行でスクロールバーが出ないよう高さを確保し、超過時だけ中でスクロールする */
+  .simple-panel > .simple-amount .number {
+    max-height: 2.8em;
     overflow-y: auto;
+    scrollbar-width: none;
     font-size: clamp(2rem, 6dvh, 2.75rem);
     font-weight: 400;
+    line-height: 1.25;
     overflow-wrap: anywhere;
+  }
+
+  .simple-panel > .simple-amount .number::-webkit-scrollbar {
+    display: none;
   }
 
   /* 見た目の丸は変えず、押せる範囲だけ 44px に広げる */
@@ -4988,6 +4998,8 @@ button.row-body::after {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
   }
 
   .simple-summary .simple-amount {
@@ -5005,7 +5017,10 @@ button.row-body::after {
 
   .simple-summary .simple-amount .number {
     font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.25;
     text-align: left;
+    white-space: nowrap;
   }
 
   /* 日付は値だけで分かるので、見出しは読み上げにだけ残す */
