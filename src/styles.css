@@ -4868,7 +4868,7 @@ button.row-body::after {
     flex-direction: column;
     height: calc(100dvh - var(--top-height));
     min-height: 0;
-    padding-bottom: calc(clamp(1.75rem, 5dvh, 3.25rem) + var(--safe-area-bottom));
+    padding-bottom: calc(clamp(1.25rem, 3.5dvh, 2.25rem) + var(--safe-area-bottom));
     overflow: hidden;
   }
 
@@ -4909,8 +4909,9 @@ button.row-body::after {
   }
 
   .simple-panel > .simple-amount {
-    flex: 0 0 auto;
-    padding-block: clamp(0.6rem, 2.2dvh, 1.35rem);
+    flex: 1 0 auto;
+    min-height: clamp(5rem, 16dvh, 8.5rem);
+    padding-block: clamp(1rem, 3.5dvh, 2rem);
   }
 
   .simple-amount {
@@ -4955,9 +4956,9 @@ button.row-body::after {
   }
 
   .simple-entry[data-step="amount"] .keypad {
-    flex: 1 1 auto;
+    flex: 3 1 auto;
     grid-template-rows: repeat(4, minmax(2.75rem, 1fr));
-    max-height: 28rem;
+    max-height: 24rem;
     margin-top: clamp(0.35rem, 1.2dvh, 0.75rem);
   }
 
