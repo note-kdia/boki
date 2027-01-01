@@ -189,7 +189,7 @@ pre,
  */
 @media (max-width: 48rem) {
   :root {
-    --text-xs: 0.8125rem;
+    --text-xs: 0.875rem;
     --text-sm: 0.9375rem;
     --text-base: 1rem;
     --text-md: 1.125rem;
@@ -4752,6 +4752,7 @@ button.row-body::after {
   .where,
   .badge,
   .entry-flag,
+  .entry-form label,
   .entry-postings th,
   .entry-labels .hint,
   .link-button,
@@ -4764,19 +4765,19 @@ button.row-body::after {
   .import-rule fieldset label,
   .budget-period,
   .budget-amounts,
-  .budget-unit:not([data-unit="month"]) .budget-amounts,
-  .simple-fields label,
-  .simple-choice,
-  .account-picker h3 {
+  .budget-unit:not([data-unit="month"]) .budget-amounts {
     font-size: var(--text-xs);
   }
 
   .duplicates h2,
   .editor-bar h2,
   .simple-amount .suggest input,
+  .simple-fields label,
+  .simple-choice,
   .simple-choice .value,
   .simple-fields input,
   .simple-fields .suggest input,
+  .simple-quick-chips button,
   .simple-next,
   .keypad-actions .simple-next {
     font-size: var(--text-base);
@@ -4786,14 +4787,14 @@ button.row-body::after {
   .journal-table {
     --col-date: max(calc(var(--date-columns, 10) * 0.64rem), 3.75rem);
     --col-number: 5.55rem;
-    --col-currency: 2.25rem;
+    --col-currency: 2.45rem;
   }
 
   /* ---------- 貸借対照表・損益計算書 ---------- */
   .statement,
   .statement-net {
     --col-number: 7.4rem;
-    --col-currency: 2.25rem;
+    --col-currency: 2.45rem;
   }
 
   .statement .row {
@@ -4837,12 +4838,17 @@ button.row-body::after {
     min-height: 2.75rem;
     padding-inline: 0.5rem;
     color: var(--fg);
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
   }
 
   .account-picker {
     /* 一行の高さ (16px の字と上下の余白と罫線)。親の行を固定する位置に使う */
     --picker-row: calc(2.8rem + 1px);
+  }
+
+  .account-picker h3 {
+    color: var(--fg);
+    font-size: var(--text-sm);
   }
 
   /*
@@ -4914,6 +4920,8 @@ button.row-body::after {
   .simple-panel > .simple-amount .currency {
     min-width: 2.75rem;
     min-height: 2.75rem;
+    color: var(--fg);
+    font-size: var(--text-sm);
   }
 
   /* 長い式は折り返す。通常1〜2行でスクロールバーが出ないよう高さを確保し、超過時だけ中でスクロールする */
@@ -4988,6 +4996,7 @@ button.row-body::after {
   }
 
   .simple-fields {
+    --simple-label: 5rem;
     flex: 1;
     gap: clamp(0.5rem, 1.4dvh, 0.75rem);
     padding-bottom: 0.5rem;
@@ -5013,6 +5022,8 @@ button.row-body::after {
     padding: 0;
     border: 0;
     background: none;
+    color: var(--fg);
+    font-size: var(--text-sm);
   }
 
   .simple-summary .simple-amount .number {
@@ -5041,10 +5052,15 @@ button.row-body::after {
   .simple-field > label,
   .simple-choice {
     display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-template-columns: var(--simple-label) minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem;
     color: var(--fg);
+  }
+
+  /* 候補チップの左端を入力欄・プルダウンの左端に揃える */
+  .simple-field .simple-quick-chips {
+    padding-left: calc(var(--simple-label) + 0.5rem);
   }
 
   .simple-choice .value,
