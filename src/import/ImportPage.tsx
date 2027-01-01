@@ -9,6 +9,7 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Messages } from "../ui/messages";
+import { useUnsavedChanges } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { convertRows, normalize, ruleApplies, type ImportedRow } from "./convert";
 import {
@@ -654,6 +655,7 @@ function RuleForm({
     when: conditions,
     then: { ...(account === "" ? {} : { account }), payee, narration },
   };
+  useUnsavedChanges(rule);
 
   const change = (index: number, next: RuleCondition) =>
     setConditions((current) =>
@@ -1028,6 +1030,17 @@ function ProfileForm({
   );
   const [accounts, setAccounts] = useState<AccountMapping[]>(profile?.accounts ?? []);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  useUnsavedChanges({
+    name,
+    account,
+    encoding,
+    skip,
+    skipAfterHeader,
+    currency,
+    file,
+    roles,
+    accounts,
+  });
 
   // 見本は、いま選んでいる文字コードで開き直す
   const table = useMemo(

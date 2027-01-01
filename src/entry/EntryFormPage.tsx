@@ -87,6 +87,7 @@ export function EntryFormPage() {
         duplicate,
         // 簡易から戻ってきた分が新しい。取り込みの一行はその元になっている
         draft: carried ?? fromImport,
+        typed: carried !== undefined,
         file: carriedFile(location.state),
       }}
       onSimple={(state) => {

@@ -16,6 +16,7 @@ import { useBokiOptions } from "../ledger/useBokiOptions";
 import type { FileMap } from "../ledger/rustledger";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Messages } from "../ui/messages";
+import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { beancountEditor, toDiagnostics } from "./beancountEditor";
 
@@ -73,12 +74,7 @@ function EditorPane({
   const paths = Object.keys(files).sort();
 
   // 書きかけのまま閉じられそうなときは引き止める
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  useUnsavedWork(unsaved);
 
   const moveTo = (next: string) => {
     const nextParams = new URLSearchParams();

@@ -15,7 +15,7 @@ import { settledSync, sync, type SyncOutcome } from "./sync";
  * 出す。リモートの登録は git の画面で行う。
  *
  * 台帳を開いたときに一度、このボタンが自動で同期する。登録済みのリモートがある
- * ときだけで、押したときと同じ知らせが出る。
+ * ときだけで、押したときと同じ知らせが出る。オフラインで開いたときは行わない。
  *
  * そのあとは、送っていないコミットがあれば、保存が止まってしばらくしたら自動で
  * 送る (`autoPush.ts`)。オフラインのあいだは待ち、オンラインに戻ったときに送る。
@@ -90,8 +90,9 @@ export function SyncBar() {
     if (started.current || !ready) return;
     started.current = true;
     // 効果の中から直に state を触らず、描き終えてから始める。開いた瞬間に
-    // 「同期しています」を出したいわけではなく、押したときと同じ道を通せばよい
-    if (linked) void Promise.resolve().then(run);
+    // 「同期しています」を出したいわけではなく、押したときと同じ道を通せばよい。
+    // オフラインで開いたときは必ず失敗するので、始めない
+    if (linked && navigator.onLine) void Promise.resolve().then(run);
     // run は毎回作り直されるが、走らせるのは一度きりなので追わない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, linked]);

@@ -9,6 +9,7 @@ import { beancountEditor, toDiagnostics } from "../editor/beancountEditor";
 import { useLedger } from "../ledger/ledgerContext";
 import type { DirectiveJson, SourceLocationJson } from "../ledger/rustledger";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { readBlock, removeBlock, replaceBlock } from "./entryText";
 
@@ -62,6 +63,7 @@ export function EntryDialog({
   const [confirming, setConfirming] = useState<"remove" | "discard" | undefined>(
     undefined,
   );
+  useUnsavedWork(unsaved || saving);
 
   /** 窓で書いているブロックを、ファイル全文の形に戻す。 */
   const draftOf = useCallback(

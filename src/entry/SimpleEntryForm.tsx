@@ -11,6 +11,7 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
+import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { rootBranches, under, type AccountBranch } from "./accountGroups";
 import { addEntry, type AddEntryResult } from "./addEntry";
@@ -92,6 +93,21 @@ function neighbour(kind: SimpleKind, key: string): SimpleKind | undefined {
 
 function today(): string {
   return new Date().toLocaleDateString("sv-SE");
+}
+
+/**
+ * 利用者が打つ・選ぶ欄の中身を、突き合わせられる形にする。初めから値の入っている
+ * 種別・向き・日付は、選び直しても失うものが無いので含めない。
+ */
+function typedContent(form: SimpleState): string {
+  return JSON.stringify([
+    form.amount,
+    form.currency,
+    form.account,
+    form.funding,
+    form.payee,
+    form.narration,
+  ]);
 }
 
 /** 金額を持つ側の科目 (支出なら費用、収入なら収入、残高なら口座そのもの)。 */
@@ -177,6 +193,12 @@ function LoadedSimpleForm({
   const [result, setResult] = useState<
     (AddEntryResult & { file: string }) | undefined
   >(undefined);
+  // 失っても困らない中身。詳細から打ちかけを持ってきたときも空と比べるので、
+  // 持ってきた分は未保存の入力になる
+  const [settled, setSettled] = useState(() =>
+    typedContent(emptySimple(today(), currency)),
+  );
+  useUnsavedWork(saving || typedContent(form) !== settled);
 
   const target = chooseTarget(candidates, {
     chosen: readLocal(TARGET_KEY),
@@ -230,12 +252,10 @@ function LoadedSimpleForm({
       }
 
       // 次の一件へ。日付と向きと出金元は残す (同じ日に同じ財布から続く)
-      setForm((current) => ({
-        ...current,
-        amount: "",
-        account: "",
-        payee: "",
-      }));
+      const cleared = { amount: "", account: "", payee: "" };
+      setForm((current) => ({ ...current, ...cleared }));
+      // 残した出金元などは、いま保存した記入と同じもの
+      setSettled(typedContent({ ...form, ...cleared }));
       // 書き終えた段へ「戻る」で戻らないよう、履歴は置き換える
       onStep("amount", { replace: true });
     } finally {

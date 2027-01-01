@@ -10,6 +10,7 @@ import type { DirectiveJson, PostingJson } from "../ledger/rustledger";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
+import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import {
@@ -53,6 +54,11 @@ export type EntrySeed = {
   draft?: TransactionDraft | BalanceDraft;
   /** 書き込み先。取り込みのプロファイルが決めていれば、それを選んだ状態で始める。 */
   file?: string;
+  /**
+   * 渡した `draft` が、簡易で打ちかけたものか。複製や取り込みの一行は履歴に残って
+   * いて開き直せるが、打ちかけはここにしか無いので、未保存の入力として扱う。
+   */
+  typed?: boolean;
 };
 
 /** 書けたときに渡すもの。取り消すのに要る、書く前と後の本文。 */
@@ -179,6 +185,31 @@ function initialForm(currency: string): FormState {
     amount: "",
     currency,
   };
+}
+
+/**
+ * 利用者が打つ欄の中身を、突き合わせられる形にする。
+ *
+ * 種別・日付・記号は初めから値が入っていて、選び直しても失うものが無いので
+ * 含めない。末尾の空の明細は、行の数だけの違いを入力と数えないように除く。
+ */
+function typedContent(form: FormState): string {
+  return JSON.stringify([
+    form.payee,
+    form.narration,
+    form.tags,
+    form.links,
+    withoutTrailingBlanks(form.postings).map(({ account, amount, currency }) => [
+      account,
+      amount,
+      currency,
+    ]),
+    form.account,
+    form.source,
+    form.currencies,
+    form.amount,
+    form.currency,
+  ]);
 }
 
 /**
@@ -438,6 +469,14 @@ function LoadedEntryForm({
   const [saved, setSaved] = useState<FormState | undefined>(undefined);
   // 簡易に戻ると落ちるものがあるとき、確かめてから渡す状態
   const [switching, setSwitching] = useState<SimpleState | undefined>(undefined);
+  // 失っても困らない中身 (開いたときの初期値か、保存したもの)。ここから
+  // 変わっていれば、未保存の入力がある
+  const [settled, setSettled] = useState(() =>
+    typedContent(
+      seed?.typed ? initialForm(suggestions.currencies[0] ?? "") : form,
+    ),
+  );
+  useUnsavedWork(saving || typedContent(form) !== settled);
 
   const target = chooseTarget(candidates, {
     chosen,
@@ -549,6 +588,8 @@ function LoadedEntryForm({
     try {
       await save(undo.file, undo.before);
       setForm(undo.form);
+      // 台帳から消えたので、欄に戻した中身はまた未保存になる
+      setSettled(typedContent(initialForm(suggestions.currencies[0] ?? "")));
       setResult(undefined);
       setSaved(undefined);
       setTouched([]);
@@ -599,15 +640,18 @@ function LoadedEntryForm({
         setSaved(form);
         if (keep) {
           // 打ったものはそのまま残す。直すのは日付か、金額のような一部だけ
+          setSettled(typedContent(form));
           focusDate();
         } else {
           // 続けて記入できるよう、日付と種別は残す
+          const empty = initialForm(suggestions.currencies[0] ?? "");
           setForm((current) => ({
-            ...initialForm(suggestions.currencies[0] ?? ""),
+            ...empty,
             kind: current.kind,
             date: current.date,
             flag: current.flag,
           }));
+          setSettled(typedContent(empty));
           setTouched([]);
           setAttempted(false);
           // 続けて記入できるよう、次に打つ欄に移っておく
