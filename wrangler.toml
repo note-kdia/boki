@@ -4,8 +4,10 @@ name = "boki"
 main = "worker/index.ts"
 compatibility_date = "2026-10-18"
 
-# 端末の中の台帳はドメインごとに分かれるので、開く URL を一つにする。
+# 端末の中の台帳はドメインごとに分かれるので、本番 URL は一つにする。
+# 非本番ブランチの Preview URL だけ有効にする。
 workers_dev = false
+preview_urls = true
 routes = [{ pattern = "boki.note-kdia.cc", custom_domain = true }]
 
 [assets]
@@ -14,3 +16,6 @@ directory = "./dist"
 not_found_handling = "single-page-application"
 # 中継とログインの URL は、SPA の index.html を返さずに Worker へ渡す。
 run_worker_first = ["/git-proxy/*", "/github/token"]
+
+# 非本番ブランチの `npx wrangler preview` 用ブロック。
+[previews]
