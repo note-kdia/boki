@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useState,
   type CSSProperties,
@@ -11,6 +12,7 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
+import { useSoftKeyboardVisible } from "../ui/softKeyboard";
 import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { rootBranches, under, type AccountBranch } from "./accountGroups";
@@ -32,8 +34,14 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
-import { readRecent, recentIn, rememberAccount } from "./recentAccounts";
-import { collectSuggestions } from "./suggestions";
+import {
+  quickAccounts,
+  readRecent,
+  recentIn,
+  rememberAccount,
+  shortName,
+} from "./recentAccounts";
+import { collectSuggestions, recentPayees } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
 import { chooseTarget, TARGET_KEY } from "./target";
 
@@ -183,6 +191,10 @@ function LoadedSimpleForm({
       ),
     [snapshot, accountOrder, roots],
   );
+  const latelyPaid = useMemo(
+    () => recentPayees(snapshot.directives, today(), QUICK_PAYEES),
+    [snapshot],
+  );
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),
     [files, snapshot],
@@ -205,6 +217,16 @@ function LoadedSimpleForm({
     typedContent(emptySimple(today(), currency)),
   );
   useUnsavedWork(saving || typedContent(form) !== settled);
+
+  // キーボードが出たら、打っている欄を見える範囲の上へ送る。欄の下に開く
+  // サジェストまで、キーボードに隠れずに見えるようにする
+  const keyboardVisible = useSoftKeyboardVisible();
+  useEffect(() => {
+    if (!keyboardVisible) return;
+    document.activeElement
+      ?.closest(".simple-field")
+      ?.scrollIntoView({ block: "start" });
+  }, [keyboardVisible]);
 
   const target = chooseTarget(candidates, {
     chosen: readLocal(TARGET_KEY),
@@ -315,17 +337,8 @@ function LoadedSimpleForm({
             label={m.entry.close}
             title={m.nav.newEntry}
             onPress={onClose}
+            onDetailed={() => onDetailed(simpleDraft(settle()))}
           />
-
-          <div className="entry-modes">
-            <button
-              type="button"
-              className="mode-switch"
-              onClick={() => onDetailed(simpleDraft(settle()))}
-            >
-              {m.entry.simple.detailed}
-            </button>
-          </div>
 
           <div
             className="entry-kind"
@@ -464,83 +477,93 @@ function LoadedSimpleForm({
             title={m.nav.newEntry}
             // 同じところを往復しても履歴が積もらないようにする
             onPress={() => onStep("amount", { replace: true })}
+            onDetailed={() => onDetailed(simpleDraft(form))}
           />
 
-          <div className="entry-modes">
-            <button
-              type="button"
-              className="mode-switch"
-              onClick={() => onDetailed(simpleDraft(form))}
-            >
-              {m.entry.simple.detailed}
-            </button>
-          </div>
-
-          {/* 上から、打ってきたもの (額) と、この段で決めるものを一行ずつ */}
+          {/* 上から、打ってきたもの (額) と、この段で決めるもの */}
           <div className="simple-fields">
-            {/* 打ってきた額。金額の段と同じ見え方にする。ここでは表示だけで、
-                額を直すのは金額の段に戻ってから */}
-            <p className="simple-amount" aria-label={m.entry.amount}>
-              <span className="currency">{form.currency}</span>
-              <span className="number">
-                {showAmount(form.amount, options.thousandsSeparator)}
-              </span>
-            </p>
+            {/* 額は表示だけで、直すのは金額の段に戻ってから。日付は今日のままの
+                ことが多いので、狭い画面では額と一行に並べる */}
+            <div className="simple-summary">
+              <p className="simple-amount" aria-label={m.entry.amount}>
+                <span className="currency">{form.currency}</span>
+                <span className="number">
+                  {showAmount(form.amount, options.thousandsSeparator)}
+                </span>
+              </p>
 
-            <label>
-              {m.entry.date}
-              <input
-                type="date"
-                value={form.date}
-                onChange={(event) => update({ date: event.target.value })}
-              />
-            </label>
+              <label>
+                <span className="label">{m.entry.date}</span>
+                <input
+                  type="date"
+                  value={form.date}
+                  onChange={(event) => update({ date: event.target.value })}
+                />
+              </label>
+            </div>
 
-            {form.kind === "transaction" && (
-              <>
-                <label>
-                  {m.entry.payee}
-                  <SuggestInput
-                    options={suggestions.payees}
-                    value={form.payee}
-                    onChange={(payee) => update({ payee })}
-                    label={m.entry.payee}
-                    field="payee"
-                    // 支払先は空のままでよい。何も打っていないうちは候補を出さない
-                    suggestOnEmpty={false}
-                  />
-                </label>
-
-                <label>
-                  {m.entry.narration}
-                  <input
-                    value={form.narration}
-                    onChange={(event) =>
-                      update({ narration: event.target.value })
-                    }
-                  />
-                </label>
-              </>
-            )}
-
-            <ChoiceRow
+            {/* 押すだけで決まる必須の欄を上に、打つ欄 (空でもよい) を下に置く。
+                いつもの記入なら、キーボードを出さずに保存まで進める */}
+            <AccountField
               label={m.entry.account}
               value={form.account}
-              unset={m.entry.simple.unset}
+              options={under(suggestions.accounts, choices.account)}
+              recent={readRecent("account")}
+              onChoose={(account) => update({ account })}
               onOpen={() => onStep("account")}
             />
 
             {form.kind === "transaction" && (
-              <ChoiceRow
-                label={
-                  form.direction === "expense"
-                    ? m.entry.simple.from
-                    : m.entry.simple.into
-                }
-                value={form.funding}
-                unset={m.entry.simple.unset}
-                onOpen={() => onStep("funding")}
-              />
+              <>
+                <AccountField
+                  label={
+                    form.direction === "expense"
+                      ? m.entry.simple.from
+                      : m.entry.simple.into
+                  }
+                  value={form.funding}
+                  options={under(suggestions.accounts, choices.funding)}
+                  recent={readRecent("funding")}
+                  onChoose={(funding) => update({ funding })}
+                  onOpen={() => onStep("funding")}
+                />
+
+                <div className="simple-field">
+                  <label>
+                    <span className="label">{m.entry.payee}</span>
+                    <SuggestInput
+                      options={suggestions.payees}
+                      value={form.payee}
+                      onChange={(payee) => update({ payee })}
+                      label={m.entry.payee}
+                      field="payee"
+                      // 支払先は空のままでよい。何も打っていないうちは候補を出さない
+                      suggestOnEmpty={false}
+                    />
+                  </label>
+                  <QuickChips
+                    label={m.entry.payee}
+                    chips={latelyPaid.map((payee) => ({
+                      value: payee,
+                      name: payee,
+                    }))}
+                    value={form.payee}
+                    onChoose={(payee) => update({ payee })}
+                  />
+                </div>
+
+                <div className="simple-field">
+                  <label>
+                    <span className="label">{m.entry.narration}</span>
+                    <input
+                      value={form.narration}
+                      onChange={(event) =>
+                        update({ narration: event.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+              </>
             )}
           </div>
 
@@ -563,7 +586,8 @@ function LoadedSimpleForm({
 }
 
 /**
- * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。
+ * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。記入の段では
+ * 右端に、詳細のフォームへ移るボタンを置く。
  *
  * 上のバーの直下に固定する (sticky)。
  */
@@ -572,13 +596,18 @@ function StepHead({
   label,
   title,
   onPress,
+  onDetailed,
 }: {
   icon: ReactNode;
   /** 読み上げに出す、印の意味 (戻る・閉じる)。 */
   label: string;
   title: string;
   onPress(): void;
+  /** 詳細のフォームへ移る。渡さない段 (勘定科目の選択) ではボタンを出さない。 */
+  onDetailed?(): void;
 }) {
+  const m = useMessages();
+
   return (
     <div className="step-head">
       <button
@@ -590,6 +619,11 @@ function StepHead({
         {icon}
       </button>
       <h2>{title}</h2>
+      {onDetailed && (
+        <button type="button" className="mode-switch" onClick={onDetailed}>
+          {m.entry.simple.detailed}
+        </button>
+      )}
     </div>
   );
 }
@@ -629,6 +663,91 @@ function BackIcon() {
       <path d="M13 8H3" />
       <path d="M7 3.5 2.5 8 7 12.5" />
     </svg>
+  );
+}
+
+/** 欄の下に出しておく候補の数。多いと一画面に収まらない。 */
+const QUICK_ACCOUNTS = 6;
+const QUICK_PAYEES = 5;
+
+/**
+ * 勘定科目の欄。選択画面を開く行の下に、よく使う候補を最初から出しておく。
+ *
+ * いつもの科目なら一度押すだけで決まり、それ以外は行から選択画面へ移って探す。
+ */
+function AccountField({
+  label,
+  value,
+  options,
+  recent,
+  onChoose,
+  onOpen,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  recent: readonly string[];
+  onChoose(account: string): void;
+  onOpen(): void;
+}) {
+  const m = useMessages();
+  const accounts = quickAccounts(recent, options, QUICK_ACCOUNTS);
+
+  return (
+    <div className="simple-field">
+      <ChoiceRow
+        label={label}
+        value={value}
+        unset={m.entry.simple.unset}
+        onOpen={onOpen}
+      />
+      <QuickChips
+        label={label}
+        chips={accounts.map((account) => ({
+          value: account,
+          name: shortName(account, accounts),
+        }))}
+        value={value}
+        onChoose={onChoose}
+      />
+    </div>
+  );
+}
+
+/** 押すとその場で欄に入る候補。欄に入っているものは押した状態で出す。 */
+function QuickChips({
+  label,
+  chips,
+  value,
+  onChoose,
+}: {
+  label: string;
+  /** `value` が欄に入る値、`name` が見せる短い名前。 */
+  chips: readonly { value: string; name: string }[];
+  value: string;
+  onChoose(value: string): void;
+}) {
+  const m = useMessages();
+  if (chips.length === 0) return null;
+
+  return (
+    <div
+      className="simple-quick-chips"
+      role="group"
+      aria-label={m.entry.simple.candidates(label)}
+    >
+      {chips.map((chip) => (
+        <button
+          key={chip.value}
+          type="button"
+          title={chip.value}
+          aria-pressed={value === chip.value}
+          onClick={() => onChoose(chip.value)}
+        >
+          {chip.name}
+        </button>
+      ))}
+    </div>
   );
 }
 

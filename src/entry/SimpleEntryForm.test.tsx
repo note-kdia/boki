@@ -520,7 +520,7 @@ describe("通貨を打ち替える", () => {
 });
 
 describe("詳細選択の段の並び", () => {
-  it("額・日付・支払先・摘要・勘定科目・出金元が、上から一行ずつ並ぶ", async () => {
+  it("額と日付を頭に、押して決める欄が上、打つ欄が下に並ぶ", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -528,14 +528,16 @@ describe("詳細選択の段の並び", () => {
     press("1", "2", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 頭に打ってきた額、その下に決めるものの見出しが上から並ぶ
-    const [shown, ...rows] = [
-      ...document.querySelectorAll(".simple-fields > *"),
-    ];
-    expect(shown.textContent).toContain("1200");
+    // 頭の一行に、打ってきた額と日付がまとまっている
+    const summary = document.querySelector(".simple-fields > *");
+    expect(summary?.textContent).toContain("1200");
+    expect(summary?.contains(screen.getByLabelText("日付"))).toBe(true);
+
     expect(
-      rows.map((row) => (row.firstChild?.textContent ?? "").trim()),
-    ).toEqual(["日付", "取引先", "摘要", "勘定科目", "出金元"]);
+      [...document.querySelectorAll(".simple-fields .label")].map(
+        (label) => label.textContent,
+      ),
+    ).toEqual(["日付", "勘定科目", "出金元", "取引先", "摘要"]);
   });
 
   it("摘要と支払先も、ここで書いて台帳に入る", async () => {
@@ -572,6 +574,185 @@ describe("詳細選択の段の並び", () => {
 
     expect(detailedShown()).toBe(true);
     expect(screen.getByLabelText("金額 1")).toHaveProperty("value", "1200");
+  });
+});
+
+/** 欄の下に最初から出ている候補。 */
+function chips(label: string): HTMLElement[] {
+  return within(
+    screen.getByRole("group", { name: `${label}の候補` }),
+  ).getAllByRole("button");
+}
+
+function chipNames(label: string): string[] {
+  return chips(label).map((chip) => chip.textContent ?? "");
+}
+
+/** いま選ばれている (押した状態の) 候補。 */
+function pressedChips(label: string): string[] {
+  return chips(label)
+    .filter((chip) => chip.getAttribute("aria-pressed") === "true")
+    .map((chip) => chip.textContent ?? "");
+}
+
+function tapChip(label: string, name: string) {
+  fireEvent.click(
+    within(screen.getByRole("group", { name: `${label}の候補` })).getByRole(
+      "button",
+      { name },
+    ),
+  );
+}
+
+/** 金額を打って、詳細の段まで進む。 */
+async function openDetails(files: FileMap = LEDGER) {
+  localStorage.clear();
+  narrowScreen();
+  await openEntry("/new", files);
+  await screen.findByRole("button", { name: "7" });
+  press("8", "00");
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+}
+
+describe("最初から出ている候補を押して決める", () => {
+  it("金額のあとは、科目・出金元・取引先を一度ずつ押すだけで保存できる", async () => {
+    await openDetails();
+
+    // 選択画面にも移らず、キーボードも使わない
+    tapChip("勘定科目", "Grocery");
+    tapChip("出金元", "Card");
+    tapChip("取引先", "食堂");
+
+    expect(screen.getByText("/new?step=details")).toBeTruthy();
+    expect(chosen("勘定科目")).toBe("Expenses:Food:Grocery");
+    expect(chosen("出金元")).toBe("Liabilities:Card");
+    expect(screen.getByLabelText("取引先")).toHaveProperty("value", "食堂");
+    expect(pressedChips("勘定科目")).toEqual(["Grocery"]);
+    expect(pressedChips("出金元")).toEqual(["Card"]);
+    expect(pressedChips("取引先")).toEqual(["食堂"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancountに保存しました。");
+
+    const text = await readInEditor("main.beancount");
+    expect(text).toContain("Expenses:Food:Grocery");
+    expect(text).toContain("Liabilities:Card");
+  });
+
+  it("初めての端末でも、選べる科目が並び順の上から出ている", async () => {
+    await openDetails();
+
+    // 支出なので費用の科目だけ。出金元には資産と負債が出る
+    expect(chipNames("勘定科目")).toEqual(["Rent", "Food", "Grocery"]);
+    expect(chipNames("出金元")).toEqual(["Bank", "Cash", "Card"]);
+    expect(pressedChips("勘定科目")).toEqual([]);
+  });
+
+  it("一度使った科目は、次の記入で先頭に来る", async () => {
+    await openDetails();
+    tapChip("勘定科目", "Grocery");
+    tapChip("出金元", "Card");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancountに保存しました。");
+
+    press("5", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    expect(chipNames("勘定科目")).toEqual(["Grocery", "Rent", "Food"]);
+    expect(chipNames("出金元")).toEqual(["Card", "Bank", "Cash"]);
+  });
+
+  it("候補は6件まで。それ以外は行を押して一覧から選べる", async () => {
+    const names = ["A1", "B2", "C3", "D4", "E5", "F6", "G7"];
+    await openDetails({
+      "main.beancount": [
+        LEDGER["main.beancount"],
+        ...names.map((name) => `2026-01-01 open Expenses:${name} JPY`),
+        "",
+      ].join("\n"),
+    });
+
+    expect(chipNames("勘定科目")).toEqual(names.slice(0, 6));
+
+    choose("勘定科目", "Expenses:G7");
+    expect(chosen("勘定科目")).toBe("Expenses:G7");
+    expect(pressedChips("勘定科目")).toEqual([]);
+  });
+
+  it("末尾の名前が重なる口座だけ、親を付けて見分けられる", async () => {
+    await openDetails({
+      "main.beancount": `${LEDGER["main.beancount"]}
+2026-01-01 open Assets:Yucho:Main JPY
+2026-01-01 open Assets:Sony:Main JPY
+`,
+    });
+
+    expect(chipNames("出金元")).toEqual([
+      "Bank",
+      "Cash",
+      "Sony:Main",
+      "Yucho:Main",
+      "Card",
+    ]);
+  });
+});
+
+describe("最近の取引先の候補", () => {
+  /** 日付と取引先だけが違う取引。取引先が無ければ摘要だけを書く。 */
+  function paid(date: string, payee?: string): string {
+    const head = payee === undefined ? `"現金払い"` : `"${payee}" "買い物"`;
+    return `${date} * ${head}\n  Expenses:Food   100 JPY\n  Assets:Cash\n`;
+  }
+
+  it("新しい順に重複なく5件まで出て、先の日付の見込みは数えない", async () => {
+    await openDetails({
+      "main.beancount": [
+        LEDGER["main.beancount"],
+        paid("2026-01-10", "薬局"),
+        paid("2026-01-12", "書店"),
+        paid("2026-01-11", "八百屋"),
+        paid("2026-01-13"),
+        paid("2026-01-14", "薬局"),
+        paid("2026-01-15", "花屋"),
+        paid("2026-01-16", "駅"),
+        paid("2999-01-01", "来年の旅館"),
+      ].join("\n"),
+    });
+
+    expect(chipNames("取引先")).toEqual(["駅", "花屋", "薬局", "書店", "八百屋"]);
+  });
+
+  it("手で打った取引先が候補と一致すれば、その候補が選択状態になる", async () => {
+    await openDetails();
+    expect(pressedChips("取引先")).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText("取引先"), {
+      target: { value: "食堂" },
+    });
+
+    expect(pressedChips("取引先")).toEqual(["食堂"]);
+  });
+
+  it("取引先を書いたことのない台帳では、候補の列ごと出ない", async () => {
+    await openDetails({
+      "main.beancount": LEDGER["main.beancount"].replace('"食堂" ', ""),
+    });
+
+    expect(screen.queryByRole("group", { name: "取引先の候補" })).toBeNull();
+    expect(screen.getByLabelText("取引先")).toBeTruthy();
+  });
+
+  it("残高では取引先を訊かないので、口座の候補だけが出る", async () => {
+    localStorage.clear();
+    narrowScreen();
+    await openEntry();
+    await screen.findByRole("button", { name: "7" });
+    fireEvent.click(screen.getByRole("tab", { name: "残高" }));
+    press("5", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+    expect(chipNames("勘定科目")).toEqual(["Bank", "Cash", "Card"]);
+    expect(screen.queryByRole("group", { name: "取引先の候補" })).toBeNull();
   });
 });
 

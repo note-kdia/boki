@@ -51,3 +51,41 @@ export function recentIn(
 ): string[] {
   return recent.filter((account) => options.includes(account)).slice(0, limit);
 }
+
+/**
+ * 一覧を開かずに選べるよう、欄の下に最初から出しておく候補。
+ *
+ * 最近使ったものを先頭に置き、足りない分は選べる科目を並び順の上から補う。
+ * まだ何も記入していない端末でも、候補が空にならない。
+ */
+export function quickAccounts(
+  recent: readonly string[],
+  options: readonly string[],
+  limit: number,
+): string[] {
+  const lately = recentIn(recent, options, limit);
+  return [
+    ...lately,
+    ...options.filter((account) => !lately.includes(account)),
+  ].slice(0, limit);
+}
+
+/**
+ * 候補に出す短い名前。末尾の区分だけにし、同じ名前になるものがあるときだけ、
+ * 区別が付くところまで親を含める。
+ */
+export function shortName(account: string, among: readonly string[]): string {
+  const segments = account.split(":");
+  const others = among
+    .filter((each) => each !== account)
+    .map((each) => each.split(":"));
+  const tail = (of: readonly string[], depth: number) =>
+    of.slice(-depth).join(":");
+
+  const enough = segments
+    .map((_, index) => index + 1)
+    .find((depth) =>
+      others.every((other) => tail(other, depth) !== tail(segments, depth)),
+    );
+  return enough === undefined ? account : tail(segments, enough);
+}

@@ -273,6 +273,8 @@ const en = {
       all: "All",
       /** その役 (勘定科目・出金元・入金先) でまだ何も書いていないとき。 */
       noRecent: (label: string) => `No recently used ${label}.`,
+      /** 欄の下に出しておく候補をまとめる、読み上げのための名前。 */
+      candidates: (label: string) => `Suggestions for ${label}`,
       /** 支出で金額が出ていく口座。 */
       from: "Paid from",
       /** 収入で金額が入る口座。 */
@@ -839,6 +841,7 @@ const ja: Messages = {
       recent: "最近使用",
       all: "一覧",
       noRecent: (label: string) => `最近使った${label}はありません。`,
+      candidates: (label: string) => `${label}の候補`,
       from: "出金元",
       into: "入金先",
       detailed: "+ 詳細入力",

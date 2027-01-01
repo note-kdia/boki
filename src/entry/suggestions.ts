@@ -73,6 +73,30 @@ export function collectSuggestions(
   };
 }
 
+/**
+ * 最近の取引先。新しい取引から順に、重複なく挙げる。
+ *
+ * 先の日付の取引 (見込み) は、まだ払っていない相手なので数えない。同じ日の取引は、
+ * 後に書かれているものを新しいとみなす。
+ */
+export function recentPayees(
+  directives: readonly DirectiveJson[],
+  today: string,
+  limit: number,
+): string[] {
+  const payees = directives
+    .filter((directive) => directive.type === "transaction")
+    .filter((transaction) => transaction.date <= today)
+    .reverse()
+    .sort((left, right) =>
+      left.date === right.date ? 0 : left.date < right.date ? 1 : -1,
+    )
+    .flatMap(({ payee }) =>
+      payee === undefined || payee.trim() === "" ? [] : [payee],
+    );
+  return [...new Set(payees)].slice(0, limit);
+}
+
 function sorted(values: Set<string>): string[] {
   return [...values].sort((left, right) => left.localeCompare(right));
 }

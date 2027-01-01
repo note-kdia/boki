@@ -183,11 +183,21 @@ pre,
   line-height: 1.4;
 }
 
-/* モバイル・狭い画面では 16px 以上にして iOS Safari の自動ズームを防ぐ */
+/*
+ * モバイルの文字サイズ。本文を 16px にし、ほかの段階もそれに合わせて上げる。
+ * 各画面の列幅や余白の調整は、このファイルの末尾にまとめてある。
+ */
 @media (max-width: 48rem) {
+  :root {
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1rem;
+    --text-md: 1.125rem;
+  }
+
+  /* 入力欄が 16px 未満だと、iOS Safari はフォーカス時に画面を拡大する */
   :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
     min-height: 2.5rem;
-    font-size: var(--text-md);
   }
 }
 
@@ -777,60 +787,6 @@ button.danger-solid {
   .app-side[data-open="true"] {
     visibility: visible;
     transform: none;
-  }
-
-  /*
-   * 金額の段は画面いっぱいに使う。テンキーは指の届く下端まで伸ばし、下に
-   * 余白を残さない。
-   */
-  .app:has(.simple-entry[data-step="amount"]) {
-    padding-bottom: 0;
-  }
-
-  .simple-entry[data-step="amount"] {
-    display: flex;
-    flex-direction: column;
-    /* 上のバーを除いた残り。svh (ブラウザのバーが出ているときの高さ) で測る。
-       dvh だとバーが引っ込んだときの高さになり、その分だけ画面からはみ出して
-       たぐれてしまう */
-    min-height: calc(100svh - var(--top-height));
-    /* 画面のいちばん下に指を当てることになるので、少し浮かせる */
-    padding-bottom: 3.2rem;
-  }
-
-  .simple-entry[data-step="amount"] .simple-panel {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-  }
-
-  /*
-   * 詳細選択の段の保存は、画面のいちばん下に横いっぱいの帯として置く。
-   */
-  .simple-entry[data-step="details"] {
-    /* 帯の下に欄が隠れないだけ空ける */
-    padding-bottom: 5rem;
-  }
-
-  .simple-entry[data-step="details"] .simple-actions {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    /* 上のバーと同じ高さ。引き出した柱より下 */
-    z-index: var(--z-bar);
-    margin: 0;
-    padding: 0.6rem 0.8rem;
-    background: var(--bg);
-  }
-
-  /*
-   * 余った高さはテンキーが取る。四つの段は同じ高さに割る。低い画面では詰めて
-   * 収める (下限を高く取ると、そのぶん画面からはみ出してたぐれてしまう)。
-   */
-  .simple-entry[data-step="amount"] .keypad {
-    flex: 1;
-    grid-template-rows: repeat(4, minmax(2.6rem, 1fr));
   }
 
   .nav-scrim {
@@ -2665,6 +2621,55 @@ button.row-body::after {
   font-size: 0.8rem;
 }
 
+/* 打ってきた額と日付。広い画面では、ほかの欄と同じ間隔で縦に積む */
+.simple-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* 一つの欄と、その下に出しておく候補 */
+.simple-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.simple-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.simple-quick-chips button {
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.65rem;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--layer-01);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .simple-quick-chips button:hover {
+    background: var(--layer-hover);
+  }
+}
+
+.simple-quick-chips button[aria-pressed="true"] {
+  border-color: var(--toggle-on);
+  background: var(--toggle-on);
+  color: var(--on-toggle);
+}
+
 /* 勘定科目を選ぶ行。見出しの下に、いま選んでいるものを欄と同じ体裁で出す */
 .simple-choice {
   display: flex;
@@ -2730,6 +2735,11 @@ button.row-body::after {
 .step-head h2 {
   margin: 0;
   font-size: 1rem;
+}
+
+/* 詳細のフォームへ移るボタンは行の右端に */
+.step-head .mode-switch {
+  margin-left: auto;
 }
 
 /*
@@ -2878,7 +2888,7 @@ button.row-body::after {
 
 /* 打ってきた額は、金額の段と同じ形 (`.simple-amount`) をそのまま使う。
    上は、左上の戻り道と重ならないだけ空ける */
-.simple-fields > .simple-amount {
+.simple-summary .simple-amount {
   margin: 0;
   padding-top: 1.3rem;
 }
@@ -4666,5 +4676,396 @@ button.row-body::after {
 
   .account-actions-cell {
     grid-column: 2;
+  }
+}
+
+/* ============================================================================
+ * モバイル (48rem 以下)
+ *
+ * 文字サイズのトークンは頭の @media で上げてある。ここでは、その大きさに合わせた
+ * 列幅と余白、モバイルだけの組み方を決める。同じ詳細度の指定に勝つよう末尾に置く。
+ * ============================================================================ */
+@media (max-width: 48rem) {
+  .app {
+    /* 切り欠きのある端末では、上のバーがその分だけ高くなる。画面の残りの高さと
+       sticky の位置をこの値から計算するので、切り欠きの高さも含める */
+    --top-height: calc(3rem + var(--safe-area-top));
+  }
+
+  /* ---------- 直に書いてある小さい字を、トークンに揃える ---------- */
+  .tracking,
+  .count-badge,
+  .kind-badge,
+  .flag-badge,
+  .posting-count,
+  .tag,
+  .link,
+  .until,
+  .where,
+  .badge,
+  .entry-flag,
+  .entry-postings th,
+  .entry-labels .hint,
+  .link-button,
+  .entry-window header p,
+  .entry-source-at,
+  .git-section h2,
+  .change-kind,
+  .import-accounts legend,
+  .import-rule legend,
+  .import-rule fieldset label,
+  .budget-period,
+  .budget-amounts,
+  .budget-unit:not([data-unit="month"]) .budget-amounts,
+  .simple-fields label,
+  .simple-choice,
+  .account-picker h3 {
+    font-size: var(--text-xs);
+  }
+
+  .duplicates h2,
+  .editor-bar h2,
+  .simple-amount .suggest input,
+  .simple-choice .value,
+  .simple-fields input,
+  .simple-fields .suggest input,
+  .simple-next,
+  .keypad-actions .simple-next {
+    font-size: var(--text-base);
+  }
+
+  /* ---------- 仕訳帳 ---------- */
+  .journal-table {
+    --col-date: max(calc(var(--date-columns, 10) * 0.64rem), 3.75rem);
+    --col-number: 5.55rem;
+    --col-currency: 2.25rem;
+  }
+
+  /* ---------- 貸借対照表・損益計算書 ---------- */
+  .statement,
+  .statement-net {
+    --col-number: 7.4rem;
+    --col-currency: 2.25rem;
+  }
+
+  .statement .row {
+    padding-block: 0.3rem;
+  }
+
+  /* 実績と予測の二列が並ぶときは、勘定科目の幅を残すため数字を一段小さくする */
+  .statement[data-compare="true"],
+  .statement-net[data-compare="true"] {
+    --col-currency: 2rem;
+  }
+
+  .statement[data-compare="true"] .cell-number,
+  .statement-net[data-compare="true"] .cell-number {
+    font-size: var(--text-sm);
+  }
+
+  /* ---------- 勘定科目一覧 ---------- */
+  .account-icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  /* ボタンが五つ並ぶ行では残りの幅が狭い。ボタンに重ねず折り返す */
+  .account-meta-cell {
+    flex-wrap: wrap;
+    gap: 0 0.65rem;
+    white-space: normal;
+  }
+
+  /* ---------- 簡易入力: 段に共通 ---------- */
+  .simple-entry {
+    --step-head: 3.25rem;
+    width: 100%;
+  }
+
+  .step-head {
+    padding: 0.25rem 0;
+  }
+
+  .step-back {
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .step-head .mode-switch {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--fg);
+    font-size: var(--text-sm);
+  }
+
+  .account-picker {
+    /* 一行の高さ (16px の字と上下の余白と罫線)。親の行を固定する位置に使う */
+    --picker-row: calc(2.8rem + 1px);
+  }
+
+  /*
+   * ---------- 簡易入力: 金額の段 ----------
+   * 一画面に収め、スクロールさせない。更新の知らせが上に出ているときは、その分
+   * だけ縮む。余った高さはテンキーと金額で分ける。
+   */
+  .app:has(.simple-entry[data-step="amount"]) main {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--top-height));
+  }
+
+  .simple-entry[data-step="amount"] {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    height: calc(100dvh - var(--top-height));
+    min-height: 0;
+    padding-bottom: calc(clamp(0.5rem, 2dvh, 1.5rem) + var(--safe-area-bottom));
+    overflow: hidden;
+  }
+
+  .simple-entry[data-step="amount"] .step-head,
+  .simple-entry[data-step="amount"] .entry-kind {
+    flex: none;
+  }
+
+  .simple-entry .entry-kind {
+    margin-bottom: clamp(0.5rem, 1.6dvh, 1rem);
+  }
+
+  .simple-entry .entry-kind [role="tab"] {
+    flex: 1;
+    min-height: 2.75rem;
+  }
+
+  .simple-entry[data-step="amount"] .simple-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .simple-direction {
+    flex: none;
+    margin-bottom: 0;
+  }
+
+  .simple-direction .toggle {
+    min-height: 2.75rem;
+    font-size: var(--text-base);
+    font-weight: 400;
+  }
+
+  .simple-panel > .simple-amount {
+    flex: 1 0 auto;
+    padding-block: clamp(0.25rem, 1.5dvh, 1rem);
+  }
+
+  .simple-amount {
+    grid-template-columns: auto minmax(0, 1fr) 1.75rem;
+  }
+
+  .simple-panel > .simple-amount .currency {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* 長い式は折り返す。二行を超えたら中でスクロールし、テンキーを押し出さない */
+  .simple-amount .number {
+    max-height: 2.2em;
+    overflow-y: auto;
+    font-size: clamp(2rem, 6dvh, 2.75rem);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  /* 見た目の丸は変えず、押せる範囲だけ 44px に広げる */
+  .simple-clear {
+    position: relative;
+  }
+
+  .simple-clear::after {
+    position: absolute;
+    inset: -0.5rem;
+    content: "";
+  }
+
+  .simple-amount .suggest-list {
+    max-height: 12rem;
+  }
+
+  .simple-entry[data-step="amount"] .keypad {
+    flex: 4 1 auto;
+    grid-template-rows: repeat(4, minmax(2.75rem, 1fr));
+    max-height: 20rem;
+    margin-top: clamp(0.25rem, 1dvh, 0.5rem);
+  }
+
+  .keypad button {
+    min-height: 2.75rem;
+  }
+
+  .keypad-actions {
+    flex: none;
+    margin-top: clamp(0.25rem, 1dvh, 0.5rem);
+  }
+
+  .keypad-actions .simple-next {
+    min-height: 3rem;
+    padding-block: 0.5rem;
+  }
+
+  /* 保存の結果。長い誤りでもテンキーを押し出さないよう、中でスクロールする */
+  .simple-panel > .notice {
+    flex: none;
+    max-height: 5rem;
+    margin: 0.25rem 0 0;
+    overflow-y: auto;
+    font-size: var(--text-sm);
+  }
+
+  /*
+   * ---------- 簡易入力: 詳細の段 ----------
+   * 見出しを欄の左に置いて縦を詰め、一画面に収める。キーボードが出ているときや
+   * 候補が多いときだけ、保存の帯を下端に残したまま中央がスクロールする。
+   */
+  .simple-details {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--top-height));
+  }
+
+  .simple-fields {
+    flex: 1;
+    gap: clamp(0.5rem, 1.4dvh, 0.75rem);
+    padding-bottom: 0.5rem;
+  }
+
+  .simple-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .simple-summary .simple-amount {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .simple-summary .simple-amount .currency {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .simple-summary .simple-amount .number {
+    font-size: 1.375rem;
+    text-align: left;
+  }
+
+  /* 日付は値だけで分かるので、見出しは読み上げにだけ残す */
+  .simple-summary .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .simple-field {
+    /* キーボードが出て欄を上へ送るとき、固定された二つの頭の下に止める */
+    scroll-margin-top: calc(var(--top-height) + var(--step-head));
+  }
+
+  .simple-field > label,
+  .simple-choice {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg);
+  }
+
+  .simple-choice .value,
+  .simple-fields input {
+    min-height: 2.75rem;
+  }
+
+  .simple-choice .value {
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* サジェストは重ねずに欄の下へ開く。下の欄が下がるので、画面の下端や
+     キーボードの裏に隠れない。見出しは欄の高さの中央に留める */
+  .simple-field > label:has(.suggest-list) {
+    align-items: start;
+  }
+
+  .simple-field > label:has(.suggest-list) .label {
+    line-height: 2.75rem;
+  }
+
+  .simple-fields .suggest-list {
+    position: static;
+    max-height: 11rem;
+    margin-top: 0.15rem;
+    box-shadow: none;
+  }
+
+  .simple-fields .suggest-list li {
+    padding-block: 0.55rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  /* 打っているあいだはサジェストが候補を兼ねる */
+  .simple-field:has(.suggest-list) .simple-quick-chips {
+    display: none;
+  }
+
+  /* DOM では帯の後ろにある保存の誤りを、帯の上に出す */
+  .simple-details > .notice {
+    order: 1;
+  }
+
+  .simple-details .simple-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-bar);
+    order: 2;
+    /* main の左右の余白まで地色を敷く */
+    margin: 0 -0.5rem;
+    padding: 0.5rem 0.5rem calc(0.5rem + var(--safe-area-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .simple-details .simple-next {
+    min-height: 3rem;
+  }
+}
+
+/* 横向きなど、44px のキーを四段並べると収まらない低さでは、切らずにスクロールさせる */
+@media (max-width: 48rem) and (max-height: 34rem) {
+  .app:has(.simple-entry[data-step="amount"]) main,
+  .simple-entry[data-step="amount"] {
+    height: auto;
+    overflow: visible;
+  }
+}
+
+/* 予算は、画面ではなく一覧の幅で段組みに切り替わる。16px の字が収まる段の高さにする */
+@media (max-width: 48rem) {
+  @container (max-width: 34rem) {
+    .budget .row {
+      grid-auto-rows: 1.4rem;
+    }
   }
 }
