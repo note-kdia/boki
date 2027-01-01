@@ -155,14 +155,17 @@ describe("仕訳帳を見る", () => {
     expect(salary.querySelector(".cell-currency")?.textContent).toBe("JPY");
   });
 
-  it("取引行には右端の展開シェブロンと編集ボタンが付く", async () => {
+  it("取引行は畳んだ状態では右端にシェブロンのみ、展開すると編集アイコンが出る", async () => {
     await openJournal();
 
     const salary = screen.getByRole("button", { name: /1月分給与/ });
     expect(salary.getAttribute("title")).toBe("2 postings");
-    const row = salary.closest(".row")!;
-    expect(row.querySelector(".cell-actions .row-chevron")).toBeTruthy();
-    expect(row.querySelector(".cell-actions .open-entry")).toBeTruthy();
+    const entry = salary.closest("li.entry")!;
+    expect(entry.querySelector(".cell-actions .row-chevron")).toBeTruthy();
+    expect(entry.querySelector(".open-entry")).toBeNull();
+
+    fireEvent.click(salary);
+    expect(entry.querySelector(".postings-actions .open-entry")).toBeTruthy();
   });
 
   it("残高の確認の金額は、仕訳の明細と同じ列に並ぶ", async () => {
@@ -211,13 +214,32 @@ function type(text: string): void {
   });
 }
 
-/** 日付を押して、その記入を開く。 */
+/** 記入の編集アイコンを押してソース窓を開く。取引行は展開してから押す。 */
 function openEntry(date: string, nth = 0): void {
-  fireEvent.click(
-    screen.getAllByRole("button", {
-      name: MESSAGES.en.journal.openEntry(date),
-    })[nth],
-  );
+  const label = MESSAGES.en.journal.openEntry(date);
+  let buttons = screen.queryAllByRole("button", { name: label });
+  if (buttons[nth] === undefined) {
+    const entries = screen
+      .getAllByRole("listitem")
+      .filter((item) => item.classList.contains("entry"));
+    const matching = entries.filter((item) => {
+      const time = item.querySelector(".cell-date")?.textContent;
+      const day = item.closest(".day")?.querySelector(".day-head .cell-date")?.textContent;
+      return (time ?? day) === date;
+    });
+    const target = matching[nth];
+    const expander = target?.querySelector<HTMLButtonElement>("button.row-body");
+    if (expander && expander.getAttribute("aria-expanded") !== "true") {
+      fireEvent.click(expander);
+    }
+    buttons = screen.getAllByRole("button", { name: label });
+    const inTarget = target?.querySelector<HTMLButtonElement>(".open-entry");
+    if (inTarget) {
+      fireEvent.click(inTarget);
+      return;
+    }
+  }
+  fireEvent.click(buttons[nth]);
 }
 
 afterEach(() => {
@@ -308,7 +330,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
 
     // 保存できたら窓は閉じ、組み直した台帳が仕訳帳に出る
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText("90000")).toBeTruthy();
+    expect((await screen.findAllByText("90000")).length).toBeGreaterThan(0);
     // 直したのはその記入だけ。前後の仕訳はそのまま (給与は流入なので負)
     expect(screen.getByText("-320000")).toBeTruthy();
   });

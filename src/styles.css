@@ -1124,7 +1124,7 @@ button.danger-solid {
   --col-date: max(calc(var(--date-columns, 10) * 0.56rem), 3rem);
   --col-number: 6.5rem;
   --col-currency: 2.5rem;
-  --col-actions: 2.75rem;
+  --col-actions: 1.5rem;
   --col-gap: 0.5rem;
   /* 日付グループ時のインセット幅。日付列の幅 (90px) は空けず 1rem に締める */
   --col-day-inset: 1rem;
@@ -1331,13 +1331,13 @@ button.row-body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .open-entry {
-    opacity: 0.25;
+  .row .open-entry {
+    opacity: 0.3;
     transition: opacity 0.12s ease-out;
   }
 
   .row:hover .open-entry,
-  .open-entry:focus-visible {
+  .row .open-entry:focus-visible {
     opacity: 1;
   }
 
@@ -1490,13 +1490,27 @@ button.row-body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 展開した明細は一段落とした地色で仕訳行と分ける */
-.postings {
+/* 展開した明細パネル。一段落とした地色で仕訳行と分け、右下に編集アイコンを置く */
+.postings-panel {
   --postings-tint: color-mix(in srgb, var(--fg) 4%, var(--bg));
-  margin: 0;
-  padding: 0.2rem 0;
   background: var(--postings-tint);
+}
+
+.postings {
+  margin: 0;
+  padding: 0.2rem 0 0;
   list-style: none;
+}
+
+.postings-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.05rem 0.25rem 0.25rem;
+}
+
+.postings-actions .open-entry {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .posting {

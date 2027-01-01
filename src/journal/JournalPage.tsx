@@ -610,19 +610,20 @@ function EntryRow({
     <div className="row-body">{bodyContent}</div>
   );
 
+  const editButton = entry.location !== undefined && (
+    <button
+      type="button"
+      className="open-entry"
+      aria-label={m.journal.openEntry(date)}
+      title={m.journal.openEntry(date)}
+      onClick={() => onOpen(entry)}
+    >
+      <Edit size={14} aria-hidden="true" />
+    </button>
+  );
+
   const actionsNode = (
     <span className="cell-actions">
-      {entry.location !== undefined && (
-        <button
-          type="button"
-          className="open-entry"
-          aria-label={m.journal.openEntry(date)}
-          title={m.journal.openEntry(date)}
-          onClick={() => onOpen(entry)}
-        >
-          <Edit size={14} aria-hidden="true" />
-        </button>
-      )}
       {expandable ? (
         <button
           type="button"
@@ -638,7 +639,7 @@ function EntryRow({
           />
         </button>
       ) : (
-        <span className="row-expand-slot" />
+        (editButton || <span className="row-expand-slot" />)
       )}
     </span>
   );
@@ -647,7 +648,8 @@ function EntryRow({
     <li className="entry" data-kind={entry.kind ?? entry.flag}>
       {/*
         行のクリックは明細の展開・格納に統一 (明細がない行は何も起きない)。
-        ソース編集は通常時・日付グループ時・スマホすべて右端の鉛筆アイコンから開く。
+        取引行のソース編集アイコンは展開後の明細パネル右下に、明細がない行
+        (open / balance) だけ右端の単一スロットに置く。
       */}
       <div
         className={rowClass}
@@ -668,21 +670,27 @@ function EntryRow({
         )}
       </div>
       {expandable && expanded && (
-        <ul className="postings" data-grouped={grouped ? "true" : undefined}>
-          {entry.postings.map((posting, index) => (
-            <PostingRow
-              key={`${posting.account}-${index}`}
-              posting={posting}
-              separator={separator}
-              grouped={grouped}
-              matched={
-                account !== undefined &&
-                account !== "" &&
-                matchesAccount(posting.account, account)
-              }
-            />
-          ))}
-        </ul>
+        <div
+          className="postings-panel"
+          data-grouped={grouped ? "true" : undefined}
+        >
+          <ul className="postings" data-grouped={grouped ? "true" : undefined}>
+            {entry.postings.map((posting, index) => (
+              <PostingRow
+                key={`${posting.account}-${index}`}
+                posting={posting}
+                separator={separator}
+                grouped={grouped}
+                matched={
+                  account !== undefined &&
+                  account !== "" &&
+                  matchesAccount(posting.account, account)
+                }
+              />
+            ))}
+          </ul>
+          {editButton && <div className="postings-actions">{editButton}</div>}
+        </div>
       )}
     </li>
   );
