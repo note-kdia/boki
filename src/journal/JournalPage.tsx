@@ -1,4 +1,4 @@
-import { ChevronRight } from "@carbon/icons-react";
+import { ChevronRight, Edit } from "@carbon/icons-react";
 import {
   useMemo,
   useState,
@@ -178,21 +178,6 @@ export function JournalPage() {
 
   return (
     <>
-      {/* 記入のフォームは、絞り込みより上、一覧の頭に置く */}
-      <div className="journal-add">
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={adding}
-          onClick={() => {
-            addingForm = !adding;
-            setAdding(addingForm);
-          }}
-        >
-          + {m.journal.add}
-        </button>
-      </div>
-      {adding && <EntryForm />}
       <FilterBar
         m={m}
         criteria={criteria}
@@ -206,24 +191,39 @@ export function JournalPage() {
           remember(next);
         }}
       />
-      <div className="toggles">
-        <KindToggles
-          hidden={criteria.hidden ?? []}
-          onToggle={(toggle) =>
-            update("hide", writeHidden(criteria.hidden ?? [], toggle))
-          }
-          m={m}
-        />
+      <div className="journal-toolbar">
+        <div className="toggles">
+          <KindToggles
+            hidden={criteria.hidden ?? []}
+            onToggle={(toggle) =>
+              update("hide", writeHidden(criteria.hidden ?? [], toggle))
+            }
+            m={m}
+          />
+        </div>
+        <div className="journal-meta">
+          <span className="count-text">
+            {m.journal.count(shown.length, entries.length)}
+          </span>
+          <GroupSelect
+            m={m}
+            grouping={grouping}
+            onChange={(value) => update("group", value)}
+          />
+          <button
+            type="button"
+            className="toggle journal-add-btn"
+            aria-pressed={adding}
+            onClick={() => {
+              addingForm = !adding;
+              setAdding(addingForm);
+            }}
+          >
+            + {m.journal.add}
+          </button>
+        </div>
       </div>
-      {/* 件数と並べ方を一行に置く */}
-      <div className="count">
-        <span>{m.journal.count(shown.length, entries.length)}</span>
-        <GroupSelect
-          m={m}
-          grouping={grouping}
-          onChange={(value) => update("group", value)}
-        />
-      </div>
+      {adding && <EntryForm />}
       {shown.length === 0 ? (
         <p className="notice">{m.journal.empty}</p>
       ) : (
@@ -231,15 +231,13 @@ export function JournalPage() {
           className="journal-table"
           style={{ "--date-columns": dateColumns } as CSSProperties}
         >
-          {/* 桁の名前。行と同じ桁組みに乗せて、幅がずれないようにする */}
+          {/* 桁の名前。行と同じ CSS Grid に乗せて幅を完全に揃える */}
           <div className="row journal-columns">
             <span className="cell-date">{m.journal.columns.date}</span>
-            <span className="cell-flag">{m.journal.columns.kind}</span>
             <span className="cell-main">{m.journal.columns.description}</span>
             <span className="cell-number">{m.journal.columns.amount}</span>
             <span className="cell-currency" />
-            <span className="cell-cost">{m.journal.columns.cost}</span>
-            <span className="cell-postings">{m.journal.columns.postings}</span>
+            <span className="cell-actions" />
           </div>
           <ol className="journal">
             {grouping === "day"
@@ -501,19 +499,19 @@ function DayGroup({
         <time className="cell-date" dateTime={day.date}>
           {date}
         </time>
-        <span className="cell-flag" />
         <span className="cell-main">
           {/* 畳んでいるあいだの印。中身が続いていることだけを示す */}
           {!expanded && <span className="day-more">…</span>}
         </span>
         <Units units={day.total} separator={separator} />
-        <span className="cell-cost" />
-        <span className="cell-postings">
-          <ChevronRight
-            size={14}
-            aria-hidden="true"
-            className="row-chevron"
-          />
+        <span className="cell-actions">
+          <span className="row-expand-slot">
+            <ChevronRight
+              size={14}
+              aria-hidden="true"
+              className="row-chevron"
+            />
+          </span>
         </span>
       </button>
       {expanded && <ol className="day-entries">{children}</ol>}
@@ -547,18 +545,26 @@ function EntryRow({
 }) {
   const [expanded, setExpanded] = useState(false);
   const expandable = entry.postings.length > 0;
+  // 確定済み取引 (*) は無印とし、要確認 (!)・予測 (#) など例外フラグだけ強調表示する
+  const showFlagBadge =
+    entry.kind === undefined && entry.flag !== "" && entry.flag !== "*";
+  const flagBadgeClass =
+    entry.flag === "!"
+      ? "flag-badge flag-pending"
+      : entry.flag === "#"
+        ? "flag-badge flag-forecast"
+        : "flag-badge";
 
-  const flag = entry.kind ? (
-    <span className="kind">{entry.kind}</span>
-  ) : (
-    entry.flag
-  );
-
-  const rest = (
+  const bodyContent = (
     <>
-      {/* まとめたときの種別は、台帳への入口として行の左に出る */}
-      {!grouped && <span className="cell-flag">{flag}</span>}
+      {!grouped && (
+        <time className="cell-date" dateTime={entry.date}>
+          {date}
+        </time>
+      )}
       <span className="cell-main">
+        {showFlagBadge && <span className={flagBadgeClass}>{entry.flag}</span>}
+        {entry.kind && <span className="kind-badge">{entry.kind}</span>}
         <Title entry={entry} />
         {/* 予算枠は期間を持つ。終わりはタグと同じ並びで、摘要の右に出す */}
         {until !== undefined && (
@@ -574,73 +580,101 @@ function EntryRow({
             ^{link}
           </span>
         ))}
+        {entry.postings.length >= 3 && (
+          <span
+            className="posting-count"
+            title={m.journal.postings(entry.postings.length)}
+          >
+            {entry.postings.length}
+          </span>
+        )}
       </span>
       <Units units={entry.units} separator={separator} />
-      <span className="cell-cost" />
-      <PostingCount count={expandable ? entry.postings.length : 0} m={m} />
     </>
   );
 
-  // 種別ごとに地色を変えられるよう、行に種別を持たせる
+  // 種別ごとに地色や金額表記を変えられるよう、行に種別を持たせる
   const rowClass = `row row-${entry.directive.type}`;
 
-  /**
-   * 台帳の該当箇所への入口。まとめたときは日付の桁が空くので、種別の桁に移す。
-   * テキストに無い directive (プラグインが足した open) には入口が無い。
-   */
-  const opener =
-    entry.location === undefined ? undefined : (
-      <button
-        type="button"
-        className={grouped ? "cell-flag open-entry" : "cell-date open-entry"}
-        aria-label={m.journal.openEntry(date)}
-        onClick={() => onOpen(entry)}
-      >
-        {grouped ? flag : date}
-      </button>
-    );
+  const bodyNode = expandable ? (
+    <button
+      type="button"
+      className="row-body"
+      aria-expanded={expanded}
+      title={m.journal.postings(entry.postings.length)}
+      onClick={() => setExpanded((open) => !open)}
+    >
+      {bodyContent}
+    </button>
+  ) : (
+    <div className="row-body">{bodyContent}</div>
+  );
+
+  const actionsNode = (
+    <span className="cell-actions">
+      {entry.location !== undefined && (
+        <button
+          type="button"
+          className="open-entry"
+          aria-label={m.journal.openEntry(date)}
+          title={m.journal.openEntry(date)}
+          onClick={() => onOpen(entry)}
+        >
+          <Edit size={14} aria-hidden="true" />
+        </button>
+      )}
+      {expandable ? (
+        <button
+          type="button"
+          className="row-expand-btn"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <ChevronRight
+            size={14}
+            aria-hidden="true"
+            className="row-chevron"
+          />
+        </button>
+      ) : (
+        <span className="row-expand-slot" />
+      )}
+    </span>
+  );
 
   return (
-    <li className="entry">
+    <li className="entry" data-kind={entry.kind ?? entry.flag}>
       {/*
-        行の中に押せるところが二つある (日付は台帳の該当箇所、残りは明細の
-        開閉) ので、行そのものはボタンにしない。桁は外の一つと内の五つで
-        合計が変わらないので、金額の縦の揃いは行をまたいで保たれる。
+        行のクリックは明細の展開・格納に統一 (明細がない行は何も起きない)。
+        ソース編集は通常時・日付グループ時・スマホすべて右端の鉛筆アイコンから開く。
       */}
-      <div className={rowClass}>
+      <div
+        className={rowClass}
+        data-expanded={expanded ? "true" : undefined}
+        data-grouped={grouped ? "true" : undefined}
+        data-expandable={expandable ? "true" : undefined}
+      >
         {grouped ? (
+          <div className="row-inset">
+            {bodyNode}
+            {actionsNode}
+          </div>
+        ) : (
           <>
-            {/* 日付は見出しに出ている。桁は詰めず、空けたまま置く */}
-            <span className="cell-date" />
-            {opener ?? <span className="cell-flag">{flag}</span>}
+            {bodyNode}
+            {actionsNode}
           </>
-        ) : (
-          (opener ?? (
-            <time className="cell-date" dateTime={entry.date}>
-              {date}
-            </time>
-          ))
-        )}
-        {expandable ? (
-          <button
-            type="button"
-            className="row-rest"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {rest}
-          </button>
-        ) : (
-          <span className="row-rest">{rest}</span>
         )}
       </div>
       {expandable && expanded && (
-        <ul className="postings">
+        <ul className="postings" data-grouped={grouped ? "true" : undefined}>
           {entry.postings.map((posting, index) => (
             <PostingRow
               key={`${posting.account}-${index}`}
               posting={posting}
               separator={separator}
+              grouped={grouped}
               matched={
                 account !== undefined &&
                 account !== "" &&
@@ -673,25 +707,34 @@ function Title({ entry }: { entry: JournalEntry }) {
 function PostingRow({
   posting,
   separator,
+  grouped,
   matched,
 }: {
   posting: PostingJson;
   separator: string;
+  /** 日付でまとめた中の明細か。インセット矩形の内側に揃える。 */
+  grouped: boolean;
   /** 絞り込んでいる口座に当たった明細か。 */
   matched: boolean;
 }) {
+  const cost = costText(posting);
   return (
-    <li className={matched ? "row posting posting-match" : "row posting"}>
-      {/* 日付は空のまま置く。列を詰めると下の行と桁がずれる */}
-      <span className="cell-date" />
-      <span className="cell-flag">{posting.flag}</span>
-      <span className="cell-main account">{posting.account}</span>
+    <li
+      className={matched ? "row posting posting-match" : "row posting"}
+      data-grouped={grouped ? "true" : undefined}
+    >
+      {/* 親の行と同じ CSS Grid に揃え、金額の縦位置を一致させる */}
+      {!grouped && <span className="cell-date" />}
+      <span className="cell-main account">
+        {posting.flag && <span className="posting-flag">{posting.flag}</span>}
+        <span className="posting-account">{posting.account}</span>
+        {cost !== "" && <span className="posting-cost">{cost}</span>}
+      </span>
       <Units
         units={posting.units ? [posting.units] : []}
         separator={separator}
       />
-      <span className="cell-cost">{costText(posting)}</span>
-      <span className="cell-postings" />
+      <span className="cell-actions" />
     </li>
   );
 }
@@ -727,21 +770,5 @@ function Units({
         ))}
       </span>
     </>
-  );
-}
-
-/**
- * 明細の列。畳んだままでも仕訳の大きさが分かるよう、posting の数だけ点を打つ
- * (Fava と同じ見せ方)。
- */
-function PostingCount({ count, m }: { count: number; m: Messages }) {
-  if (count === 0) return <span className="cell-postings" />;
-  return (
-    <span className="cell-postings" aria-label={m.journal.postings(count)}>
-      {Array.from({ length: count }, (_, index) => (
-        <span key={index} className="dot" />
-      ))}
-      <ChevronRight size={14} aria-hidden="true" className="row-chevron" />
-    </span>
   );
 }

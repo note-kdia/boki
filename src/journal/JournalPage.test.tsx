@@ -155,12 +155,14 @@ describe("仕訳帳を見る", () => {
     expect(salary.querySelector(".cell-currency")?.textContent).toBe("JPY");
   });
 
-  it("畳んだままでも、明細が何本あるかは点の数で分かる", async () => {
+  it("取引行には右端の展開シェブロンと編集ボタンが付く", async () => {
     await openJournal();
 
     const salary = screen.getByRole("button", { name: /1月分給与/ });
-    expect(within(salary).getByLabelText("2 postings")).toBeTruthy();
-    expect(salary.querySelectorAll(".dot")).toHaveLength(2);
+    expect(salary.getAttribute("title")).toBe("2 postings");
+    const row = salary.closest(".row")!;
+    expect(row.querySelector(".cell-actions .row-chevron")).toBeTruthy();
+    expect(row.querySelector(".cell-actions .open-entry")).toBeTruthy();
   });
 
   it("残高の確認の金額は、仕訳の明細と同じ列に並ぶ", async () => {
@@ -749,7 +751,7 @@ describe("種別のトグルで絞り込む", () => {
     screen
       .getAllByRole("listitem")
       .filter((item) => item.classList.contains("entry"))
-      .map((item) => item.querySelector(".cell-flag")?.textContent ?? "");
+      .map((item) => item.getAttribute("data-kind") ?? "");
 
   it("Txn を切ると取引が消え、もう一度押すと戻る", async () => {
     await openJournal();
