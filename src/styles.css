@@ -5128,9 +5128,10 @@ button.row-body::after {
     padding-inline: 0.5rem;
   }
 
-  /* 上パネル。下の入力セクション (42%) を除いた領域を占め、保存ボタンを下端に置く */
+  /* 上パネル。4欄と保存ボタンが収まる高さを確保しつつ、余りがあれば保存ボタンを
+     下端に置く */
   .simple-confirm {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
     padding: 0 0.5rem;
   }
@@ -5164,7 +5165,8 @@ button.row-body::after {
     font-size: var(--text-sm);
   }
 
-  /* 下基準の別セクション。科目選択は画面下から 42% を占め、横幅いっぱいに広げる */
+  /* 下基準の別セクション。科目選択は画面下から 60% を基準にし、背の低い画面では
+     上パネルの欄が隠れない範囲まで自動で譲る */
   .simple-bottom {
     flex: 0 1 auto;
     min-height: 0;
@@ -5173,11 +5175,11 @@ button.row-body::after {
   }
 
   .simple-bottom[data-mode="pick"] {
-    flex: 0 0 42%;
+    flex: 0 999 60%;
   }
 
   .simple-bottom[data-mode="suggest"] {
-    max-height: 42%;
+    max-height: 60%;
   }
 
   .simple-bottom-head {
