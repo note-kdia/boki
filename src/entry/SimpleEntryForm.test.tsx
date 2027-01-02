@@ -110,6 +110,14 @@ function chosen(label: string): string {
   return row.querySelector(".value")?.textContent ?? "";
 }
 
+/** 仕訳帳から右下の `+` ボタンで簡易入力を開き直す。 */
+async function reopenNew() {
+  const fab = document.querySelector<HTMLButtonElement>(".action-fab");
+  expect(fab).not.toBeNull();
+  fireEvent.click(fab!);
+  await screen.findByRole("button", { name: "7" });
+}
+
 /** 支出の記入で選ぶ二つ。上から勘定科目、出金元。 */
 function chooseExpense(account: string, funding: string) {
   choose("勘定科目", account);
@@ -271,9 +279,9 @@ describe("スマホで一件書く", () => {
     chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
-    // 書けたら金額の段に戻り、どこに書いたかを知らせる
-    expect(await screen.findByRole("button", { name: "7" })).toBeTruthy();
+    // 書けたら仕訳帳へ移り、どこに書いたかを知らせる
     await screen.findByText("main.beancountに保存しました。");
+    expect(screen.getByText("/journal")).toBeTruthy();
 
     expect(await readInEditor("main.beancount")).toContain(
       "Expenses:Food                 1200 JPY",
@@ -336,7 +344,8 @@ describe("スマホで一件書く", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancountに保存しました。");
 
-    // 二件目。金額を打ち直して、科目を選べばそのまま書ける。摘要も空いている
+    // 二件目。仕訳帳から簡易入力を開き直しても、前回の出金元は残っており摘要は空
+    await reopenNew();
     press("8", "0", "0");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
     expect(chosen("出金元")).toBe("Assets:Cash");
@@ -614,6 +623,7 @@ describe("詳細の段は、決まった順に進む", () => {
     fireEvent.click(saveButton());
     await screen.findByText("main.beancountに保存しました。");
 
+    await reopenNew();
     press("5", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
     expect(focusedField()).toBe("勘定科目");
@@ -702,6 +712,7 @@ describe("詳細の段は、決まった順に進む", () => {
     await screen.findByText("main.beancountに保存しました。");
 
     // 同一口座どうしも書ける
+    await reopenNew();
     press("1", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
     pick("Card");
@@ -958,6 +969,7 @@ describe("最近使用の勘定科目", () => {
     fireEvent.click(saveButton());
     await screen.findByText("main.beancountに保存しました。");
 
+    await reopenNew();
     press("5", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
@@ -995,7 +1007,7 @@ describe("最近使用の勘定科目", () => {
 });
 
 describe("保存した直後に元に戻す", () => {
-  it("台帳から取り消され、打っていた内容が欄に戻る", async () => {
+  it("仕訳帳の上に出た知らせから元に戻すと、台帳と仕訳帳から取り消される", async () => {
     await openDetails();
     pick("Grocery");
     pick("Card");
@@ -1003,30 +1015,26 @@ describe("保存した直後に元に戻す", () => {
     type("摘要", "食料品");
     fireEvent.click(saveButton());
     await screen.findByText("main.beancountに保存しました。");
+    expect(screen.getByText("/journal")).toBeTruthy();
 
     fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
     await waitFor(() =>
       expect(screen.queryByText("main.beancountに保存しました。")).toBeNull(),
     );
-
-    // 金額の段のまま、打ち直せる状態に戻っている
-    expect(amount()).toContain("800");
-    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(chosen("勘定科目")).toBe("Expenses:Food:Grocery");
-    expect(screen.getByLabelText("取引先")).toHaveProperty("value", "スーパー");
-    expect(screen.getByLabelText("摘要")).toHaveProperty("value", "食料品");
+    expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
 
     expect(await readInEditor("main.beancount")).not.toContain("スーパー");
   });
 
-  it("次の金額を打ち始めると、知らせと一緒に消える", async () => {
+  it("別の画面へ移って戻ると、保存の知らせは消えている", async () => {
     await openDetails();
     pick("Food");
     pick("Cash");
     fireEvent.click(saveButton());
     await screen.findByRole("button", { name: "元に戻す" });
 
-    press("5");
+    fireEvent.click(screen.getByRole("link", { name: "エディタ" }));
+    fireEvent.click(screen.getByRole("link", { name: "仕訳帳" }));
 
     expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
   });

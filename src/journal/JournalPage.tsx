@@ -5,8 +5,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
-import { EntryForm } from "../entry/EntryForm";
+import { EntryForm, type EntrySaved } from "../entry/EntryForm";
 import { SuggestInput } from "../entry/SuggestInput";
 import { EntryDialog } from "./EntryDialog";
 import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
@@ -90,10 +91,14 @@ const VIEW_LABEL_KEY: Record<JournalView, keyof Messages["journal"]["views"]> =
   };
 
 export function JournalPage() {
-  const { state, accountOrder } = useLedger();
+  const { state, save, accountOrder } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [effective, remember] = useRememberedParams(CRITERIA_KEY);
+  /** 簡易入力から戻ってきた直後の保存結果。元に戻すに使う。 */
+  const [written, setWritten] = useState(() => writtenFrom(location.state));
   /** 台帳の該当箇所を開いている記入。閉じているあいだは undefined。 */
   const [opened, setOpened] = useState<JournalEntry | undefined>(undefined);
 
@@ -208,6 +213,25 @@ export function JournalPage() {
 
   return (
     <div className="journal-page" data-layout={layoutStyle}>
+      {written !== undefined && (
+        <SavedNotice
+          written={written}
+          // 書いたものがそのまま残っているときだけ取り消せる
+          onUndo={
+            state.files[written.file] === written.after
+              ? async () => {
+                  await save(written.file, written.before);
+                  setWritten(undefined);
+                  navigate(`${location.pathname}${location.search}`, {
+                    replace: true,
+                    state: null,
+                  });
+                }
+              : undefined
+          }
+          m={m}
+        />
+      )}
       <FilterBar
         m={m}
         criteria={criteria}
@@ -837,5 +861,47 @@ function Units({
         ))}
       </span>
     </>
+  );
+}
+
+/** 記入画面から渡ってきた保存結果。履歴に残る値なので形を確かめてから使う。 */
+function writtenFrom(state: unknown): EntrySaved | undefined {
+  if (typeof state !== "object" || state === null) return undefined;
+  const saved = (state as { saved?: unknown }).saved;
+  if (typeof saved !== "object" || saved === null) return undefined;
+  const { file, before, after } = saved as Record<string, unknown>;
+  if (typeof file !== "string") return undefined;
+  if (typeof before !== "string" || typeof after !== "string") return undefined;
+  return { file, before, after };
+}
+
+function SavedNotice({
+  written,
+  onUndo,
+  m,
+}: {
+  written: EntrySaved;
+  onUndo: (() => Promise<void>) | undefined;
+  m: Messages;
+}) {
+  const [undoing, setUndoing] = useState(false);
+
+  return (
+    <div className="notice entry-saved" role="status">
+      <p>{m.entry.savedTo(written.file)}</p>
+      {onUndo !== undefined && (
+        <button
+          type="button"
+          className="link-button"
+          disabled={undoing}
+          onClick={() => {
+            setUndoing(true);
+            void onUndo().finally(() => setUndoing(false));
+          }}
+        >
+          {m.entry.cancelSaved}
+        </button>
+      )}
+    </div>
   );
 }

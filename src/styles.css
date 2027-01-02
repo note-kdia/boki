@@ -1062,6 +1062,21 @@ button.danger-solid {
   align-items: baseline;
 }
 
+/* 仕訳帳の上に出す保存の知らせ。左に書き込み先、右に元に戻す */
+.journal-page > .entry-saved {
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--layer-01);
+  color: var(--fg);
+}
+
+.journal-page > .entry-saved p {
+  margin: 0;
+}
+
 .notice.error {
   color: var(--error);
 }

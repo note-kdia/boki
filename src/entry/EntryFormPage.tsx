@@ -73,6 +73,10 @@ export function EntryFormPage() {
           // 履歴は置き換える
           setParams({ form: "full" }, { replace: true });
         }}
+        onSaved={(saved) => {
+          // 簡易入力は保存したら仕訳帳へ移り、取り消しに使う保存結果を渡す
+          navigate("/journal", { state: { saved }, replace: true });
+        }}
         /*
          * 段を移るたびに履歴が積もるので、記入をやめたら一つ戻る
          * (`navigate(-1)`) のではなく仕訳帳へ移る。

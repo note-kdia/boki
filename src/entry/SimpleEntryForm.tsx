@@ -11,6 +11,7 @@ import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
+import type { EntrySaved } from "./EntryForm";
 import { BackspaceButton, Keypad } from "./Keypad";
 import {
   evaluate,
@@ -26,7 +27,7 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
-import { rememberAccount } from "./recentAccounts";
+import { readRecent, rememberAccount } from "./recentAccounts";
 import { SimpleDetails } from "./SimpleDetails";
 import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
@@ -136,6 +137,8 @@ export type SimpleEntryFormProps = {
    * 置いた側はそれを seed にして詳細を出す。
    */
   onDetailed(draft: TransactionDraft | BalanceDraft): void;
+  /** 保存できたときに呼び出す。行き先 (仕訳帳など) は置いた側が決める。 */
+  onSaved?(saved: EntrySaved): void;
   /** 記入をやめる。どこへ戻るかは置いた側が決める。 */
   onClose(): void;
 };
@@ -162,6 +165,7 @@ function LoadedSimpleForm({
   startAt,
   onStep,
   onDetailed,
+  onSaved,
   onClose,
 }: SimpleEntryFormProps & {
   ledger: Extract<LedgerState, { status: "ready" }>;
@@ -188,10 +192,18 @@ function LoadedSimpleForm({
     [files, snapshot],
   );
   const currency = suggestions.currencies[0] ?? "";
+  // 前回この端末で保存した出金元 (台帳にあるもの) を引き継ぐ
+  const blank = useMemo(() => {
+    const lastFunding = readRecent("funding").find((account) =>
+      suggestions.accounts.includes(account),
+    );
+    return {
+      ...emptySimple(today(), currency),
+      funding: lastFunding ?? "",
+    };
+  }, [suggestions.accounts, currency]);
 
-  const [form, setForm] = useState<SimpleState>(
-    () => initial ?? emptySimple(today(), currency),
-  );
+  const [form, setForm] = useState<SimpleState>(() => initial ?? blank);
   // 通貨を打ち替えているあいだだけ、金額の脇が入力欄になる
   const [editingCurrency, setEditingCurrency] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -199,9 +211,7 @@ function LoadedSimpleForm({
   const [result, setResult] = useState<SaveResult | undefined>(undefined);
   // 失っても困らない中身。詳細から打ちかけを持ってきたときも空と比べるので、
   // 持ってきた分は未保存の入力になる
-  const [settled, setSettled] = useState(() =>
-    typedContent(emptySimple(today(), currency)),
-  );
+  const [settled, setSettled] = useState(() => typedContent(blank));
   useUnsavedWork(saving || typedContent(form) !== settled);
 
   const target = chooseTarget(candidates, {
@@ -274,6 +284,10 @@ function LoadedSimpleForm({
       setForm(next);
       // 残した出金元などは、いま保存した記入と同じもの
       setSettled(typedContent(next));
+      if (onSaved !== undefined) {
+        onSaved({ file: target, before: outcome.before, after: outcome.after });
+        return;
+      }
       // 書き終えた段へ「戻る」で戻らないよう、履歴は置き換える
       backToAmount();
     } finally {
