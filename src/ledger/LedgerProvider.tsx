@@ -9,10 +9,10 @@ import {
 
 import {
   ACCOUNTS_FILE,
-  EMPTY_ACCOUNT_ORDER,
-  formatAccountOrder,
-  parseAccountOrder,
-  type AccountOrder,
+  EMPTY_ACCOUNT_SETTINGS,
+  formatAccountSettings,
+  parseAccountSettings,
+  type AccountSettings,
 } from "../accounts/accountOrder";
 import {
   adoptEntryPoint,
@@ -102,9 +102,19 @@ export function LedgerProvider({
   const remoteWork = useRef(0);
   // 登録済みのリモート。台帳を開くたびに読み直し、登録すると入れ替わる。
   const [remote, rememberRemote] = useState<string | undefined>(undefined);
-  // 勘定科目の並び順 (`accounts.json`)。台帳の読み込みや git 更新のたびに読み直す。
-  const [accountOrder, setAccountOrder] =
-    useState<AccountOrder>(EMPTY_ACCOUNT_ORDER);
+  // 勘定科目の並び順とアイコン (`accounts.json`)。台帳の読み込みや git 更新の
+  // たびに読み直す。
+  const [accountSettings, setAccountSettings] = useState<AccountSettings>(
+    EMPTY_ACCOUNT_SETTINGS,
+  );
+  // 描画を待たずに見る最新の値。並び順とアイコンの保存が続いても、後の保存が
+  // 先の変更を消さないようにする
+  const latestSettings = useRef<AccountSettings>(EMPTY_ACCOUNT_SETTINGS);
+  const settingsWrite = useRef<Promise<void>>(Promise.resolve());
+  const adoptSettings = useCallback((next: AccountSettings) => {
+    latestSettings.current = next;
+    setAccountSettings(next);
+  }, []);
   const registry = useRef<LedgerRegistry | undefined>(undefined);
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
@@ -262,15 +272,15 @@ export function LedgerProvider({
       // 履歴が伸びたらここで数え直す
       unlisten = files.history.onCommitted(countAgain);
 
-      const readAccountOrder = async () =>
-        parseAccountOrder((await files.read(ACCOUNTS_FILE))?.content);
+      const readAccountSettings = async () =>
+        parseAccountSettings((await files.read(ACCOUNTS_FILE))?.content);
 
       // 働く木が動いたら、そのテキストで組み直す
       const refresh = async () => {
         const snapshot = await scheduler.request(await readAll(), entryPoint);
-        const order = await readAccountOrder();
+        const settings = await readAccountSettings();
         if (!cancelled) {
-          setAccountOrder(order);
+          adoptSettings(settings);
           setState({ status: "ready", snapshot, files: latest });
         }
         countAgain();
@@ -326,9 +336,9 @@ export function LedgerProvider({
       if (!cancelled) rememberRemote(openRemote);
 
       const snapshot = await build(await readAll(), entryPoint);
-      const order = await readAccountOrder();
+      const settings = await readAccountSettings();
       if (!cancelled) {
-        setAccountOrder(order);
+        adoptSettings(settings);
         setState({ status: "ready", snapshot, files: latest });
       }
       countAgain();
@@ -366,8 +376,8 @@ export function LedgerProvider({
           if (opened) closeLedgerResources(opened);
         });
     };
-    // withRemote は作り直されない (中身は ref と setState だけ)
-  }, [open, current, withRemote]);
+    // withRemote と adoptSettings は作り直されない (中身は ref と setState だけ)
+  }, [open, current, withRemote, adoptSettings]);
 
   /** 読み込みが済んでいれば git の操作。まだなら断る。 */
   const loaded = (): GitOps => {
@@ -376,6 +386,35 @@ export function LedgerProvider({
       throw new Error("The ledger is not loaded yet, so git is not available");
     }
     return ops;
+  };
+
+  /**
+   * `accounts.json` の一部を差し替えて保存する関数。
+   *
+   * 画面には先に反映し、書き込みは呼ばれた順に一つずつ行う。書けなければ画面を
+   * 元に戻して、呼んだ側に誤りを伝える。
+   */
+  const saveSettings = async (patch: Partial<AccountSettings>, note: string) => {
+    // 待っているあいだに台帳を切り替えても、呼ばれたときの台帳に書く
+    const files = sideFiles.current;
+    if (files === undefined) {
+      throw new Error("The ledger is not loaded yet, so nothing can be saved");
+    }
+    const previous = latestSettings.current;
+    const next = { ...previous, ...patch };
+    adoptSettings(next);
+
+    const write = settingsWrite.current.then(() =>
+      files.write(ACCOUNTS_FILE, formatAccountSettings(next), note),
+    );
+    // 一度の失敗で、後の保存まで止めない。失敗はこの呼び出しの `write` が伝える
+    settingsWrite.current = write.catch(() => undefined);
+    try {
+      await write;
+    } catch (error: unknown) {
+      if (latestSettings.current === next) adoptSettings(previous);
+      throw error;
+    }
   };
 
   return (
@@ -395,7 +434,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
-            setAccountOrder(EMPTY_ACCOUNT_ORDER);
+            adoptSettings(EMPTY_ACCOUNT_SETTINGS);
             setCurrent(id);
           },
           create: async (name) => {
@@ -418,7 +457,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
-            setAccountOrder(EMPTY_ACCOUNT_ORDER);
+            adoptSettings(EMPTY_ACCOUNT_SETTINGS);
             setCurrent(entry.id);
           },
           clone: async (url) => {
@@ -455,7 +494,7 @@ export function LedgerProvider({
             setState({ status: "loading" });
             setTracking(undefined);
             rememberRemote(undefined);
-            setAccountOrder(EMPTY_ACCOUNT_ORDER);
+            adoptSettings(EMPTY_ACCOUNT_SETTINGS);
             setCurrent(entry.id);
             return outcome;
           },
@@ -501,15 +540,12 @@ export function LedgerProvider({
           return await list(source, line, character);
         },
         sidecar,
-        accountOrder,
-        saveAccountOrder: async (next) => {
-          await sidecar.write(
-            ACCOUNTS_FILE,
-            formatAccountOrder(next),
-            "Update account order",
-          );
-          setAccountOrder(next);
-        },
+        accountOrder: accountSettings.order,
+        saveAccountOrder: (order) =>
+          saveSettings({ order }, "Update account order"),
+        accountAppearance: accountSettings.appearance,
+        saveAccountAppearance: (appearance) =>
+          saveSettings({ appearance }, "Update account icons"),
         git: {
           tracking,
           syncing,

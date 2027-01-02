@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { AccountAppearanceMap } from "../accounts/accountAppearance";
 import type { AccountOrder } from "../accounts/accountOrder";
 import type { LedgerEntry } from "../storage/ledgers";
 import type {
@@ -151,6 +152,13 @@ export type LedgerContextValue = {
   accountOrder: AccountOrder;
   /** 勘定科目の並び順を `accounts.json` へ保存してコミットする。 */
   saveAccountOrder(next: AccountOrder): Promise<void>;
+  /**
+   * 選んだ勘定科目のアイコンと色 (`accounts.json`)。載っていない科目は名前から
+   * 推定するので、表示には `resolveAppearance` を通す。
+   */
+  accountAppearance: AccountAppearanceMap;
+  /** 勘定科目のアイコンと色を `accounts.json` へ保存してコミットする。 */
+  saveAccountAppearance(next: AccountAppearanceMap): Promise<void>;
   /**
    * 直近に組んだ台帳に BQL を投げる。集計はこちらに寄せる (残高や合計を
    * 自前で足すと、`pad` の穴埋めのように台帳の側でしか分からないものを

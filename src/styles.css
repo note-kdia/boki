@@ -31,6 +31,17 @@
   --on-toggle: #ffffff;
   /* 絞り込んだ口座に当たった明細の地色。背景に混ぜるので、明るい地でも暗い地でも同じ濃さになる */
   --tint-match: color-mix(in srgb, var(--primary) 12%, var(--bg));
+  /* 勘定科目のアイコンの色。アイコンだけに使い、枠や地色には使わない */
+  --account-default: var(--fg);
+  --account-blue: #0f62fe;
+  --account-cyan: #0072c3;
+  --account-teal: #007d79;
+  --account-green: #198038;
+  --account-yellow: #b28600;
+  --account-orange: #ba4e00;
+  --account-red: #da1e28;
+  --account-magenta: #d02670;
+  --account-purple: #8a3ffc;
   /* 造形・寸法トークン (Carbon 準拠の直線的造形) */
   --radius: 0px;
   --control-height: 2rem;
@@ -101,6 +112,15 @@
     --toggle-on: #f4f4f4;
     --toggle-on-hover: #e0e0e0;
     --on-toggle: #161616;
+    --account-blue: #78a9ff;
+    --account-cyan: #33b1ff;
+    --account-teal: #08bdba;
+    --account-green: #42be65;
+    --account-yellow: #f1c21b;
+    --account-orange: #ff832b;
+    --account-red: #ff8389;
+    --account-magenta: #ff7eb6;
+    --account-purple: #be95ff;
     --syntax-date: #a99cf0;
     --syntax-keyword: #d09ae0;
     --syntax-account: #42be65;
@@ -2505,9 +2525,6 @@ button.row-body::after {
  * 端末を片手で持ったまま、打つところと次に押すところが動かないようにする。
  */
 .simple-entry {
-  /* 上に貼り付いている頭の行の高さ (余白を含む)。一覧の見出しはこの下に
-     貼り付く */
-  --step-head: 3.8rem;
   /* 広い画面で `?form=simple` を開いたときに、間延びさせない。画面がこれより
      広ければ左右に同じだけ余らせる (左に寄せない) */
   max-width: 28rem;
@@ -2787,20 +2804,178 @@ button.row-body::after {
   background: var(--layer-01);
 }
 
-.simple-bottom-head {
-  flex: none;
-  margin: 0;
-  padding: 0.45rem 0.5rem;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-}
-
 .simple-bottom-body {
   min-height: 0;
 }
 
-.simple-bottom .account-picker {
-  --picker-bg: var(--layer-01);
+/*
+ * 勘定科目と出金元 (入金先) のマス。上下に並べ、境目に線を引く。見出しは階層を
+ * 移ると戻る行に替わるので、どちらも同じ高さにしてマスの位置を動かさない。
+ */
+.account-tier {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.account-tier + .account-tier {
+  border-top: 1px solid var(--line);
+}
+
+.account-tier-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.account-tier-head svg {
+  flex: none;
+}
+
+.account-tier-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0 0.5rem 0.5rem;
+  list-style: none;
+}
+
+.account-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.35rem 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+.account-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 押すと下の階層に移るマスの印 */
+.account-tile-drill {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+
+/* いま選んでいる科目 (Carbon の選択可能タイル: 太い枠) */
+.account-tile[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.account-tile:active {
+  background: var(--layer-hover);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Carbon Gray 100: --layer-01 上のネスト要素は一段明るい --layer-02 */
+  .account-tile {
+    border-color: var(--layer-02);
+    background: var(--layer-02);
+  }
+
+  .account-tile[aria-current="true"] {
+    border-color: var(--accent);
+  }
+
+  .account-tile:active {
+    background: var(--layer-hover);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .account-tile:hover {
+    background: var(--layer-hover);
+  }
+}
+
+/* 日付の三つのボタン */
+.quick-date {
+  display: flex;
+}
+
+.quick-date button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quick-date > * + * {
+  margin-left: -1px;
+}
+
+.quick-date button[aria-pressed="true"] {
+  border-color: var(--toggle-on);
+  background: var(--toggle-on);
+  color: var(--on-toggle);
+}
+
+/* 透明な日付の入力欄を、ボタンの上に重ねる */
+.quick-date-other {
+  position: relative;
+}
+
+.quick-date-other input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* 入力欄は見えないので、焦点の枠は外側に描く */
+.quick-date-other:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 /* 打った字に当てはまる取引先 */
@@ -2902,150 +3077,6 @@ button.row-body::after {
 /* 詳細のフォームへ移るボタンは行の右端に */
 .step-head .mode-switch {
   margin-left: auto;
-}
-
-/*
- * 見出しはスクロールしても上に固定する (sticky)。固定する位置は `--picker-top`。
- *
- * 「最近使用」と「一覧」で同じ形にする。
- */
-.account-picker h3 {
-  position: sticky;
-  top: var(--picker-top);
-  /* 勘定科目の行より手前。行はこの下をくぐって流れる */
-  z-index: var(--z-sticky-head);
-  display: flex;
-  align-items: center;
-  /* 段が違っても同じ高さ。貼り付く位置の計算もこの高さで積む */
-  min-height: var(--picker-heading);
-  margin: 0;
-  /* 頭は下の行と揃える。根の下の一段目は字下げしない */
-  padding: 0 0.4rem;
-  /* 地色を敷いて、下に並ぶ勘定科目と読み分ける。固定されるので透けない色にする */
-  background: var(--layer-02);
-  color: var(--fg);
-  font-size: 0.8rem;
-  font-weight: 400;
-}
-
-/*
- * 段のあいだの余白は、前の段の内側に持つ (padding)。あいだに空きを置くと、
- * スクロールしたときにその隙間から中身が透ける。前の段の見出しが押し出されて
- * から、次の段の見出しが固定されるまでのあいだ、覆うものが無くなるため。内側に
- * 持てば、前の見出しはその余白の終わりまで固定されたままになる。
- */
-.account-picker {
-  /* 固定される親行の地色。下半分 (--layer-01) の中ではトレイの色に合わせる */
-  --picker-bg: var(--bg);
-  /* 見出しが貼り付く位置。画面ごとスクロールするときは、頭の行の下 */
-  --picker-top: calc(var(--top-height) + var(--step-head));
-  /* 見出しと行の高さ。段をまたいで同じにし、貼り付く位置もこれで積む */
-  --picker-heading: 2.08rem;
-  --picker-row: calc(2.6rem + 1px);
-}
-
-.account-picker section {
-  padding-bottom: 1.6rem;
-}
-
-/* まだ何も書いていないとき。並ぶものが無いことだけを薄く出す */
-.account-picker .notice {
-  margin: 0;
-  padding: 0.4rem 0;
-}
-
-.account-picker ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.account-picker li > button,
-.account-picker li > .branch {
-  /* 最近使ったも一覧も、行の高さは同じ */
-  min-height: var(--picker-row);
-  /* 境目は一行ずつ、その行の頭から。字下げのぶん線も右へずれるので、どこが
-     どの下にあるのかが線だけでも分かる */
-  border-top: 1px solid var(--line);
-}
-
-/*
- * 一覧は親子のまま、字下げで並べる。字下げの幅はここで決める。
- *
- * スクロールしているあいだ、いま見ている科目の親は上に固定する。固定する高さは
- * 「段の見出しの下」から、深さのぶんだけ一行ずつ下げる。
- */
-.account-tree {
-  --tree-indent: 1.6rem;
-}
-
-.account-tree .has-children > button,
-.account-tree .has-children > .branch {
-  position: sticky;
-  top: calc(
-    var(--picker-top) + var(--picker-heading) + var(--depth) * var(--picker-row)
-  );
-  /* 浅い行ほど手前。深い行が上って来ても、親の上には出ない。いちばん浅い行でも
-     段の見出しより後ろ */
-  z-index: calc(var(--z-sticky-head) - 1 - var(--depth));
-}
-
-/* 固定されるので、地は透けない色で塗る (下を流れる行が透けないように) */
-.account-tree .has-children > button {
-  background: var(--picker-bg);
-}
-
-.account-tree ul {
-  margin: 0;
-  padding-left: var(--tree-indent);
-  list-style: none;
-}
-
-/*
- * 台帳に無い中継ぎの節。通り道として置くだけで、押しても何も起きない。
- * 字も地色も選べる行と同じで、違うのは右端の印が無いことだけ。
- */
-.account-tree .branch {
-  margin: 0;
-  padding: 0.6rem 0.4rem;
-  /* 固定されるので、地は透けない色で塗る (下を流れる行が透けないように) */
-  background: var(--picker-bg);
-}
-
-.account-picker button {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0.6rem 0.4rem;
-  border: none;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-}
-
-/*
- * 選べる行の右端に置く印。押すとその科目が決まる、ということをこれで出す。
- * 中継ぎの節には付かないので、印の有無だけで選べるかどうかが読める。
- */
-.account-picker button::after {
-  content: "›";
-  margin-left: auto;
-  padding: 0 0.4rem 0 0.5rem;
-  color: var(--muted);
-  font-size: 1.4rem;
-  line-height: 1;
-}
-
-/* いま選んでいる科目 (Carbon の選択状態: 地色と左の線)。固定される行でも透け
-   ない色にする */
-.account-picker button[aria-current="true"] {
-  background: var(--layer-02);
-  box-shadow: inset 3px 0 0 var(--primary);
-}
-
-.account-picker button:active {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
 .simple-next {
@@ -4799,6 +4830,103 @@ button.row-body::after {
   white-space: nowrap;
 }
 
+/* 勘定科目のアイコン。隣の名前が長くても縮めない */
+.account-icon {
+  flex: none;
+  color: var(--account-default);
+}
+
+.account-icon[data-color="blue"] {
+  color: var(--account-blue);
+}
+
+.account-icon[data-color="cyan"] {
+  color: var(--account-cyan);
+}
+
+.account-icon[data-color="teal"] {
+  color: var(--account-teal);
+}
+
+.account-icon[data-color="green"] {
+  color: var(--account-green);
+}
+
+.account-icon[data-color="yellow"] {
+  color: var(--account-yellow);
+}
+
+.account-icon[data-color="orange"] {
+  color: var(--account-orange);
+}
+
+.account-icon[data-color="red"] {
+  color: var(--account-red);
+}
+
+.account-icon[data-color="magenta"] {
+  color: var(--account-magenta);
+}
+
+.account-icon[data-color="purple"] {
+  color: var(--account-purple);
+}
+
+/* アイコンと色を選ぶ欄 */
+.appearance-editor {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+
+/* 十色を必ず一列に収める */
+.appearance-colors {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 2.5rem));
+}
+
+.appearance-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: 0.25rem;
+  max-height: 11.5rem;
+  margin: 0.5rem 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.appearance-colors button,
+.appearance-icons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+}
+
+.appearance-colors button[aria-pressed="true"],
+.appearance-icons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .appearance-colors button:hover,
+  .appearance-icons button:hover {
+    background: var(--layer-hover);
+  }
+}
+
+.appearance-swatch {
+  width: 1.25rem;
+  height: 1.25rem;
+  background: currentColor;
+}
+
 .account-actions-cell {
   display: inline-flex;
   align-items: center;
@@ -4974,7 +5102,6 @@ button.row-body::after {
 
   /* ---------- 簡易入力: 段に共通 ---------- */
   .simple-entry {
-    --step-head: 3.25rem;
     width: 100%;
   }
 
@@ -4995,14 +5122,8 @@ button.row-body::after {
     font-size: var(--text-base);
   }
 
-  .account-picker {
-    /* 一行の高さ (16px の字と上下の余白と罫線)。親の行を固定する位置に使う */
-    --picker-row: calc(2.8rem + 1px);
-  }
-
-  .account-picker h3 {
-    color: var(--fg);
-    font-size: var(--text-sm);
+  .quick-date button {
+    min-height: 2.75rem;
   }
 
   /*
@@ -5300,10 +5421,6 @@ button.row-body::after {
     max-height: 45%;
   }
 
-  .simple-bottom-head {
-    padding: 0.45rem 1rem;
-  }
-
   .simple-bottom-body {
     flex: 0 1 auto;
     min-height: 0;
@@ -5311,25 +5428,25 @@ button.row-body::after {
     overscroll-behavior: contain;
   }
 
-  .simple-bottom[data-mode="pick"] .simple-bottom-body {
+  /* 勘定科目と出金元は、それぞれの中でスクロールする。出金元は口座の数だけの
+     高さにし、多いときも勘定科目の場所を半分以上は残す */
+  .simple-bottom[data-mode="pick"] .account-tier {
     flex: 1 1 0;
   }
 
-  /* 下半分の中でスクロールするので、見出しはその頭に貼り付く */
-  .simple-bottom .account-picker {
-    --picker-top: 0px;
+  .simple-bottom[data-mode="pick"] .account-tier + .account-tier {
+    flex: 0 1 auto;
+    max-height: 45%;
   }
 
-  .simple-bottom .account-picker h3 {
-    padding-inline: 1rem;
+  .account-grid {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .simple-bottom .account-picker > section > ul {
-    padding-inline: 0.6rem;
-  }
-
-  .simple-bottom .account-picker .notice {
-    padding: 0.6rem 1rem;
+  .account-tier-head {
+    min-height: 2.25rem;
   }
 
   .simple-quick-chips {
@@ -5359,7 +5476,8 @@ button.row-body::after {
   .simple-details:not([data-keyboard="true"]),
   .simple-details:not([data-keyboard="true"]) .simple-fields,
   .simple-details:not([data-keyboard="true"]) .simple-bottom,
-  .simple-details:not([data-keyboard="true"]) .simple-bottom-body {
+  .simple-details:not([data-keyboard="true"]) .simple-bottom-body,
+  .simple-details:not([data-keyboard="true"]) .account-grid {
     height: auto;
     overflow: visible;
   }
@@ -5379,13 +5497,14 @@ button.row-body::after {
     margin-top: 0.5rem;
   }
 
-  /* 画面ごとスクロールするので、頭の行と見出しの貼り付く位置も元に戻す */
-  .simple-details:not([data-keyboard="true"]) .step-head {
-    position: sticky;
+  .simple-details:not([data-keyboard="true"]) .simple-bottom[data-mode="pick"] .account-tier {
+    flex: none;
+    max-height: none;
   }
 
-  .simple-details:not([data-keyboard="true"]) .simple-bottom .account-picker {
-    --picker-top: calc(var(--top-height) + var(--step-head));
+  /* 画面ごとスクロールするので、頭の行の貼り付く位置も元に戻す */
+  .simple-details:not([data-keyboard="true"]) .step-head {
+    position: sticky;
   }
 }
 

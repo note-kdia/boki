@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -266,20 +273,18 @@ describe("並び替えモードと他画面への反映", () => {
     );
     expect(bsNames.indexOf("Cash")).toBeLessThan(bsNames.indexOf("Bank"));
 
-    // 3. モバイル簡易入力の科目選択（一覧）に反映される
+    // 3. モバイル簡易入力の勘定科目のマスに反映される
     narrowScreen();
     fireEvent.click(document.querySelector<HTMLButtonElement>(".action-fab")!);
     fireEvent.click(await screen.findByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    const allSection = await screen.findByRole("region", {
-      name: MESSAGES.ja.entry.simple.all,
+    const grid = await screen.findByRole("region", {
+      name: MESSAGES.ja.entry.account,
     });
-    const pickerButtons = [...allSection.querySelectorAll("button")].map(
+    const tileNames = [...grid.querySelectorAll("li")].map(
       (el) => el.textContent ?? "",
     );
-    expect(pickerButtons.indexOf("Rent")).toBeLessThan(
-      pickerButtons.indexOf("Food"),
-    );
+    expect(tileNames.indexOf("Rent")).toBeLessThan(tileNames.indexOf("Food"));
 
     // 4. 勘定科目画面に戻って並び替えモードからリセットすると元の名前順に戻る
     wideScreen();
@@ -300,5 +305,98 @@ describe("並び替えモードと他画面への反映", () => {
         "Travel",
       ]);
     });
+  });
+});
+
+/** その行のアイコンと色。アイコンの無い行では undefined。 */
+function rowIcon(name: string): string | undefined {
+  const row = [...document.querySelectorAll(".account-row")].find(
+    (el) => el.querySelector(".account-name-text")?.textContent === name,
+  );
+  const icon = row?.querySelector<SVGElement>(".account-icon");
+  return icon ? `${icon.dataset.icon} ${icon.dataset.color}` : undefined;
+}
+
+function pressIn(group: string, name: string) {
+  fireEvent.click(
+    within(screen.getByRole("group", { name: group })).getByRole("button", {
+      name,
+    }),
+  );
+}
+
+describe("アイコンと色", () => {
+  const m = MESSAGES.ja.accounts;
+
+  it("根の直下の科目に推定のアイコンが付き、その科目でだけ選び直せる", async () => {
+    await openAccounts();
+
+    expect(rowIcon("Food")).toBe("restaurant orange");
+    expect(rowIcon("Bank")).toBe("finance blue");
+    // 子は親と同じものになるので、行には出さず、選ぶ欄も無い
+    expect(rowIcon("Yucho")).toBeUndefined();
+    clickAccountRow("Yucho");
+    expect(screen.queryByRole("group", { name: m.icon })).toBeNull();
+
+    // 中継ぎの科目 (open していない Assets:Bank) でも選べる
+    clickAccountRow("Bank");
+    expect(screen.getByRole("group", { name: m.icon })).toBeTruthy();
+  });
+
+  it("選ぶとすぐaccounts.jsonに保存され、並び替えても残り、自動に戻すと推定に戻る", async () => {
+    const ledger = await openTestLedger({
+      files: LEDGER,
+      entryPoint: "main.beancount",
+    });
+    render(
+      <MemoryRouter initialEntries={["/accounts"]}>
+        <LedgerProvider open={() => Promise.resolve(ledger)}>
+          <App />
+        </LedgerProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Yucho");
+    const saved = async () =>
+      JSON.parse((await ledger.files.read("accounts.json"))?.content ?? "{}") as {
+        order?: unknown;
+        appearance?: unknown;
+      };
+
+    clickAccountRow("Food");
+    const reset = () =>
+      screen.getByRole<HTMLButtonElement>("button", { name: m.resetAppearance });
+    expect(reset().disabled).toBe(true);
+
+    // 続けて押しても、先に選んだほうが消えない
+    pressIn(m.icon, m.icons.apple);
+    pressIn(m.color, m.colors.red);
+    expect(rowIcon("Food")).toBe("apple red");
+    await waitFor(async () =>
+      expect((await saved()).appearance).toEqual({
+        "Expenses:Food": { icon: "apple", color: "red" },
+      }),
+    );
+
+    // 並び替えても、選んだアイコンは残る
+    fireEvent.click(screen.getByRole("button", { name: m.reorder }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.moveUp("Expenses:Rent") }),
+    );
+    await waitFor(async () =>
+      expect((await saved()).order).toHaveProperty("Expenses"),
+    );
+    expect((await saved()).appearance).toEqual({
+      "Expenses:Food": { icon: "apple", color: "red" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.reorder }));
+
+    // 自動に戻すと推定のアイコンになり、並び順は残る
+    clickAccountRow("Food");
+    fireEvent.click(reset());
+    expect(rowIcon("Food")).toBe("restaurant orange");
+    await waitFor(async () =>
+      expect((await saved()).appearance).toBeUndefined(),
+    );
+    expect((await saved()).order).toHaveProperty("Expenses");
   });
 });

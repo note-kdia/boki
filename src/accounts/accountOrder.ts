@@ -1,7 +1,13 @@
 import { rootNames, type AccountRoots } from "../ledger/accountRoots";
+import {
+  EMPTY_ACCOUNT_APPEARANCE,
+  readAppearance,
+  type AccountAppearanceMap,
+} from "./accountAppearance";
 
 /**
  * 勘定科目の表示順。台帳ディレクトリの `accounts.json` に保存し、git で同期する。
+ * 同じファイルにアイコンと色 (`accountAppearance.ts`) も入っている。
  *
  * 親のパス（例: `"Expenses"` や `"Assets:Bank"`）ごとに、その直下の子パスを並べた
  * 配列を持つ。階層ごとに管理することで、親を動かしたときに子孫もまとめて追従し、
@@ -15,6 +21,17 @@ export type AccountOrder = Readonly<Record<string, readonly string[]>>;
 
 export const EMPTY_ACCOUNT_ORDER: AccountOrder = {};
 
+/** `accounts.json` の中身。 */
+export type AccountSettings = {
+  order: AccountOrder;
+  appearance: AccountAppearanceMap;
+};
+
+export const EMPTY_ACCOUNT_SETTINGS: AccountSettings = {
+  order: EMPTY_ACCOUNT_ORDER,
+  appearance: EMPTY_ACCOUNT_APPEARANCE,
+};
+
 export function hasCustomOrder(order: AccountOrder): boolean {
   return Object.keys(order).length > 0;
 }
@@ -22,24 +39,36 @@ export function hasCustomOrder(order: AccountOrder): boolean {
 /**
  * `accounts.json` を読む。無ければ空、壊れていれば読める部分だけを採る。
  */
-export function parseAccountOrder(text: string | undefined): AccountOrder {
-  if (text === undefined || text.trim() === "") return EMPTY_ACCOUNT_ORDER;
+export function parseAccountSettings(text: string | undefined): AccountSettings {
+  if (text === undefined || text.trim() === "") return EMPTY_ACCOUNT_SETTINGS;
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return EMPTY_ACCOUNT_ORDER;
+    return EMPTY_ACCOUNT_SETTINGS;
   }
 
-  if (typeof parsed !== "object" || parsed === null) return EMPTY_ACCOUNT_ORDER;
-  const rawOrder = (parsed as { order?: unknown }).order;
-  if (typeof rawOrder !== "object" || rawOrder === null || Array.isArray(rawOrder)) {
+  if (typeof parsed !== "object" || parsed === null) return EMPTY_ACCOUNT_SETTINGS;
+  const { order, appearance } = parsed as {
+    order?: unknown;
+    appearance?: unknown;
+  };
+  return { order: readOrder(order), appearance: readAppearance(appearance) };
+}
+
+/** `accounts.json` から並び順だけを読む。 */
+export function parseAccountOrder(text: string | undefined): AccountOrder {
+  return parseAccountSettings(text).order;
+}
+
+function readOrder(raw: unknown): AccountOrder {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return EMPTY_ACCOUNT_ORDER;
   }
 
   const result: Record<string, string[]> = {};
-  for (const [parent, value] of Object.entries(rawOrder as Record<string, unknown>)) {
+  for (const [parent, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!Array.isArray(value)) continue;
     const cleaned: string[] = [];
     const seen = new Set<string>();
@@ -53,16 +82,37 @@ export function parseAccountOrder(text: string | undefined): AccountOrder {
   return result;
 }
 
-/** `accounts.json` へ書く JSON。git の差分が読みやすいようキーを安定ソートする。 */
+/**
+ * `accounts.json` へ書く JSON。git の差分が読みやすいようキーを安定ソートする。
+ *
+ * ファイル全体を書き直すので、並び順とアイコンの片方だけを変えるときも両方を渡す。
+ * アイコンを一つも選んでいなければ `appearance` は書かない。
+ */
+export function formatAccountSettings({
+  order,
+  appearance,
+}: AccountSettings): string {
+  const sortedOrder = sortedByKey(order).filter(([, list]) => list.length > 0);
+  const sortedAppearance = sortedByKey(appearance).map(
+    ([account, { icon, color }]) => [account, { icon, color }] as const,
+  );
+  const content = {
+    version: 1,
+    order: Object.fromEntries(sortedOrder),
+    ...(sortedAppearance.length > 0 && {
+      appearance: Object.fromEntries(sortedAppearance),
+    }),
+  };
+  return `${JSON.stringify(content, null, 2)}\n`;
+}
+
+/** 並び順だけの `accounts.json`。 */
 export function formatAccountOrder(order: AccountOrder): string {
-  const sorted: Record<string, readonly string[]> = {};
-  for (const parent of Object.keys(order).sort((a, b) => a.localeCompare(b))) {
-    const list = order[parent];
-    if (list !== undefined && list.length > 0) {
-      sorted[parent] = [...list];
-    }
-  }
-  return `${JSON.stringify({ version: 1, order: sorted }, null, 2)}\n`;
+  return formatAccountSettings({ order, appearance: EMPTY_ACCOUNT_APPEARANCE });
+}
+
+function sortedByKey<T>(record: Readonly<Record<string, T>>): [string, T][] {
+  return Object.entries(record).sort(([a], [b]) => a.localeCompare(b));
 }
 
 /**

@@ -16,28 +16,24 @@ import { useComposingText } from "../ui/composingText";
 import { useHeightAboveKeyboard } from "../ui/softKeyboard";
 import { useMessages } from "../ui/useMessages";
 import { under } from "./accountGroups";
-import { AccountPicker } from "./AccountPicker";
+import { DrillDownGrid, FlatGrid } from "./AccountGrid";
 import type { DraftProblem } from "./draft";
-import { readRecent } from "./recentAccounts";
+import { QuickDate } from "./QuickDate";
 import type { SimpleState } from "./simpleDraft";
 import {
   matchOptions,
-  recentLedgerAccounts,
   recentPayees,
   type EntrySuggestions,
-  type RecentAccountRole,
 } from "./suggestions";
 
 /**
  * 簡易の記入の、詳細の段。上半分で確かめ、下半分で操作する。
  *
- * 上半分には金額・日付と四つの欄が常に並び、下半分には、いま選んでいる欄の操作
- * (勘定科目の一覧、取引先の候補、ソフトウェアキーボード) が出る。あいだの操作
- * バーの保存は、必須の欄が揃えばいつでも押せる。
+ * 上半分には金額・日付と四つの欄が常に並ぶ。下半分には、勘定科目か出金元
+ * (入金先) を選んでいるあいだは両方のマスが上下に並び、取引先を打っている
+ * あいだはその候補が出る。保存は、必須の欄が揃えばいつでも押せる。
  *
- * 欄は勘定科目 → 出金元 (入金先) → 取引先 → 摘要の順に進む。前回の出金元が
- * 残っていても飛ばさない。毎回同じ回数・同じ順番で押せるほうが、画面を確かめ
- * ずに手が動くため。
+ * 勘定科目と出金元は、どちらから選んでもよい。両方揃ったところで取引先へ進む。
  */
 
 type Field = "account" | "funding" | "payee" | "narration";
@@ -105,6 +101,8 @@ export function SimpleDetails({
   const [field, setField] = useState<Field>(start);
   // 矢印キーで指している取引先の候補。指していなければ -1
   const [active, setActive] = useState(-1);
+  // 勘定科目の行を押した回数。押すたびにマスを根の直下から出し直す
+  const [restarts, setRestarts] = useState(0);
 
   const dateInput = useRef<HTMLInputElement>(null);
   const accountRow = useRef<HTMLButtonElement>(null);
@@ -121,20 +119,6 @@ export function SimpleDetails({
   );
 
   const today = new Date().toLocaleDateString("sv-SE");
-  const accountRole: RecentAccountRole =
-    form.kind === "balance"
-      ? "balance-account"
-      : field === "funding"
-        ? form.direction === "expense"
-          ? "expense-funding"
-          : "income-funding"
-        : form.direction === "expense"
-          ? "expense-account"
-          : "income-account";
-  const ledgerRecent = useMemo(
-    () => recentLedgerAccounts(directives, today, accountRole, roots),
-    [directives, today, accountRole, roots],
-  );
   const quickPayees = useMemo(
     () => recentPayees(directives, today, QUICK_PAYEES, form.account),
     [directives, today, form.account],
@@ -195,12 +179,12 @@ export function SimpleDetails({
 
   const chooseAccount = (account: string) => {
     onUpdate({ account });
-    // 前回の出金元が残っていても、必ず一度止まる
-    if (transaction) moveTo("funding");
+    // 残高には続きの欄が無い
+    if (transaction) moveTo(form.funding === "" ? "funding" : "payee");
   };
   const chooseFunding = (funding: string) => {
     onUpdate({ funding });
-    moveTo("payee");
+    moveTo(form.account === "" ? "account" : "payee");
   };
   const choosePayee = (chosen: string) => {
     // 先に欄を移る。変換中なら、ここで確定した字が欄に入るので、そのあとに
@@ -281,7 +265,7 @@ export function SimpleDetails({
   const choosing = field === "account" || field === "funding";
   const showPayeeChips =
     field === "payee" && payee.text.trim() === "" && quickPayees.length > 0;
-  const hasBottom = choosing || showPayeeChips || listing;
+  const suggesting = showPayeeChips || listing;
   const fitted =
     height === undefined
       ? undefined
@@ -310,12 +294,10 @@ export function SimpleDetails({
               <span className="currency">{form.currency}</span>
               <span className="number">{amount}</span>
             </button>
-            <input
+            <QuickDate
               ref={dateInput}
-              type="date"
-              aria-label={m.entry.date}
               value={form.date}
-              onChange={(event) => onUpdate({ date: event.target.value })}
+              onChange={(date) => onUpdate({ date })}
             />
           </div>
 
@@ -325,7 +307,10 @@ export function SimpleDetails({
             value={form.account}
             focused={field === "account"}
             autoFocus={start === "account"}
-            onPress={() => moveTo("account")}
+            onPress={() => {
+              setRestarts((count) => count + 1);
+              moveTo("account");
+            }}
           />
 
           {transaction && (
@@ -404,36 +389,38 @@ export function SimpleDetails({
         </div>
       </div>
 
-      {hasBottom && (
+      {choosing && (
+        <div className="simple-bottom" id={PANEL_ID} data-mode="pick">
+          <DrillDownGrid
+            key={restarts}
+            label={labels.account}
+            options={under(suggestions.accounts, choices.account)}
+            roots={roots}
+            rootOrder={choices.account}
+            value={form.account}
+            onChoose={chooseAccount}
+          />
+          {transaction && (
+            <FlatGrid
+              label={labels.funding}
+              options={under(suggestions.accounts, choices.funding)}
+              roots={roots}
+              rootOrder={choices.funding}
+              value={form.funding}
+              onChoose={chooseFunding}
+            />
+          )}
+        </div>
+      )}
+
+      {suggesting && (
         <div
           className="simple-bottom"
           id={PANEL_ID}
-          data-mode={choosing ? "pick" : "suggest"}
-          data-suggest={
-            showPayeeChips ? "chips" : listing ? "matches" : undefined
-          }
+          data-mode="suggest"
+          data-suggest={showPayeeChips ? "chips" : "matches"}
         >
-          {choosing && (
-            <p className="simple-bottom-head">
-              {m.entry.simple.choosing(labels[field])}
-            </p>
-          )}
-
-          {/* 欄ごとに作り直し、前の欄でスクロールした位置を持ち越さない */}
-          <div className="simple-bottom-body" key={field}>
-            {choosing && (
-              <AccountPicker
-                label={labels[field]}
-                options={under(suggestions.accounts, choices[field])}
-                recent={readRecent(field)}
-                ledgerRecent={ledgerRecent}
-                roots={roots}
-                rootOrder={choices[field]}
-                value={form[field]}
-                onChoose={field === "account" ? chooseAccount : chooseFunding}
-              />
-            )}
-
+          <div className="simple-bottom-body">
             {showPayeeChips && (
               <PayeeChips
                 label={m.entry.simple.candidates(labels.payee)}
@@ -471,7 +458,7 @@ export function SimpleDetails({
   );
 }
 
-/** 勘定科目を選ぶ行。押すと、下半分がこの欄の一覧になる。 */
+/** 勘定科目を選ぶ行。押すと、下半分に勘定科目と出金元のマスが出る。 */
 function ChoiceRow({
   ref,
   label,

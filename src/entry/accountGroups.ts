@@ -128,3 +128,40 @@ export function rootBranches(
     }))
     .filter((branch) => branch.selectable || branch.children.length > 0);
 }
+
+/** 木の中の選べる科目を、並びのまま一列に並べる。 */
+export function selectableAccounts(
+  branches: readonly AccountBranch[],
+): string[] {
+  return branches.flatMap((branch) => [
+    ...(branch.selectable ? [branch.account] : []),
+    ...selectableAccounts(branch.children),
+  ]);
+}
+
+/**
+ * 並べて表示するときの短い名前。
+ *
+ * ふだんは末尾の区分だけにし、同じ名前になる科目どうしは、見分けがつくところまで
+ * 親の区分を付ける (`Bank:Main` と `Broker:Main`)。
+ */
+export function shortNames(
+  accounts: readonly string[],
+): ReadonlyMap<string, string> {
+  return new Map(
+    accounts.map((account) => {
+      const segments = account.split(":");
+      const suffixes = segments.map((_, index) =>
+        segments.slice(segments.length - 1 - index).join(":"),
+      );
+      const unique = suffixes.find((suffix) =>
+        accounts.every(
+          (other) =>
+            other === account ||
+            (other !== suffix && !other.endsWith(`:${suffix}`)),
+        ),
+      );
+      return [account, unique ?? account];
+    }),
+  );
+}

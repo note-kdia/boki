@@ -36,6 +36,14 @@ import {
   hasCustomOrder,
   moveSibling,
 } from "./accountOrder";
+import {
+  appearanceKey,
+  resolveAppearance,
+  withAppearance,
+  type AccountAppearance,
+} from "./accountAppearance";
+import { AccountIcon } from "./AccountIcon";
+import { AppearanceEditor } from "./AppearanceEditor";
 
 type ReadyLedger = Extract<LedgerState, { status: "ready" }>;
 
@@ -77,7 +85,14 @@ export function AccountsPage() {
 }
 
 function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
-  const { check, save, accountOrder, saveAccountOrder } = useLedger();
+  const {
+    check,
+    save,
+    accountOrder,
+    saveAccountOrder,
+    accountAppearance,
+    saveAccountAppearance,
+  } = useLedger();
   const { options } = useBokiOptions();
   const m = useMessages();
   const { snapshot, files } = ledger;
@@ -98,7 +113,7 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
   const [opened, setOpened] = useState<EditingTarget | undefined>(undefined);
   const [dragging, setDragging] = useState<DragState | undefined>(undefined);
   const [dropTarget, setDropTarget] = useState<string | undefined>(undefined);
-  const [orderError, setOrderError] = useState<string | undefined>(undefined);
+  const [settingsError, setSettingsError] = useState<string | undefined>(undefined);
 
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),
@@ -151,20 +166,34 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
       toIndex,
     );
     if (next === accountOrder) return;
-    setOrderError(undefined);
+    setSettingsError(undefined);
     try {
       await saveAccountOrder(next);
     } catch (error: unknown) {
-      setOrderError(error instanceof Error ? error.message : String(error));
+      setSettingsError(error instanceof Error ? error.message : String(error));
     }
   };
 
   const resetOrder = async () => {
-    setOrderError(undefined);
+    setSettingsError(undefined);
     try {
       await saveAccountOrder(EMPTY_ACCOUNT_ORDER);
     } catch (error: unknown) {
-      setOrderError(error instanceof Error ? error.message : String(error));
+      setSettingsError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const applyAppearance = async (
+    account: string,
+    next: AccountAppearance | undefined,
+  ) => {
+    setSettingsError(undefined);
+    try {
+      await saveAccountAppearance(
+        withAppearance(accountAppearance, account, next),
+      );
+    } catch (error: unknown) {
+      setSettingsError(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -201,6 +230,11 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
           ? (node.closeDirective ?? node.openDirective)
           : node.openDirective;
       const editableLocation = editableDirective?.location;
+      // アイコンを決める階層の行にだけ出す。子孫は同じものになるので繰り返さない
+      const appearance =
+        node.depth === 1
+          ? resolveAppearance(node.account, accountAppearance, roots)
+          : undefined;
       const indent = `${Math.max(0, node.depth - 1) * 1.25}rem`;
 
       return (
@@ -258,6 +292,7 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
                     <Draggable size={14} />
                   </span>
                 )}
+                {appearance && <AccountIcon appearance={appearance} />}
                 <span className="account-name-text">{node.name}</span>
                 {node.status === "closed" && (
                   <span className="kind-badge">{m.accounts.status.closed}</span>
@@ -320,6 +355,7 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
                 className="account-name-cell"
                 style={{ paddingLeft: indent }}
               >
+                {appearance && <AccountIcon appearance={appearance} />}
                 <span className="account-name-text">{node.name}</span>
                 {node.status === "closed" && (
                   <span className="kind-badge">{m.accounts.status.closed}</span>
@@ -418,6 +454,18 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
                 )}
               </div>
 
+              {appearance && (
+                <AppearanceEditor
+                  account={node.account}
+                  appearance={appearance}
+                  custom={Object.hasOwn(
+                    accountAppearance,
+                    appearanceKey(node.account),
+                  )}
+                  onChange={(next) => void applyAppearance(node.account, next)}
+                />
+              )}
+
               {isClosing && (
                 <CloseAccountForm
                   node={node}
@@ -511,9 +559,9 @@ function AccountsContent({ ledger }: { ledger: ReadyLedger }) {
         </div>
       </div>
 
-      {orderError !== undefined && (
+      {settingsError !== undefined && (
         <p className="notice error" role="alert">
-          {orderError}
+          {settingsError}
         </p>
       )}
 
