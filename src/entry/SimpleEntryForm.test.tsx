@@ -77,22 +77,56 @@ function amount(): string {
   return screen.getByRole("status").textContent ?? "";
 }
 
-/** 下半分の、その見出しのマスに並んでいるボタン。 */
-function tile(section: string, name: string): HTMLElement {
+/** その欄のパネルの「一覧」。ページに分かれていても、全ページを含む。 */
+function list(section: string): HTMLElement {
   return within(screen.getByRole("region", { name: section })).getByRole(
-    "button",
-    { name },
+    "group",
+    { name: "一覧" },
   );
 }
 
-/** その見出しのマスに並んでいる名前を、左上から順に。戻る行は含めない。 */
+/** その欄の一覧に並んでいるタイル。 */
+function tile(section: string, name: string): HTMLElement {
+  return within(list(section)).getByRole("button", { name });
+}
+
+/** その欄の一覧に並んでいる名前を、最初のページの左上から順に。 */
 function tiles(section: string): string[] {
-  return within(screen.getByRole("region", { name: section }))
+  return within(list(section))
     .queryAllByRole("listitem")
     .map((item) => item.textContent ?? "");
 }
 
-/** マスのアイコンと色。 */
+/** その欄の「最近使用」。無ければ null。 */
+function recentRail(section: string): HTMLElement | null {
+  return within(screen.getByRole("region", { name: section })).queryByRole(
+    "list",
+    { name: "最近使用" },
+  );
+}
+
+/** 「最近使用」に並んでいる名前を、左から順に。 */
+function recents(section: string): string[] {
+  const rail = recentRail(section);
+  return rail === null
+    ? []
+    : within(rail)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent ?? "");
+}
+
+function pickRecent(section: string, name: string) {
+  const rail = recentRail(section);
+  expect(rail).not.toBeNull();
+  fireEvent.click(within(rail!).getByRole("button", { name }));
+}
+
+/** 確認の欄の行を押して、下のパネルをその欄に切り替える。 */
+function pressRow(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+}
+
+/** タイルのアイコンと色。 */
 function iconOf(section: string, name: string): string {
   const icon = tile(section, name).querySelector<SVGElement>(".account-icon");
   return `${icon?.dataset.icon} ${icon?.dataset.color}`;
@@ -110,7 +144,7 @@ function pickAccount(account: string) {
   if (self !== null) fireEvent.click(self);
 }
 
-/** 出金元 (入金先) を、いつも出ている下のマスから選ぶ。 */
+/** 出金元 (入金先) を、その一覧から選ぶ。 */
 function pickFunding(name: string, section = "出金元") {
   fireEvent.click(tile(section, name));
 }
@@ -329,7 +363,7 @@ describe("スマホで一件書く", () => {
     press("6", "3", "5", "0", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    // 選ぶのは口座だけ。出金元の行もマスも無く、費用の科目は並ばない
+    // 選ぶのは口座だけ。出金元の行もパネルも無く、費用の科目は並ばない
     expect(screen.queryByRole("button", { name: /^出金元/ })).toBeNull();
     expect(screen.queryByRole("region", { name: "出金元" })).toBeNull();
     expect(tiles("勘定科目")).toEqual(["Bank", "Cash", "Card"]);
@@ -594,11 +628,14 @@ describe("詳細の段は、決まった順に進む", () => {
   it("勘定科目 → 出金元 → 取引先 → 摘要と進み、最後の Enter で保存される", async () => {
     await openDetails();
 
-    // 入った直後は勘定科目。行を押さなくても、下半分に両方のマスが出ている
+    // 入った直後は勘定科目。下半分には勘定科目のパネルだけが出ている
     expect(focusedField()).toBe("勘定科目");
+    expect(screen.queryByRole("region", { name: "出金元" })).toBeNull();
     pickAccount("Expenses:Food:Grocery");
 
+    // 選び終えると、パネルが出金元に入れ替わる
     expect(focusedField()).toBe("出金元");
+    expect(screen.queryByRole("region", { name: "勘定科目" })).toBeNull();
     expect(saveButton().disabled).toBe(true);
     pickFunding("Card");
 
@@ -621,32 +658,33 @@ describe("詳細の段は、決まった順に進む", () => {
     expect(text).toContain("Liabilities:Card");
   });
 
-  it("出金元を先に選んでもよく、勘定科目を選んだところで取引先へ進む", async () => {
+  it("出金元の行を押して先に選ぶと取引先へ進み、飛ばした勘定科目は行を押して選べる", async () => {
     await openDetails();
+    pressRow("出金元");
     pickFunding("Cash");
 
-    // まだ片方なので、キーボードは開かずに両方のマスが残っている
-    expect(focusedField()).toBe("勘定科目");
-    expect(tile("出金元", "Cash").getAttribute("aria-current")).toBe("true");
-    pickAccount("Expenses:Fixed:Rent");
-
     expect(document.activeElement).toBe(screen.getByLabelText("取引先"));
+    expect(saveButton().disabled).toBe(true);
+
+    pressRow("勘定科目");
+    pickAccount("Expenses:Fixed:Rent");
     expect(chosen("勘定科目")).toBe("Expenses:Fixed:Rent");
     expect(chosen("出金元")).toBe("Assets:Cash");
+    expect(saveButton().disabled).toBe(false);
   });
 
-  it("金額を直しに行って戻ったあとは、選んであった出金元を残したまま勘定科目だけ選び直せる", async () => {
+  it("出金元が選んであっても、勘定科目の次は必ず出金元で止まる", async () => {
     await openDetails();
     chooseExpense("Expenses:Food", "Cash");
     fireEvent.click(screen.getByRole("button", { name: /^金額を編集/ }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
     expect(focusedField()).toBe("勘定科目");
-    expect(tile("出金元", "Cash").getAttribute("aria-current")).toBe("true");
     pickAccount("Expenses:Fixed:Rent");
 
-    // 両方揃っているので、そのまま取引先へ進む
-    expect(document.activeElement).toBe(screen.getByLabelText("取引先"));
+    expect(focusedField()).toBe("出金元");
+    expect(tile("出金元", "Cash").getAttribute("aria-current")).toBe("true");
+    expect(tile("出金元", "Bank").getAttribute("aria-current")).toBe("false");
     expect(chosen("出金元")).toBe("Assets:Cash");
   });
 
@@ -956,7 +994,7 @@ describe("取引先の候補", () => {
   });
 });
 
-describe("勘定科目と出金元のマス", () => {
+describe("勘定科目と出金元の一覧", () => {
   const SORTED: FileMap = {
     ...LEDGER,
     "accounts.json": JSON.stringify({
@@ -968,11 +1006,12 @@ describe("勘定科目と出金元のマス", () => {
     }),
   };
 
-  it("二つのマスが同時に出て、勘定科目は根の直下だけ、出金元は選べる口座がすべて並ぶ", async () => {
+  it("勘定科目は根の直下だけ、出金元は選べる口座がすべて並ぶ", async () => {
     await openDetails();
 
     // 支出なので費用が先、チャージや引き落としに使う資産・負債が後
     expect(tiles("勘定科目")).toEqual(["Fixed", "Food", "Bank", "Cash", "Card"]);
+    pressRow("出金元");
     expect(tiles("出金元")).toEqual(["Bank", "Cash", "Card"]);
   });
 
@@ -981,9 +1020,9 @@ describe("勘定科目と出金元のマス", () => {
     const accounts = ["Food", "Fixed", "Cash", "Bank", "Card"];
     const funding = ["Cash", "Bank", "Card"];
     expect(tiles("勘定科目")).toEqual(accounts);
+    pickAccount("Expenses:Fixed:Rent");
     expect(tiles("出金元")).toEqual(funding);
-
-    chooseExpense("Expenses:Fixed:Rent", "Card");
+    pickFunding("Card");
     fireEvent.click(saveButton());
     await screen.findByText("main.beancountに保存しました。");
     await reopenNew();
@@ -991,23 +1030,24 @@ describe("勘定科目と出金元のマス", () => {
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
     expect(tiles("勘定科目")).toEqual(accounts);
+    pressRow("出金元");
     expect(tiles("出金元")).toEqual(funding);
   });
 
-  it("子を持つ科目を押すと下の階層に移り、その科目そのものは先頭のマスで選べる", async () => {
+  it("子を持つ科目を押すと下の階層に移り、その科目そのものは先頭のタイルで選べる", async () => {
     await openDetails();
     fireEvent.click(tile("勘定科目", "Food"));
 
-    // 移っただけで、まだ選んでいない。出金元のマスはそのまま
+    // 移っただけで、まだ選んでいない
     expect(chosen("勘定科目")).toBe("未選択");
+    expect(focusedField()).toBe("勘定科目");
     expect(tiles("勘定科目")).toEqual(["（Food）", "Grocery"]);
-    expect(tiles("出金元")).toEqual(["Bank", "Cash", "Card"]);
 
     fireEvent.click(tile("勘定科目", "（Food）"));
     expect(chosen("勘定科目")).toBe("Expenses:Food");
   });
 
-  it("台帳で開設していない中継ぎの科目は、下の階層にも選べるマスとして出ない", async () => {
+  it("台帳で開設していない中継ぎの科目は、下の階層にも選べるタイルとして出ない", async () => {
     await openDetails();
     fireEvent.click(tile("勘定科目", "Fixed"));
 
@@ -1022,57 +1062,74 @@ describe("勘定科目と出金元のマス", () => {
     fireEvent.click(tile("勘定科目", "Grocery"));
     expect(tiles("勘定科目")).toEqual(["（Grocery）", "Organic"]);
 
-    fireEvent.click(tile("勘定科目", "Food / Groceryから戻る"));
+    fireEvent.click(screen.getByRole("button", { name: "Food / Groceryから戻る" }));
     expect(tiles("勘定科目")).toEqual(["（Food）", "Grocery"]);
-    fireEvent.click(tile("勘定科目", "Foodから戻る"));
+    fireEvent.click(screen.getByRole("button", { name: "Foodから戻る" }));
     expect(tiles("勘定科目")).toContain("Fixed");
   });
 
   it("下の階層にいるときに勘定科目の行を押すと、根の直下から選び直せる", async () => {
     await openDetails();
-    pickAccount("Expenses:Food:Grocery");
+    fireEvent.click(tile("勘定科目", "Food"));
     expect(tiles("勘定科目")).toEqual(["（Food）", "Grocery"]);
 
-    fireEvent.click(screen.getByRole("button", { name: /^勘定科目/ }));
+    pressRow("勘定科目");
     expect(tiles("勘定科目")).toContain("Fixed");
-    // 選んだ科目がどのマスの下にあるかは、印で分かる
+  });
+
+  it("選び直すとき、選んだ科目がどのタイルの下にあるかが印で分かる", async () => {
+    await openDetails();
+    pickAccount("Expenses:Food:Grocery");
+    pressRow("勘定科目");
+
     expect(tile("勘定科目", "Food").getAttribute("aria-current")).toBe("true");
     expect(tile("勘定科目", "Fixed").getAttribute("aria-current")).toBe("false");
   });
 
-  it("入力中に出金元の行を押すと、キーボードを閉じて二つのマスに戻る", async () => {
+  it("入力中に出金元の行を押すと、キーボードを閉じて出金元のパネルに戻る", async () => {
     await openDetails();
     chooseExpense("Expenses:Food", "Cash");
     expect(screen.queryByRole("region", { name: "出金元" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^出金元/ }));
+    pressRow("出金元");
     expect(document.activeElement).not.toBe(screen.getByLabelText("取引先"));
-    expect(tiles("勘定科目")).toContain("Food");
     pickFunding("Card");
     expect(chosen("出金元")).toBe("Liabilities:Card");
   });
 
-  it("末尾の名前が同じ科目どうしは、親の名前を付けて見分けられる", async () => {
+  it("出金元は根を除いた階層で出し、それでも同じ名前になる科目だけ根を付ける", async () => {
     await openDetails(
       ledgerWith(
         "2026-01-01 open Assets:Yucho:Main JPY",
-        "2026-01-01 open Assets:Broker:Main JPY",
+        "2026-01-01 open Assets:Card JPY",
         "2026-01-01 open Expenses:Card JPY",
       ),
     );
 
-    expect(tiles("出金元")).toEqual([
-      "Bank",
-      "Broker:Main",
-      "Cash",
-      "Yucho:Main",
-      "Card",
-    ]);
+    // 根の直下の一覧でも、Card は三つの根にあるので根を付ける
     expect(tiles("勘定科目")).toContain("Expenses:Card");
     expect(tiles("勘定科目")).toContain("Liabilities:Card");
+    pressRow("出金元");
+    expect(tiles("出金元")).toEqual([
+      "Bank",
+      "Assets:Card",
+      "Cash",
+      "Yucho:Main",
+      "Liabilities:Card",
+    ]);
   });
 
-  it("根の直下で選んだアイコンと色が、下の階層のマスにも付く", async () => {
+  it("二行に収まらない名前は先頭側を省略し、末尾の区分と読み上げの名前は残す", async () => {
+    await openDetails(
+      ledgerWith("2026-01-01 open Assets:International-Bank:Savings-Account JPY"),
+    );
+    pressRow("出金元");
+
+    const long = tile("出金元", "International-Bank:Savings-Account");
+    expect(long.textContent).toMatch(/^….*Savings-Account$/);
+  });
+
+  it("根の直下で選んだアイコンと色が、下の階層のタイルにも付く", async () => {
     await openDetails({
       ...LEDGER,
       "accounts.json": JSON.stringify({
@@ -1084,9 +1141,143 @@ describe("勘定科目と出金元のマス", () => {
 
     expect(iconOf("勘定科目", "Food")).toBe("apple red");
     // 選んでいない科目は、名前から推定したもの
-    expect(iconOf("出金元", "Bank")).toBe("finance blue");
+    expect(iconOf("勘定科目", "Bank")).toBe("finance blue");
     fireEvent.click(tile("勘定科目", "Food"));
     expect(iconOf("勘定科目", "Grocery")).toBe("apple red");
+  });
+});
+
+describe("最近使用", () => {
+  it("深い階層の科目も一度押すだけで選べて、勘定科目 → 出金元 → 取引先と進む", async () => {
+    await openDetails(
+      ledgerWith(paid("2026-01-10", "スーパー", "Expenses:Food:Grocery")),
+    );
+
+    // 根を除いた階層で出すので、どの科目か分かる
+    expect(recents("勘定科目")).toEqual(["Food:Grocery", "Food"]);
+    pickRecent("勘定科目", "Food:Grocery");
+    expect(chosen("勘定科目")).toBe("Expenses:Food:Grocery");
+
+    expect(focusedField()).toBe("出金元");
+    pickRecent("出金元", "Cash");
+    expect(chosen("出金元")).toBe("Assets:Cash");
+    expect(document.activeElement).toBe(screen.getByLabelText("取引先"));
+  });
+
+  it("支払いに使っただけの口座は勘定科目に出ず、買った費目は出金元に出ない", async () => {
+    await openDetails();
+
+    expect(recents("勘定科目")).toEqual(["Food"]);
+    pressRow("出金元");
+    expect(recents("出金元")).toEqual(["Cash"]);
+  });
+
+  it("新しい順に8件まで出る", async () => {
+    const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+    await openDetails(
+      ledgerWith(
+        ...names.map((name, index) =>
+          paid(`2026-01-${10 + index}`, "店", `Expenses:${name}`),
+        ),
+      ),
+    );
+
+    expect(recents("勘定科目")).toEqual(["J", "I", "H", "G", "F", "E", "D", "C"]);
+  });
+
+  it("使ったことのある科目が無ければ、見出しごと出ず一覧だけになる", async () => {
+    await openDetails({
+      "main.beancount": LEDGER["main.beancount"].split("2026-01-05")[0],
+    });
+
+    expect(recentRail("勘定科目")).toBeNull();
+    expect(screen.queryByText("最近使用")).toBeNull();
+    expect(tiles("勘定科目")).toContain("Food");
+  });
+});
+
+describe("一覧のページ送り", () => {
+  const MANY = ledgerWith(
+    "2026-01-01 open Expenses:Books JPY",
+    "2026-01-01 open Expenses:Clothes JPY",
+    ...["A", "B", "C", "D", "E", "F"].map(
+      (name) => `2026-01-01 open Expenses:Food:${name} JPY`,
+    ),
+  );
+
+  /** ページごとの名前。 */
+  function pages(): string[][] {
+    return within(list("勘定科目"))
+      .getAllByRole("list")
+      .map((page) =>
+        within(page)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent ?? ""),
+      );
+  }
+
+  /** いま出ているページのドットの名前。 */
+  function currentPage(): string | null | undefined {
+    return document
+      .querySelector('.account-dots [aria-current="true"]')
+      ?.getAttribute("aria-label");
+  }
+
+  /** 幅 300px の画面で、その位置まで横にスワイプしたことにする。 */
+  function swipeTo(scrollLeft: number) {
+    const viewport = list("勘定科目");
+    Object.defineProperty(viewport, "clientWidth", {
+      configurable: true,
+      value: 300,
+    });
+    viewport.scrollLeft = scrollLeft;
+    fireEvent.scroll(viewport);
+  }
+
+  it("表示順のまま6件ずつに分かれ、スワイプするといまのページがドットに出る", async () => {
+    await openDetails(MANY);
+
+    expect(pages()).toEqual([
+      ["Books", "Clothes", "Fixed", "Food", "Bank", "Cash"],
+      ["Card"],
+    ]);
+    expect(currentPage()).toBe("1/2ページ");
+    swipeTo(290);
+    expect(currentPage()).toBe("2/2ページ");
+  });
+
+  it("ドットを押すと、そのページまでスクロールする", async () => {
+    await openDetails(MANY);
+    swipeTo(0);
+    const scrolled: unknown[] = [];
+    list("勘定科目").scrollTo = (...args: unknown[]) => {
+      scrolled.push(args[0]);
+    };
+
+    fireEvent.click(screen.getByRole("button", { name: "2/2ページ" }));
+    expect(scrolled).toEqual([{ left: 300 }]);
+  });
+
+  it("階層を移っても戻っても、最初のページから出る", async () => {
+    await openDetails(MANY);
+    swipeTo(300);
+    fireEvent.click(tile("勘定科目", "Food"));
+    expect(pages()).toEqual([
+      ["（Food）", "A", "B", "C", "D", "E"],
+      ["F", "Grocery"],
+    ]);
+    expect(currentPage()).toBe("1/2ページ");
+
+    swipeTo(300);
+    fireEvent.click(screen.getByRole("button", { name: "Foodから戻る" }));
+    expect(currentPage()).toBe("1/2ページ");
+  });
+
+  it("一ページに収まるときは、ドットを出さない", async () => {
+    await openDetails();
+
+    expect(pages()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /ページ$/ })).toBeNull();
   });
 });
 
@@ -1179,7 +1370,7 @@ describe("選択が別の画面だったころの URL", () => {
   ])("%s は、%sを選んだ詳細の段として開く", async (url, label) => {
     narrowScreen();
     await openEntry(url);
-    await screen.findByRole("region", { name: "出金元" });
+    await screen.findByRole("region", { name: label });
 
     expect(focusedField()).toBe(label);
     expect(screen.getByLabelText("摘要")).toBeTruthy();

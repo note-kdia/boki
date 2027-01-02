@@ -2809,26 +2809,22 @@ button.row-body::after {
 }
 
 /*
- * 勘定科目と出金元 (入金先) のマス。上下に並べ、境目に線を引く。見出しは階層を
- * 移ると戻る行に替わるので、どちらも同じ高さにしてマスの位置を動かさない。
+ * 勘定科目と出金元 (入金先) を選ぶパネル。上に「最近使用」、下に一覧を置く。一覧の
+ * 見出しは階層を移ると戻る行に替わるので、同じ高さにしてタイルの位置を動かさない。
  */
-.account-tier {
+.account-panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-.account-tier + .account-tier {
-  border-top: 1px solid var(--line);
-}
-
-.account-tier-head {
+.account-panel-head {
   display: flex;
   flex: none;
   align-items: center;
   gap: 0.25rem;
   width: 100%;
-  min-height: 2rem;
+  min-height: 1.75rem;
   margin: 0;
   padding: 0 0.5rem;
   border: none;
@@ -2839,23 +2835,99 @@ button.row-body::after {
   text-align: left;
 }
 
-.account-tier-head svg {
+.account-panel-head svg {
   flex: none;
 }
 
-.account-tier-head span {
+.account-panel-head span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.account-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+/* 最近使用。一枚の幅を一覧の三列と揃え、四枚目からは横にスクロールする */
+.account-recent {
+  display: flex;
+  flex: none;
   gap: 0.375rem;
   margin: 0;
-  padding: 0 0.5rem 0.5rem;
+  padding: 0 0.5rem 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 0.5rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
   list-style: none;
+}
+
+.account-recent > li {
+  flex: 0 0 calc((100% - 0.75rem) / 3);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* 一覧。三列二行のページを横に並べ、一ページずつ止める */
+.account-pages {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.account-recent::-webkit-scrollbar,
+.account-pages::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .account-pages {
+    scroll-behavior: smooth;
+  }
+}
+
+.account-page {
+  display: grid;
+  flex: 0 0 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0 0.5rem 0.25rem;
+  list-style: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* ページの位置。点は小さく描き、押せる範囲はそれより広く取る */
+.account-dots {
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+
+.account-dots button {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.account-dots button::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--border-strong);
+  content: "";
+}
+
+.account-dots button[aria-current="true"]::before {
+  background: var(--accent);
 }
 
 .account-tile {
@@ -2866,60 +2938,67 @@ button.row-body::after {
   justify-content: center;
   gap: 0.2rem;
   width: 100%;
-  min-height: 3.5rem;
-  padding: 0.35rem 0.25rem;
+  height: 100%;
+  min-height: 4.75rem;
+  padding: 0.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 1rem;
+  font-weight: 400;
   line-height: 1.25;
 }
 
-.account-tile-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.account-tile .account-icon {
+  flex: none;
 }
 
-/* 押すと下の階層に移るマスの印 */
+/* 二行まで。収まらない名前は tileLabel.ts が桁数を数えて先頭側を省略しておく。
+   英単語の途中でも改行して行を端まで使い、数えた桁数どおりに二行へ収める */
+.account-tile-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: break-all;
+  text-align: center;
+}
+
+/* 押すと下の階層に移るタイルの印 */
 .account-tile-drill {
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
 }
 
-/* いま選んでいる科目 (Carbon の選択可能タイル: 太い枠) */
-.account-tile[aria-current="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.account-tile:active {
-  background: var(--layer-hover);
-}
-
 @media (prefers-color-scheme: dark) {
   /* Carbon Gray 100: --layer-01 上のネスト要素は一段明るい --layer-02 */
   .account-tile {
-    border-color: var(--layer-02);
     background: var(--layer-02);
-  }
-
-  .account-tile[aria-current="true"] {
-    border-color: var(--accent);
-  }
-
-  .account-tile:active {
-    background: var(--layer-hover);
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .account-tile:hover {
     background: var(--layer-hover);
+  }
+}
+
+.account-tile:active {
+  background: var(--layer-hover);
+}
+
+/* いま選んでいる科目。地色だけを変え、枠は変えない */
+.account-tile[aria-current="true"] {
+  background: var(--tint-match);
+}
+
+@media (prefers-color-scheme: dark) {
+  .account-tile[aria-current="true"] {
+    background: color-mix(in srgb, var(--primary) 22%, var(--layer-02));
   }
 }
 
@@ -5428,25 +5507,12 @@ button.row-body::after {
     overscroll-behavior: contain;
   }
 
-  /* 勘定科目と出金元は、それぞれの中でスクロールする。出金元は口座の数だけの
-     高さにし、多いときも勘定科目の場所を半分以上は残す */
-  .simple-bottom[data-mode="pick"] .account-tier {
+  /* ふだんはスクロールせずに収まる。背の低い画面でだけ縦にスクロールさせる */
+  .simple-bottom[data-mode="pick"] .account-panel {
     flex: 1 1 0;
-  }
-
-  .simple-bottom[data-mode="pick"] .account-tier + .account-tier {
-    flex: 0 1 auto;
-    max-height: 45%;
-  }
-
-  .account-grid {
-    min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
-
-  .account-tier-head {
-    min-height: 2.25rem;
   }
 
   .simple-quick-chips {
@@ -5463,6 +5529,35 @@ button.row-body::after {
   }
 }
 
+/* 667px ほどの高さの端末でも「最近使用」と一覧の二行が縦スクロールなしで収まるよう、
+   上パネルの行を詰める */
+@media (max-width: 48rem) and (max-height: 46rem) {
+  .simple-details .step-head {
+    padding-block: 0;
+  }
+
+  .simple-total,
+  .simple-row {
+    min-height: 2.25rem;
+  }
+
+  .simple-row input {
+    min-height: 2rem;
+  }
+
+  .simple-details .quick-date button {
+    min-height: 2.5rem;
+  }
+
+  .simple-save-row {
+    padding-block: 0.25rem;
+  }
+
+  .simple-save-row .simple-next {
+    min-height: 2.5rem;
+  }
+}
+
 /* 横向きなど、44px のキーを四段並べたり、確かめる欄の下に一覧を置いたりすると
    収まらない低さでは、切らずにスクロールさせる。
    Android でソフトキーボードが開いたときは縦向きでも高さが 34rem を下回るため、
@@ -5476,8 +5571,7 @@ button.row-body::after {
   .simple-details:not([data-keyboard="true"]),
   .simple-details:not([data-keyboard="true"]) .simple-fields,
   .simple-details:not([data-keyboard="true"]) .simple-bottom,
-  .simple-details:not([data-keyboard="true"]) .simple-bottom-body,
-  .simple-details:not([data-keyboard="true"]) .account-grid {
+  .simple-details:not([data-keyboard="true"]) .simple-bottom-body {
     height: auto;
     overflow: visible;
   }
@@ -5497,9 +5591,9 @@ button.row-body::after {
     margin-top: 0.5rem;
   }
 
-  .simple-details:not([data-keyboard="true"]) .simple-bottom[data-mode="pick"] .account-tier {
+  .simple-details:not([data-keyboard="true"]) .simple-bottom[data-mode="pick"] .account-panel {
     flex: none;
-    max-height: none;
+    overflow: visible;
   }
 
   /* 画面ごとスクロールするので、頭の行の貼り付く位置も元に戻す */

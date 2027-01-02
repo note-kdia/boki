@@ -273,13 +273,16 @@ describe("並び替えモードと他画面への反映", () => {
     );
     expect(bsNames.indexOf("Cash")).toBeLessThan(bsNames.indexOf("Bank"));
 
-    // 3. モバイル簡易入力の勘定科目のマスに反映される
+    // 3. モバイル簡易入力の勘定科目の一覧に反映される (「最近使用」は使った順)
     narrowScreen();
     fireEvent.click(document.querySelector<HTMLButtonElement>(".action-fab")!);
     fireEvent.click(await screen.findByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    const grid = await screen.findByRole("region", {
+    const panel = await screen.findByRole("region", {
       name: MESSAGES.ja.entry.account,
+    });
+    const grid = within(panel).getByRole("group", {
+      name: MESSAGES.ja.entry.simple.all,
     });
     const tileNames = [...grid.querySelectorAll("li")].map(
       (el) => el.textContent ?? "",

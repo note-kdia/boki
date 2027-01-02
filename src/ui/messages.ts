@@ -369,7 +369,12 @@ const en = {
       unset: "Not chosen",
       /** 詳細の段で、金額を押して金額の段へ戻るボタン。 */
       editAmount: (amount: string) => `Edit the amount (${amount})`,
-      /** 子を持つ勘定科目そのものを選ぶマス。子のマスの先頭に置く。 */
+      /** 選択パネルの二段。上が最近使った勘定科目、下が選べるすべて。 */
+      recent: "Recently used",
+      all: "All",
+      /** 一覧のページを送るドットの、読み上げのための名前。 */
+      page: (page: number, pages: number) => `Page ${page} of ${pages}`,
+      /** 子を持つ勘定科目そのものを選ぶタイル。子のタイルの先頭に置く。 */
       selfAccount: (name: string) => `(${name})`,
       /** 下の階層から一つ戻る行の、読み上げのための名前。 */
       leaveAccount: (path: string) => `Back from ${path}`,
@@ -1041,6 +1046,9 @@ const ja: Messages = {
       back: "戻る",
       unset: "未選択",
       editAmount: (amount: string) => `金額を編集（${amount}）`,
+      recent: "最近使用",
+      all: "一覧",
+      page: (page: number, pages: number) => `${page}/${pages}ページ`,
       selfAccount: (name: string) => `（${name}）`,
       leaveAccount: (path: string) => `${path}から戻る`,
       today: "今日",

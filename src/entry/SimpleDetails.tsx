@@ -16,30 +16,37 @@ import { useComposingText } from "../ui/composingText";
 import { useHeightAboveKeyboard } from "../ui/softKeyboard";
 import { useMessages } from "../ui/useMessages";
 import { under } from "./accountGroups";
-import { DrillDownGrid, FlatGrid } from "./AccountGrid";
+import { DrillDownPanel, FlatPanel } from "./AccountGrid";
 import type { DraftProblem } from "./draft";
 import { QuickDate } from "./QuickDate";
+import { readRecent, recentIn } from "./recentAccounts";
 import type { SimpleState } from "./simpleDraft";
 import {
   matchOptions,
+  recentLedgerAccounts,
   recentPayees,
   type EntrySuggestions,
+  type RecentAccountRole,
 } from "./suggestions";
 
 /**
  * 簡易の記入の、詳細の段。上半分で確かめ、下半分で操作する。
  *
- * 上半分には金額・日付と四つの欄が常に並ぶ。下半分には、勘定科目か出金元
- * (入金先) を選んでいるあいだは両方のマスが上下に並び、取引先を打っている
- * あいだはその候補が出る。保存は、必須の欄が揃えばいつでも押せる。
+ * 上半分には金額・日付と四つの欄が常に並ぶ。下半分には、いま選んでいる欄の操作
+ * (勘定科目か出金元のタイル、取引先の候補) だけが出る。保存は、必須の欄が揃えば
+ * いつでも押せる。
  *
- * 勘定科目と出金元は、どちらから選んでもよい。両方揃ったところで取引先へ進む。
+ * 欄は勘定科目 → 出金元 (入金先) → 取引先 → 摘要の順に進む。出金元がすでに
+ * 選んであっても飛ばさない。毎回同じ回数・同じ順番で押せるようにするため。
  */
 
 type Field = "account" | "funding" | "payee" | "narration";
 
 /** 取引先の候補に出す数。 */
 const QUICK_PAYEES = 6;
+
+/** 「最近使用」に出す勘定科目の数。 */
+const RECENT_SHOWN = 8;
 
 const PANEL_ID = "simple-bottom";
 
@@ -51,6 +58,14 @@ const PANEL_ID = "simple-bottom";
  */
 function confirmsComposition(event: KeyboardEvent): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
+/** 「最近使用」を、台帳のどの役割の科目から集めるか。 */
+function recentRole(
+  { kind, direction }: SimpleState,
+  field: "account" | "funding",
+): RecentAccountRole {
+  return kind === "balance" ? "balance-account" : `${direction}-${field}`;
 }
 
 export type SimpleDetailsProps = {
@@ -101,7 +116,7 @@ export function SimpleDetails({
   const [field, setField] = useState<Field>(start);
   // 矢印キーで指している取引先の候補。指していなければ -1
   const [active, setActive] = useState(-1);
-  // 勘定科目の行を押した回数。押すたびにマスを根の直下から出し直す
+  // 勘定科目の行を押した回数。押すたびに一覧を根の直下から出し直す
   const [restarts, setRestarts] = useState(0);
 
   const dateInput = useRef<HTMLInputElement>(null);
@@ -129,6 +144,19 @@ export function SimpleDetails({
         ? []
         : matchOptions(suggestions.payees, payee.text),
     [suggestions, payee.text],
+  );
+  const picking = field === "funding" ? "funding" : "account";
+  const role = recentRole(form, picking);
+  const ledgerRecent = useMemo(
+    () => recentLedgerAccounts(directives, today, role, roots),
+    [directives, today, role, roots],
+  );
+  const pickable = under(suggestions.accounts, choices[picking]);
+  const recent = recentIn(
+    readRecent(picking),
+    ledgerRecent,
+    pickable,
+    RECENT_SHOWN,
   );
   const listing = field === "payee" && matched.length > 0;
 
@@ -180,11 +208,11 @@ export function SimpleDetails({
   const chooseAccount = (account: string) => {
     onUpdate({ account });
     // 残高には続きの欄が無い
-    if (transaction) moveTo(form.funding === "" ? "funding" : "payee");
+    if (transaction) moveTo("funding");
   };
   const chooseFunding = (funding: string) => {
     onUpdate({ funding });
-    moveTo(form.account === "" ? "account" : "payee");
+    moveTo("payee");
   };
   const choosePayee = (chosen: string) => {
     // 先に欄を移る。変換中なら、ここで確定した字が欄に入るので、そのあとに
@@ -391,19 +419,23 @@ export function SimpleDetails({
 
       {choosing && (
         <div className="simple-bottom" id={PANEL_ID} data-mode="pick">
-          <DrillDownGrid
-            key={restarts}
-            label={labels.account}
-            options={under(suggestions.accounts, choices.account)}
-            roots={roots}
-            rootOrder={choices.account}
-            value={form.account}
-            onChoose={chooseAccount}
-          />
-          {transaction && (
-            <FlatGrid
+          {field === "account" ? (
+            <DrillDownPanel
+              key={`account:${restarts}`}
+              label={labels.account}
+              recent={recent}
+              options={pickable}
+              roots={roots}
+              rootOrder={choices.account}
+              value={form.account}
+              onChoose={chooseAccount}
+            />
+          ) : (
+            <FlatPanel
+              key="funding"
               label={labels.funding}
-              options={under(suggestions.accounts, choices.funding)}
+              recent={recent}
+              options={pickable}
               roots={roots}
               rootOrder={choices.funding}
               value={form.funding}
@@ -458,7 +490,7 @@ export function SimpleDetails({
   );
 }
 
-/** 勘定科目を選ぶ行。押すと、下半分に勘定科目と出金元のマスが出る。 */
+/** 勘定科目を選ぶ行。押すと、下半分がこの欄のタイルになる。 */
 function ChoiceRow({
   ref,
   label,

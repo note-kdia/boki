@@ -27,6 +27,7 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
+import { rememberAccount } from "./recentAccounts";
 import { SimpleDetails } from "./SimpleDetails";
 import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
@@ -256,6 +257,12 @@ function LoadedSimpleForm({
       });
       setResult({ ...outcome, file: target, form: written });
       if (outcome.status !== "saved") return;
+
+      // 書けたものだけを覚える。次の記入で「最近使用」の先頭に出る
+      rememberAccount("account", written.account);
+      if (written.kind === "transaction") {
+        rememberAccount("funding", written.funding);
+      }
 
       // 次の一件へ。日付と向きと出金元は残す (同じ日に同じ財布から続く)
       const next = {
