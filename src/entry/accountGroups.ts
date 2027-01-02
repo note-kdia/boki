@@ -12,13 +12,17 @@ import { isUnder, rootNames, type AccountRoots } from "../ledger/accountRoots";
  * にせず、`snapshot.accountRoots` から採ったものだけを使う。
  */
 
-/** その根の下にある勘定科目だけを返す関数。 */
+/**
+ * その根の下にある勘定科目だけを、渡された `roots` の順に並べて返す関数。
+ *
+ * 支出の勘定科目では `Expenses` を先に、`Assets`・`Liabilities` を後に並べる。
+ */
 export function under(
   accounts: readonly string[],
   roots: readonly string[],
 ): string[] {
-  return accounts.filter((account) =>
-    roots.some((root) => isUnder(account, root)),
+  return roots.flatMap((root) =>
+    accounts.filter((account) => isUnder(account, root)),
   );
 }
 
@@ -106,14 +110,16 @@ function sortBranches(
  *         ゆうちょ
  *       現金
  *
- * 根の並びは台帳の順 (資産・負債・純資産・収入・費用)。一つも無い根は出さない。
+ * 根の並びは既定では台帳の順 (資産・負債・純資産・収入・費用)。`rootOrder` を
+ * 渡すとその順（例: 支出なら費用→資産→負債）で並べる。一つも無い根は出さない。
  */
 export function rootBranches(
   accounts: readonly string[],
   roots: AccountRoots,
   order: AccountOrder = EMPTY_ACCOUNT_ORDER,
+  rootOrder: readonly string[] = rootNames(roots),
 ): AccountBranch[] {
-  return rootNames(roots)
+  return rootOrder
     .map((root) => ({
       account: root,
       name: root,

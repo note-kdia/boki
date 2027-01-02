@@ -176,11 +176,11 @@ function fromTransaction(
 }
 
 /**
- * 金額を持つ側の根から、支出か収入かを決める。
+ * 金額を持つ側と相手の根から、支出か収入かを決める。
  *
- * 金額が費用の科目にあれば支出、資産か負債の科目にあれば収入。相手側も、支出
- * なら財布・口座・カード、収入なら収入の科目でなければならない。資産から資産への
- * 振替は、どちらの向きでもないので簡易では表せない。
+ * 金額が資産・負債にあり相手が収入（または未入力）なら収入。
+ * 金額が費用・資産・負債にあり相手が資産・負債（または未入力）なら支出
+ * （電子マネーチャージやカード引き落とし、同一口座間の移動も含む）。
  */
 function asPair(
   booked: PostingDraft,
@@ -190,16 +190,16 @@ function asPair(
   const from = other?.account ?? "";
 
   if (
-    isUnder(booked.account, [roots.expenses]) &&
-    isUnder(from, [roots.assets, roots.liabilities, ""])
-  ) {
-    return { direction: "expense", account: booked.account, funding: from };
-  }
-  if (
     isUnder(booked.account, [roots.assets, roots.liabilities]) &&
     isUnder(from, [roots.income, ""])
   ) {
     return { direction: "income", account: from, funding: booked.account };
+  }
+  if (
+    isUnder(booked.account, [roots.expenses, roots.assets, roots.liabilities]) &&
+    isUnder(from, [roots.assets, roots.liabilities, ""])
+  ) {
+    return { direction: "expense", account: booked.account, funding: from };
   }
   return undefined;
 }

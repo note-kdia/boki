@@ -642,10 +642,48 @@ describe("最初から出ている候補を押して決める", () => {
   it("初めての端末でも、選べる科目が並び順の上から出ている", async () => {
     await openDetails();
 
-    // 支出なので費用の科目だけ。出金元には資産と負債が出る
-    expect(chipNames("勘定科目")).toEqual(["Rent", "Food", "Grocery"]);
+    // 支出は費用を先頭に資産・負債も選べる。出金元には資産と負債が出る
+    expect(chipNames("勘定科目")).toEqual([
+      "Rent",
+      "Food",
+      "Grocery",
+      "Bank",
+      "Cash",
+      "Card",
+    ]);
     expect(chipNames("出金元")).toEqual(["Bank", "Cash", "Card"]);
     expect(pressedChips("勘定科目")).toEqual([]);
+  });
+
+  it("支出の勘定科目に資産・負債や同一口座を選んでチャージや引き落としを書ける", async () => {
+    await openDetails();
+
+    // 現金 → 銀行（資産間移動）
+    tapChip("勘定科目", "Bank");
+    tapChip("出金元", "Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancountに保存しました。");
+
+    // 銀行 → カード（負債への返済）
+    press("3", "00", "0");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    tapChip("勘定科目", "Card");
+    tapChip("出金元", "Bank");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancountに保存しました。");
+
+    // 同一口座どうしも許可される
+    press("1", "00");
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    tapChip("勘定科目", "Cash");
+    tapChip("出金元", "Cash");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("main.beancountに保存しました。");
+
+    const text = await readInEditor("main.beancount");
+    expect(text).toContain("Assets:Bank");
+    expect(text).toContain("Liabilities:Card");
+    expect(text).toContain("Assets:Cash");
   });
 
   it("一度使った科目は、次の記入で先頭に来る", async () => {
@@ -658,7 +696,14 @@ describe("最初から出ている候補を押して決める", () => {
     press("5", "00");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
 
-    expect(chipNames("勘定科目")).toEqual(["Grocery", "Rent", "Food"]);
+    expect(chipNames("勘定科目")).toEqual([
+      "Grocery",
+      "Rent",
+      "Food",
+      "Bank",
+      "Cash",
+      "Card",
+    ]);
     expect(chipNames("出金元")).toEqual(["Card", "Bank", "Cash"]);
   });
 

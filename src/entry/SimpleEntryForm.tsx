@@ -118,7 +118,12 @@ function typedContent(form: SimpleState): string {
   ]);
 }
 
-/** 金額を持つ側の科目 (支出なら費用、収入なら収入、残高なら口座そのもの)。 */
+/**
+ * 金額を持つ側の科目。
+ *
+ * 支出は費用を先頭に、資産・負債も含める（電子マネーへのチャージやカード引き落とし、
+ * 同一口座間の記帳も簡易入力でそのまま書けるようにする）。収入は収入のみ、残高は口座。
+ */
 function accountRootsFor(
   form: SimpleState,
   roots: AccountRoots,
@@ -127,7 +132,10 @@ function accountRootsFor(
     return { account: [roots.assets, roots.liabilities], funding: [] };
   }
   return {
-    account: [form.direction === "expense" ? roots.expenses : roots.income],
+    account:
+      form.direction === "expense"
+        ? [roots.expenses, roots.assets, roots.liabilities]
+        : [roots.income],
     // 出金元も入金先も、財布か口座かカード
     funding: [roots.assets, roots.liabilities],
   };
@@ -316,6 +324,7 @@ function LoadedSimpleForm({
           )}
           recent={readRecent(choosing ? "account" : "funding")}
           roots={roots}
+          rootOrder={choosing ? choices.account : choices.funding}
           value={choosing ? form.account : form.funding}
           onChoose={(account) => {
             update(choosing ? { account } : { funding: account });
@@ -792,6 +801,7 @@ function AccountPicker({
   options,
   recent,
   roots,
+  rootOrder,
   value,
   onChoose,
 }: {
@@ -799,6 +809,7 @@ function AccountPicker({
   options: readonly string[];
   recent: readonly string[];
   roots: AccountRoots;
+  rootOrder?: readonly string[];
   value: string;
   onChoose(account: string): void;
 }) {
@@ -821,7 +832,7 @@ function AccountPicker({
         <h3>{m.entry.simple.all}</h3>
         {/* 根 (資産・負債・費用…) を頭にした木。名前は台帳に書いてあるとおり */}
         <AccountTree
-          branches={rootBranches(options, roots, accountOrder)}
+          branches={rootBranches(options, roots, accountOrder, rootOrder)}
           value={value}
           onChoose={onChoose}
         />

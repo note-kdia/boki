@@ -221,8 +221,8 @@ describe("詳細から簡易へ戻す", () => {
     expect(state.account).toBe("");
   });
 
-  it("口座から口座への振替は、どちらの向きでもないので落ちる", () => {
-    const { lost } = simpleFrom(
+  it("資産・負債どうしの移動や同一口座も、支出としてそのまま戻る", () => {
+    const transfer = simpleFrom(
       detailedTransaction({
         postings: [
           { account: "Assets:Bank", amount: "50000", currency: "JPY" },
@@ -232,8 +232,60 @@ describe("詳細から簡易へ戻す", () => {
       "JPY",
       roots,
     );
+    expect(transfer.lost).toBe(false);
+    expect(transfer.state).toMatchObject({
+      direction: "expense",
+      account: "Assets:Bank",
+      funding: "Assets:Cash",
+    });
 
-    expect(lost).toBe(true);
+    const cardPay = simpleFrom(
+      detailedTransaction({
+        postings: [
+          { account: "Liabilities:Card", amount: "30000", currency: "JPY" },
+          { account: "Assets:Bank", amount: "", currency: "" },
+        ],
+      }),
+      "JPY",
+      roots,
+    );
+    expect(cardPay.lost).toBe(false);
+    expect(cardPay.state).toMatchObject({
+      direction: "expense",
+      account: "Liabilities:Card",
+      funding: "Assets:Bank",
+    });
+
+    const sameAccount = simpleFrom(
+      detailedTransaction({
+        postings: [
+          { account: "Assets:Cash", amount: "1000", currency: "JPY" },
+          { account: "Assets:Cash", amount: "", currency: "" },
+        ],
+      }),
+      "JPY",
+      roots,
+    );
+    expect(sameAccount.lost).toBe(false);
+    expect(sameAccount.state).toMatchObject({
+      direction: "expense",
+      account: "Assets:Cash",
+      funding: "Assets:Cash",
+    });
+
+    // 純資産は簡易の対象外なので落ちる
+    expect(
+      simpleFrom(
+        detailedTransaction({
+          postings: [
+            { account: "Equity:Opening", amount: "1000", currency: "JPY" },
+            { account: "Assets:Bank", amount: "", currency: "" },
+          ],
+        }),
+        "JPY",
+        roots,
+      ).lost,
+    ).toBe(true);
   });
 
   it("台帳の通貨でない通貨も、そのまま持っていける", () => {
