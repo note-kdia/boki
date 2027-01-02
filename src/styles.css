@@ -2742,7 +2742,9 @@ button.row-body::after {
   background: none;
 }
 
-/* 上半分と下半分の境目。保存はいつもここにある */
+/* 上半分と下半分の境目。保存はいつもここにある。Carbon の Layering Model に従い、
+   上半分 (--bg) に対して操作バーと下半分を --layer-01 の入力トレイとし、上端の
+   --border-strong で区切る */
 .simple-action-bar {
   display: flex;
   flex: none;
@@ -2750,8 +2752,17 @@ button.row-body::after {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.375rem 0.5rem;
-  border-block: 1px solid var(--line);
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--line);
   background: var(--layer-01);
+}
+
+.simple-bottom {
+  background: var(--layer-01);
+}
+
+.simple-bottom .account-picker {
+  --picker-bg: var(--layer-01);
 }
 
 .simple-action-bar p {
@@ -2808,13 +2819,21 @@ button.row-body::after {
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--layer-01);
+  /* 下半分の --layer-01 トレイ上で一段上の面 (Carbon White: #ffffff) */
+  background: var(--bg);
   color: var(--fg);
   font: inherit;
   font-size: var(--text-sm);
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Carbon Gray 100: --layer-01 上のネスト要素は一段明るい --layer-02 */
+  .simple-quick-chips button {
+    background: var(--layer-02);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2880,8 +2899,8 @@ button.row-body::after {
   /* 頭は下の行と揃える。根の下の一段目は字下げしない */
   padding: 0 0.4rem;
   /* 地色を敷いて、下に並ぶ勘定科目と読み分ける。固定されるので透けない色にする */
-  background: color-mix(in srgb, var(--fg) 7%, var(--bg));
-  color: var(--muted);
+  background: var(--layer-02);
+  color: var(--fg);
   font-size: 0.8rem;
   font-weight: 400;
 }
@@ -2893,6 +2912,8 @@ button.row-body::after {
  * 持てば、前の見出しはその余白の終わりまで固定されたままになる。
  */
 .account-picker {
+  /* 固定される親行の地色。下半分 (--layer-01) の中ではトレイの色に合わせる */
+  --picker-bg: var(--bg);
   /* 見出しが貼り付く位置。画面ごとスクロールするときは、頭の行の下 */
   --picker-top: calc(var(--top-height) + var(--step-head));
   /* 見出しと行の高さ。段をまたいで同じにし、貼り付く位置もこれで積む */
@@ -2948,7 +2969,7 @@ button.row-body::after {
 
 /* 固定されるので、地は透けない色で塗る (下を流れる行が透けないように) */
 .account-tree .has-children > button {
-  background: var(--bg);
+  background: var(--picker-bg);
 }
 
 .account-tree ul {
@@ -2965,7 +2986,7 @@ button.row-body::after {
   margin: 0;
   padding: 0.6rem 0.4rem;
   /* 固定されるので、地は透けない色で塗る (下を流れる行が透けないように) */
-  background: var(--bg);
+  background: var(--picker-bg);
 }
 
 .account-picker button {
@@ -5070,11 +5091,13 @@ button.row-body::after {
    * ---------- 簡易入力: 詳細の段 ----------
    * 一画面に収め、下半分だけを中でスクロールさせる。キーボードが出ているあいだは、
    * その上に残った高さ (`--visible-height`) に収める。
+   * 下半分の入力トレイ (--layer-01) は左右端まで広げ、上半分と面で分ける。
    */
   .app:has(.simple-entry[data-step="details"]) main {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--top-height));
+    padding: 0;
   }
 
   .simple-entry[data-step="details"] {
@@ -5096,18 +5119,24 @@ button.row-body::after {
   .simple-details .step-head {
     position: static;
     flex: none;
+    padding-inline: 0.5rem;
   }
 
   /* 低い画面でキーボードが出たときは、操作バーを残してこちらが縮む */
   .simple-confirm {
     flex: 0 1 auto;
     min-height: 0;
+    padding: 0 0.5rem;
     overflow-y: auto;
   }
 
   .simple-total,
   .simple-row {
     min-height: 2.75rem;
+  }
+
+  .simple-action-bar {
+    padding-inline: 1rem;
   }
 
   .simple-action-bar .simple-next {
@@ -5119,7 +5148,7 @@ button.row-body::after {
     flex: none;
     max-height: 6rem;
     margin: 0;
-    padding: 0.5rem;
+    padding: 0.5rem 1rem;
     overflow-y: auto;
     font-size: var(--text-sm);
   }
@@ -5135,6 +5164,26 @@ button.row-body::after {
   /* 下半分の中でスクロールするので、見出しはその頭に貼り付く */
   .simple-bottom .account-picker {
     --picker-top: 0px;
+  }
+
+  .simple-bottom .account-picker h3 {
+    padding-inline: 1rem;
+  }
+
+  .simple-bottom .account-picker > section > ul {
+    padding-inline: 0.6rem;
+  }
+
+  .simple-bottom .account-picker .notice {
+    padding: 0.6rem 1rem;
+  }
+
+  .simple-quick-chips {
+    padding: 0.5rem 1rem;
+  }
+
+  .simple-matches li {
+    padding-inline: 1rem;
   }
 
   .simple-quick-chips button,
