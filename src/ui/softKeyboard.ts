@@ -71,7 +71,10 @@ function startWatching(): () => void {
         ? viewport.scale
         : 1;
     const width = Math.round(viewport.width * scale);
-    const height = Math.round(viewport.height * scale);
+    const height = Math.min(
+      Math.round(viewport.height * scale),
+      window.innerHeight,
+    );
     notify(detector.observe(width, height, isTypingElement(document.activeElement)));
   };
   const readAfterFocus = () => queueMicrotask(read);
@@ -115,13 +118,26 @@ export function useSoftKeyboardVisible(): boolean {
 function subscribeViewport(listener: () => void): () => void {
   const viewport = window.visualViewport;
   viewport?.addEventListener("resize", listener);
-  return () => viewport?.removeEventListener("resize", listener);
+  window.addEventListener("resize", listener);
+  return () => {
+    viewport?.removeEventListener("resize", listener);
+    window.removeEventListener("resize", listener);
+  };
 }
 
-/** 拡大率によらない、いま見えている範囲の高さ (px)。 */
+/**
+ * 拡大率によらない、いま見えている範囲の高さ (px)。
+ *
+ * `interactive-widget=resizes-content` 下では `window.innerHeight` がキーボード
+ * 上端の実寸になる。Android 端末で `visualViewport.height` が下部バー分だけ大きく
+ * 報告される場合でもはみ出さないよう、小さいほうを採る。
+ */
 function viewportHeight(): number | undefined {
   const viewport = window.visualViewport;
-  return viewport ? Math.round(viewport.height * viewport.scale) : undefined;
+  if (!viewport) return undefined;
+  const scale =
+    Number.isFinite(viewport.scale) && viewport.scale > 0 ? viewport.scale : 1;
+  return Math.min(Math.round(viewport.height * scale), window.innerHeight);
 }
 
 /**

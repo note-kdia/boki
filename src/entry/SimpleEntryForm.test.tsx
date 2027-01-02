@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../App";
@@ -42,10 +42,27 @@ option "operating_currency" "JPY"
 `,
 };
 
-/** いまの URL。記入がどちらの方式で開いているかは、ここに出る。 */
+/** いまの URL と、端末の「戻る」操作を模すボタン。 */
 function CurrentUrl() {
   const location = useLocation();
-  return <p>{`${location.pathname}${location.search}`}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>{`${location.pathname}${location.search}`}</p>
+      <button
+        type="button"
+        data-testid="browser-back"
+        onClick={() => void navigate(-1)}
+      >
+        browser-back
+      </button>
+    </>
+  );
+}
+
+/** 端末の戻る操作 (ブラウザの履歴を一つ戻す)。 */
+function pressBrowserBack() {
+  fireEvent.click(screen.getByTestId("browser-back"));
 }
 
 async function openEntry(
@@ -1068,6 +1085,50 @@ describe("勘定科目と出金元の一覧", () => {
     expect(tiles("勘定科目")).toContain("Fixed");
   });
 
+  it("下の階層に入ると最近使用を隠し、戻ると再び出る", async () => {
+    await openDetails();
+    expect(recents("勘定科目")).toEqual(["Food"]);
+
+    fireEvent.click(tile("勘定科目", "Food"));
+    expect(recentRail("勘定科目")).toBeNull();
+    expect(screen.queryByText("最近使用")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Foodから戻る" }));
+    expect(recents("勘定科目")).toEqual(["Food"]);
+  });
+
+  it("端末の戻る操作で階層を一つずつ戻れ、根の直下からもう一度戻ると金額の段に戻る", async () => {
+    await openDetails(
+      ledgerWith("2026-01-01 open Expenses:Food:Grocery:Organic JPY"),
+    );
+    fireEvent.click(tile("勘定科目", "Food"));
+    fireEvent.click(tile("勘定科目", "Grocery"));
+    expect(tiles("勘定科目")).toEqual(["（Grocery）", "Organic"]);
+
+    pressBrowserBack();
+    expect(tiles("勘定科目")).toEqual(["（Food）", "Grocery"]);
+    expect(recentRail("勘定科目")).toBeNull();
+
+    pressBrowserBack();
+    expect(tiles("勘定科目")).toContain("Fixed");
+    expect(recents("勘定科目")).toEqual(["Food"]);
+
+    pressBrowserBack();
+    expect(screen.getByText("/new")).toBeTruthy();
+    expect(amount()).toContain("800");
+  });
+
+  it("下の階層で科目を選んだあとに端末の戻るを押すと、階層ではなく金額の段に戻る", async () => {
+    await openDetails();
+    fireEvent.click(tile("勘定科目", "Food"));
+    fireEvent.click(tile("勘定科目", "Grocery"));
+    expect(focusedField()).toBe("出金元");
+    expect(screen.getByText("/new?step=details")).toBeTruthy();
+
+    pressBrowserBack();
+    expect(screen.getByText("/new")).toBeTruthy();
+  });
+
   it("下の階層にいるときに勘定科目の行を押すと、根の直下から選び直せる", async () => {
     await openDetails();
     fireEvent.click(tile("勘定科目", "Food"));
@@ -1200,7 +1261,7 @@ describe("一覧のページ送り", () => {
   const MANY = ledgerWith(
     "2026-01-01 open Expenses:Books JPY",
     "2026-01-01 open Expenses:Clothes JPY",
-    ...["A", "B", "C", "D", "E", "F"].map(
+    ...["A", "B", "C", "D", "E", "F", "G", "H", "I"].map(
       (name) => `2026-01-01 open Expenses:Food:${name} JPY`,
     ),
   );
@@ -1258,13 +1319,13 @@ describe("一覧のページ送り", () => {
     expect(scrolled).toEqual([{ left: 300 }]);
   });
 
-  it("階層を移っても戻っても、最初のページから出る", async () => {
+  it("階層を移っても戻っても、最初のページから出て、下の階層は9件ずつ並ぶ", async () => {
     await openDetails(MANY);
     swipeTo(300);
     fireEvent.click(tile("勘定科目", "Food"));
     expect(pages()).toEqual([
-      ["（Food）", "A", "B", "C", "D", "E"],
-      ["F", "Grocery"],
+      ["（Food）", "A", "B", "C", "D", "E", "F", "G", "Grocery"],
+      ["H", "I"],
     ]);
     expect(currentPage()).toBe("1/2ページ");
 

@@ -56,17 +56,61 @@ export function EntryFormPage() {
       narrow);
 
   if (simple) {
+    const drillPath = drillPathOf(params.get("in"));
+    const pushedDepth = drillDepthOf(location.state);
+    const keepState = (depth: number) => ({
+      ...(typeof location.state === "object" && location.state !== null
+        ? location.state
+        : {}),
+      drillDepth: depth,
+    });
+
     return (
       <SimpleEntryForm
         initial={carriedSimple}
         step={stepOf(params.get("step"))}
         startAt={params.get("step") === "funding" ? "funding" : "account"}
+        drillPath={drillPath}
         onStep={(step, { replace = false } = {}) => {
           const next = new URLSearchParams(params);
           // 金額の段は入口で、URL に段の印を付けない (`/new` がその段)
-          if (step === "amount") next.delete("step");
-          else next.set("step", step);
+          if (step === "amount") {
+            next.delete("step");
+            next.delete("in");
+          } else {
+            next.set("step", step);
+          }
           setParams(next, { replace });
+        }}
+        onDrillOpen={(account) => {
+          const next = new URLSearchParams(params);
+          next.set("in", account);
+          // 下の階層へ進むたびに履歴に積み、端末の戻る操作で一つずつ戻れるようにする
+          setParams(next, {
+            replace: false,
+            state: keepState(pushedDepth + 1),
+          });
+        }}
+        onDrillBack={() => {
+          if (pushedDepth > 0) {
+            navigate(-1);
+            return;
+          }
+          const next = new URLSearchParams(params);
+          const parent = drillPath.at(-2);
+          if (parent === undefined) next.delete("in");
+          else next.set("in", parent);
+          setParams(next, { replace: true, state: keepState(0) });
+        }}
+        onDrillReset={() => {
+          if (pushedDepth > 0) {
+            navigate(-pushedDepth);
+            return;
+          }
+          if (!params.has("in")) return;
+          const next = new URLSearchParams(params);
+          next.delete("in");
+          setParams(next, { replace: true, state: keepState(0) });
         }}
         onDetailed={(draft) => {
           setCarried(draft);
@@ -119,6 +163,30 @@ function stepOf(written: string | null): SimpleStep {
     default:
       return "amount";
   }
+}
+
+/**
+ * URL の `in` から、根の直下から開いている科目までの経路を復元する。
+ *
+ * `Expenses:Food:Grocery` なら `["Expenses:Food", "Expenses:Food:Grocery"]`。
+ */
+function drillPathOf(written: string | null): string[] {
+  if (written === null || written === "") return [];
+  const segments = written.split(":");
+  const path: string[] = [];
+  for (let i = 2; i <= segments.length; i += 1) {
+    path.push(segments.slice(0, i).join(":"));
+  }
+  return path;
+}
+
+/** 現在の階層を開くまでに履歴へ積んだ段数。戻る操作で履歴が戻ると自動で減る。 */
+function drillDepthOf(state: unknown): number {
+  if (typeof state !== "object" || state === null) return 0;
+  const depth = (state as { drillDepth?: unknown }).drillDepth;
+  return typeof depth === "number" && Number.isInteger(depth) && depth > 0
+    ? depth
+    : 0;
 }
 
 /**

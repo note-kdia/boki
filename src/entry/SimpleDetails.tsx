@@ -86,6 +86,14 @@ export type SimpleDetailsProps = {
   head: ReactNode;
   /** 保存できなかったときの知らせ。 */
   failure: ReactNode;
+  /** 勘定科目の一覧で、いま開いている階層の経路。URL と同期して戻る操作で戻れる。 */
+  drillPath: readonly string[];
+  /** 子を持つ科目を開いて下の階層へ移る。 */
+  onDrillOpen(account: string): void;
+  /** 一つ上の階層へ戻る。 */
+  onDrillBack(): void;
+  /** 階層を根の直下に戻す。 */
+  onDrillReset(): void;
   onUpdate(patch: Partial<SimpleState>): void;
   onEditAmount(): void;
   /** 保存する。取引先と摘要は、変換中の字も含めて見えているまま渡す。 */
@@ -104,6 +112,10 @@ export function SimpleDetails({
   directives,
   head,
   failure,
+  drillPath,
+  onDrillOpen,
+  onDrillBack,
+  onDrillReset,
   onUpdate,
   onEditAmount,
   onSave,
@@ -116,8 +128,6 @@ export function SimpleDetails({
   const [field, setField] = useState<Field>(start);
   // 矢印キーで指している取引先の候補。指していなければ -1
   const [active, setActive] = useState(-1);
-  // 勘定科目の行を押した回数。押すたびに一覧を根の直下から出し直す
-  const [restarts, setRestarts] = useState(0);
 
   const dateInput = useRef<HTMLInputElement>(null);
   const accountRow = useRef<HTMLButtonElement>(null);
@@ -187,6 +197,7 @@ export function SimpleDetails({
    * 行にも focus() するのは、開いているキーボードを閉じるため。
    */
   const moveTo = (next: Field) => {
+    if (next !== "account" && drillPath.length > 0) onDrillReset();
     switch (next) {
       case "account":
         accountRow.current?.focus();
@@ -336,7 +347,7 @@ export function SimpleDetails({
             focused={field === "account"}
             autoFocus={start === "account"}
             onPress={() => {
-              setRestarts((count) => count + 1);
+              if (drillPath.length > 0) onDrillReset();
               moveTo("account");
             }}
           />
@@ -421,13 +432,16 @@ export function SimpleDetails({
         <div className="simple-bottom" id={PANEL_ID} data-mode="pick">
           {field === "account" ? (
             <DrillDownPanel
-              key={`account:${restarts}`}
+              key="account"
               label={labels.account}
               recent={recent}
               options={pickable}
               roots={roots}
               rootOrder={choices.account}
               value={form.account}
+              path={drillPath}
+              onOpen={onDrillOpen}
+              onBack={onDrillBack}
               onChoose={chooseAccount}
             />
           ) : (

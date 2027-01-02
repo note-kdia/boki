@@ -130,8 +130,16 @@ export type SimpleEntryFormProps = {
   step: SimpleStep;
   /** 詳細の段に入ったとき、最初に選ぶ欄。 */
   startAt: "account" | "funding";
+  /** 勘定科目の一覧で、いま開いている階層の経路。 */
+  drillPath: readonly string[];
   /** 段を移る。進むときは履歴に積み、戻るときは積まない。 */
   onStep(step: SimpleStep, options?: { replace?: boolean }): void;
+  /** 子を持つ科目を開いて下の階層へ移る。 */
+  onDrillOpen(account: string): void;
+  /** 一つ上の階層へ戻る。 */
+  onDrillBack(): void;
+  /** 階層を根の直下に戻す。 */
+  onDrillReset(): void;
   /**
    * 詳細のフォームに移るときに呼び出す関数。打ちかけの記入を draft で渡し、
    * 置いた側はそれを seed にして詳細を出す。
@@ -163,7 +171,11 @@ function LoadedSimpleForm({
   initial,
   step,
   startAt,
+  drillPath,
   onStep,
+  onDrillOpen,
+  onDrillBack,
+  onDrillReset,
   onDetailed,
   onSaved,
   onClose,
@@ -492,6 +504,10 @@ function LoadedSimpleForm({
             result &&
             result.status !== "saved" && <Outcome result={result} m={m} />
           }
+          drillPath={drillPath}
+          onDrillOpen={onDrillOpen}
+          onDrillBack={onDrillBack}
+          onDrillReset={onDrillReset}
           onUpdate={update}
           onEditAmount={backToAmount}
           onSave={(typed) => void submit(typed)}
