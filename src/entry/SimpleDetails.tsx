@@ -278,6 +278,9 @@ export function SimpleDetails({
     narration: m.entry.narration,
   };
   const choosing = field === "account" || field === "funding";
+  const showPayeeChips =
+    field === "payee" && payee.text.trim() === "" && quickPayees.length > 0;
+  const hasBottom = choosing || showPayeeChips || listing;
   const fitted =
     height === undefined
       ? undefined
@@ -288,157 +291,174 @@ export function SimpleDetails({
       {head}
 
       <div className="simple-confirm">
-        <div className="simple-summary">
-          {/* 金額は押すと金額の段に戻って打ち直せる */}
-          <button
-            type="button"
-            className="simple-total"
-            aria-label={m.entry.simple.editAmount(`${amount} ${form.currency}`)}
-            onClick={onEditAmount}
-          >
-            <span className="currency">{form.currency}</span>
-            <span className="number">{amount}</span>
-          </button>
-          <input
-            ref={dateInput}
-            type="date"
-            aria-label={m.entry.date}
-            value={form.date}
-            onChange={(event) => onUpdate({ date: event.target.value })}
+        <div className="simple-fields">
+          <div className="simple-summary">
+            {/* 金額は押すと金額の段に戻って打ち直せる */}
+            <button
+              type="button"
+              className="simple-total"
+              aria-label={m.entry.simple.editAmount(
+                `${amount} ${form.currency}`,
+              )}
+              onClick={onEditAmount}
+            >
+              <span className="currency">{form.currency}</span>
+              <span className="number">{amount}</span>
+            </button>
+            <input
+              ref={dateInput}
+              type="date"
+              aria-label={m.entry.date}
+              value={form.date}
+              onChange={(event) => onUpdate({ date: event.target.value })}
+            />
+          </div>
+
+          <ChoiceRow
+            ref={accountRow}
+            label={labels.account}
+            value={form.account}
+            focused={field === "account"}
+            autoFocus={start === "account"}
+            onPress={() => moveTo("account")}
           />
+
+          {transaction && (
+            <>
+              <ChoiceRow
+                ref={fundingRow}
+                label={labels.funding}
+                value={form.funding}
+                focused={field === "funding"}
+                autoFocus={start === "funding"}
+                onPress={() => moveTo("funding")}
+              />
+
+              {/* 打つ二つの欄は、選んでいないあいだも置いておく。無い欄には
+                  タップの中で focus() できない */}
+              <label className="simple-row" data-focused={field === "payee"}>
+                <span className="label">{labels.payee}</span>
+                <input
+                  ref={payeeInput}
+                  role="combobox"
+                  aria-label={labels.payee}
+                  aria-autocomplete="list"
+                  aria-expanded={listing}
+                  aria-controls={listId}
+                  aria-activedescendant={
+                    listing && active >= 0 ? `${listId}-${active}` : undefined
+                  }
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  value={payee.text}
+                  onChange={(event) => {
+                    payee.handlers.onChange(event);
+                    setActive(-1);
+                  }}
+                  onCompositionStart={payee.handlers.onCompositionStart}
+                  onCompositionEnd={payee.handlers.onCompositionEnd}
+                  onFocus={() => setField("payee")}
+                  onKeyDown={onPayeeKey}
+                />
+              </label>
+
+              <label
+                className="simple-row"
+                data-focused={field === "narration"}
+              >
+                <span className="label">{labels.narration}</span>
+                <input
+                  ref={narrationInput}
+                  aria-label={labels.narration}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  value={narration.text}
+                  onChange={narration.handlers.onChange}
+                  onCompositionStart={narration.handlers.onCompositionStart}
+                  onCompositionEnd={narration.handlers.onCompositionEnd}
+                  onFocus={() => setField("narration")}
+                  onKeyDown={onNarrationKey}
+                />
+              </label>
+            </>
+          )}
         </div>
 
-        <ChoiceRow
-          ref={accountRow}
-          label={labels.account}
-          value={form.account}
-          focused={field === "account"}
-          autoFocus={start === "account"}
-          onPress={() => moveTo("account")}
-        />
+        {failure}
 
-        {transaction && (
-          <>
-            <ChoiceRow
-              ref={fundingRow}
-              label={labels.funding}
-              value={form.funding}
-              focused={field === "funding"}
-              autoFocus={start === "funding"}
-              onPress={() => moveTo("funding")}
-            />
-
-            {/* 打つ二つの欄は、選んでいないあいだも置いておく。無い欄には
-                タップの中で focus() できない */}
-            <label className="simple-row" data-focused={field === "payee"}>
-              <span className="label">{labels.payee}</span>
-              <input
-                ref={payeeInput}
-                role="combobox"
-                aria-label={labels.payee}
-                aria-autocomplete="list"
-                aria-expanded={listing}
-                aria-controls={listId}
-                aria-activedescendant={
-                  listing && active >= 0 ? `${listId}-${active}` : undefined
-                }
-                autoComplete="off"
-                enterKeyHint="next"
-                value={payee.text}
-                onChange={(event) => {
-                  payee.handlers.onChange(event);
-                  setActive(-1);
-                }}
-                onCompositionStart={payee.handlers.onCompositionStart}
-                onCompositionEnd={payee.handlers.onCompositionEnd}
-                onFocus={() => setField("payee")}
-                onKeyDown={onPayeeKey}
-              />
-            </label>
-
-            <label className="simple-row" data-focused={field === "narration"}>
-              <span className="label">{labels.narration}</span>
-              <input
-                ref={narrationInput}
-                aria-label={labels.narration}
-                autoComplete="off"
-                enterKeyHint="done"
-                value={narration.text}
-                onChange={narration.handlers.onChange}
-                onCompositionStart={narration.handlers.onCompositionStart}
-                onCompositionEnd={narration.handlers.onCompositionEnd}
-                onFocus={() => setField("narration")}
-                onKeyDown={onNarrationKey}
-              />
-            </label>
-          </>
-        )}
-      </div>
-
-      <div className="simple-action-bar">
-        <p>
-          {choosing
-            ? m.entry.simple.choosing(labels[field])
-            : m.entry.simple.typing(labels[field])}
-        </p>
-        <button
-          type="button"
-          className="simple-next"
-          disabled={!ready || saving}
-          onClick={submit}
-        >
-          {saving ? m.entry.saving : m.entry.save}
-        </button>
-      </div>
-
-      {failure}
-
-      {/* 欄ごとに作り直し、前の欄でスクロールした位置を持ち越さない */}
-      <div className="simple-bottom" id={PANEL_ID} key={field}>
-        {choosing && (
-          <AccountPicker
-            label={labels[field]}
-            options={under(suggestions.accounts, choices[field])}
-            recent={readRecent(field)}
-            ledgerRecent={ledgerRecent}
-            roots={roots}
-            rootOrder={choices[field]}
-            value={form[field]}
-            onChoose={field === "account" ? chooseAccount : chooseFunding}
-          />
-        )}
-
-        {field === "payee" && payee.text.trim() === "" && (
-          <PayeeChips
-            label={m.entry.simple.candidates(labels.payee)}
-            payees={quickPayees}
-            onChoose={choosePayee}
-          />
-        )}
-
-        {listing && (
-          <ul
-            className="simple-matches"
-            id={listId}
-            role="listbox"
-            aria-label={m.entry.simple.candidates(labels.payee)}
+        {/* 上パネルの一番下に横長の保存ボタンを置く */}
+        <div className="simple-save-row">
+          <button
+            type="button"
+            className="simple-next"
+            disabled={!ready || saving}
+            onClick={submit}
           >
-            {matched.map((option, index) => (
-              <li
-                key={option}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === active}
-                // 欄から離れるとキーボードが閉じるので、押しても焦点を移さない
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choosePayee(option)}
-              >
-                {option}
-              </li>
-            ))}
-          </ul>
-        )}
+            {saving ? m.entry.saving : m.entry.save}
+          </button>
+        </div>
       </div>
+
+      {hasBottom && (
+        <div
+          className="simple-bottom"
+          id={PANEL_ID}
+          data-mode={choosing ? "pick" : "suggest"}
+        >
+          {choosing && (
+            <p className="simple-bottom-head">
+              {m.entry.simple.choosing(labels[field])}
+            </p>
+          )}
+
+          {/* 欄ごとに作り直し、前の欄でスクロールした位置を持ち越さない */}
+          <div className="simple-bottom-body" key={field}>
+            {choosing && (
+              <AccountPicker
+                label={labels[field]}
+                options={under(suggestions.accounts, choices[field])}
+                recent={readRecent(field)}
+                ledgerRecent={ledgerRecent}
+                roots={roots}
+                rootOrder={choices[field]}
+                value={form[field]}
+                onChoose={field === "account" ? chooseAccount : chooseFunding}
+              />
+            )}
+
+            {showPayeeChips && (
+              <PayeeChips
+                label={m.entry.simple.candidates(labels.payee)}
+                payees={quickPayees}
+                onChoose={choosePayee}
+              />
+            )}
+
+            {listing && (
+              <ul
+                className="simple-matches"
+                id={listId}
+                role="listbox"
+                aria-label={m.entry.simple.candidates(labels.payee)}
+              >
+                {matched.map((option, index) => (
+                  <li
+                    key={option}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    // 欄から離れるとキーボードが閉じるので、押しても焦点を移さない
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choosePayee(option)}
+                  >
+                    {option}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

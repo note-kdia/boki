@@ -2651,12 +2651,18 @@ button.row-body::after {
 }
 
 /*
- * 詳細の段。上に確かめる欄、あいだに操作バー、下にいま選んでいる欄の操作を置く。
+ * 詳細の段。上に確かめるパネル (末尾に横長の保存ボタン)、下に下基準の入力パネルを置く。
  */
 .simple-confirm {
   --simple-label: 5rem;
   display: flex;
   flex-direction: column;
+}
+
+.simple-fields {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
 }
 
 /* 打ってきた額と日付。どちらも値だけで分かるので、見出しは出さない */
@@ -2742,42 +2748,42 @@ button.row-body::after {
   background: none;
 }
 
-/* 上半分と下半分の境目。保存はいつもここにある。Carbon の Layering Model に従い、
-   上半分 (--bg) に対して操作バーと下半分を --layer-01 の入力トレイとし、上端の
-   --border-strong で区切る */
-.simple-action-bar {
-  display: flex;
+/* 上パネルの一番下に置く横長の保存ボタン */
+.simple-save-row {
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.375rem 0.5rem;
+  margin-top: auto;
+  padding: 0.75rem 0;
+}
+
+.simple-save-row .simple-next {
+  width: 100%;
+  font-weight: 400;
+}
+
+/* 下基準の入力セクション。Carbon の Layering Model に従い、上パネル (--bg) に
+   対して --layer-01 の独立したパネルとし、上端を --border-strong で区切る */
+.simple-bottom {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.5rem;
   border-top: 1px solid var(--border-strong);
-  border-bottom: 1px solid var(--line);
   background: var(--layer-01);
 }
 
-.simple-bottom {
-  background: var(--layer-01);
+.simple-bottom-head {
+  flex: none;
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.simple-bottom-body {
+  min-height: 0;
 }
 
 .simple-bottom .account-picker {
   --picker-bg: var(--layer-01);
-}
-
-.simple-action-bar p {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.simple-action-bar .simple-next {
-  flex: none;
-  min-width: 7rem;
-  font-weight: 400;
 }
 
 /* 打った字に当てはまる取引先 */
@@ -5122,11 +5128,16 @@ button.row-body::after {
     padding-inline: 0.5rem;
   }
 
-  /* 低い画面でキーボードが出たときは、操作バーを残してこちらが縮む */
+  /* 上パネル。下の入力セクション (42%) を除いた領域を占め、保存ボタンを下端に置く */
   .simple-confirm {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-height: 0;
     padding: 0 0.5rem;
+  }
+
+  .simple-fields {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
   }
 
@@ -5135,30 +5146,53 @@ button.row-body::after {
     min-height: 2.75rem;
   }
 
-  .simple-action-bar {
-    padding-inline: 1rem;
+  .simple-save-row {
+    padding: 0.5rem 0 0.75rem;
   }
 
-  .simple-action-bar .simple-next {
+  .simple-save-row .simple-next {
     min-height: 2.75rem;
     padding-block: 0.25rem;
   }
 
-  .simple-details > .notice {
+  .simple-confirm > .notice {
     flex: none;
     max-height: 6rem;
-    margin: 0;
-    padding: 0.5rem 1rem;
+    margin: 0.5rem 0 0;
+    padding: 0.5rem;
     overflow-y: auto;
     font-size: var(--text-sm);
   }
 
+  /* 下基準の別セクション。科目選択は画面下から 42% を占め、横幅いっぱいに広げる */
   .simple-bottom {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-height: 0;
+    margin-top: 0;
     padding-bottom: var(--safe-area-bottom);
+  }
+
+  .simple-bottom[data-mode="pick"] {
+    flex: 0 0 42%;
+  }
+
+  .simple-bottom[data-mode="suggest"] {
+    max-height: 42%;
+  }
+
+  .simple-bottom-head {
+    padding: 0.45rem 1rem;
+  }
+
+  .simple-bottom-body {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .simple-bottom[data-mode="pick"] .simple-bottom-body {
+    flex: 1 1 0;
   }
 
   /* 下半分の中でスクロールするので、見出しはその頭に貼り付く */
@@ -5199,9 +5233,26 @@ button.row-body::after {
   .simple-entry[data-step="amount"],
   .app:has(.simple-entry[data-step="details"]) main,
   .simple-details,
-  .simple-bottom {
+  .simple-fields,
+  .simple-bottom,
+  .simple-bottom-body {
     height: auto;
     overflow: visible;
+  }
+
+  .simple-confirm {
+    flex: none;
+  }
+
+  .simple-save-row {
+    margin-top: 0;
+  }
+
+  .simple-bottom[data-mode="pick"],
+  .simple-bottom[data-mode="suggest"] {
+    flex: none;
+    max-height: none;
+    margin-top: 0.5rem;
   }
 
   /* 画面ごとスクロールするので、頭の行と見出しの貼り付く位置も元に戻す */

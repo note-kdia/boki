@@ -275,9 +275,8 @@ const en = {
       unset: "Not chosen",
       /** 詳細の段で、金額を押して金額の段へ戻るボタン。 */
       editAmount: (amount: string) => `Edit the amount (${amount})`,
-      /** 操作バーの見出し。いま選んでいる欄と、打っている欄。 */
+      /** 下の入力パネルの見出し。いま選んでいる欄を示す。 */
       choosing: (label: string) => `Choose: ${label}`,
-      typing: (label: string) => `Enter: ${label}`,
       /** 選択一覧の二段。上が最近使ったもの、下が台帳にあるすべて。 */
       recent: "Recently used",
       all: "All",
@@ -855,7 +854,6 @@ const ja: Messages = {
       unset: "未選択",
       editAmount: (amount: string) => `金額を編集（${amount}）`,
       choosing: (label: string) => `${label}を選択`,
-      typing: (label: string) => `${label}を入力`,
       recent: "最近使用",
       all: "一覧",
       noRecent: (label: string) => `最近使った${label}はありません。`,
