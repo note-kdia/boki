@@ -32,13 +32,41 @@ describe("出すときに絞る", () => {
   it("いま選べないもの (別の台帳の科目や、向きの違う科目) は出さない", () => {
     const recent = ["Income:Salary", "Expenses:Food", "Expenses:Rent"];
 
-    expect(recentIn(recent, ["Expenses:Food", "Expenses:Rent"], 8)).toEqual([
-      "Expenses:Food",
-      "Expenses:Rent",
-    ]);
+    expect(recentIn(recent, [], ["Expenses:Food", "Expenses:Rent"], 8)).toEqual(
+      ["Expenses:Food", "Expenses:Rent"],
+    );
   });
 
   it("出すのは頭から数えた分だけ", () => {
-    expect(recentIn(["a", "b", "c"], ["a", "b", "c"], 2)).toEqual(["a", "b"]);
+    expect(recentIn(["a", "b", "c"], [], ["a", "b", "c"], 2)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+});
+
+describe("台帳の実績で補う", () => {
+  const options = ["Expenses:Food", "Expenses:Rent", "Expenses:Travel"];
+
+  it("端末で使ったものが先で、足りない分だけ台帳の取引の科目が重複なく続く", () => {
+    expect(
+      recentIn(
+        ["Expenses:Travel"],
+        ["Expenses:Food", "Assets:Cash", "Expenses:Travel", "Expenses:Rent"],
+        options,
+        8,
+      ),
+    ).toEqual(["Expenses:Travel", "Expenses:Food", "Expenses:Rent"]);
+  });
+
+  it("端末の履歴だけで数が足りれば、台帳からは補わない", () => {
+    expect(
+      recentIn(
+        ["Expenses:Travel", "Expenses:Rent"],
+        ["Expenses:Food"],
+        options,
+        2,
+      ),
+    ).toEqual(["Expenses:Travel", "Expenses:Rent"]);
   });
 });

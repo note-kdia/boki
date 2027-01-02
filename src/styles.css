@@ -2651,46 +2651,158 @@ button.row-body::after {
 }
 
 /*
- * 詳細選択の段。打ってきた額を頭に置き、決めるものを一行ずつ縦に並べる。
- * 片手で上から順に埋められるように、一行に二つは置かない。
+ * 詳細の段。上に確かめる欄、あいだに操作バー、下にいま選んでいる欄の操作を置く。
  */
-.simple-fields {
+.simple-confirm {
+  --simple-label: 5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
 }
 
-.simple-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-/* 打ってきた額と日付。広い画面では、ほかの欄と同じ間隔で縦に積む */
+/* 打ってきた額と日付。どちらも値だけで分かるので、見出しは出さない */
 .simple-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
 }
 
-/* 一つの欄と、その下に出しておく候補 */
-.simple-field {
+/* 押すと金額の段へ戻る */
+.simple-total {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.5rem;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
 }
 
+.simple-total .currency {
+  font-size: var(--text-sm);
+}
+
+.simple-total .number {
+  overflow: hidden;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 一つの欄。見出しと中身を一行に並べる */
+.simple-row {
+  display: grid;
+  grid-template-columns: var(--simple-label) minmax(0, 1fr);
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+/* いま選んでいる欄。下の操作がどの欄のものかを示すので、焦点が一覧へ移っても
+   消さない */
+.simple-row[data-focused="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  background: var(--field-01);
+}
+
+.simple-row .value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* まだ選んでいないことは、欄の字を薄くして出す */
+.simple-row .value[data-unset="true"] {
+  color: var(--muted);
+}
+
+/* 枠は行が持つので、入力欄には描かない */
+.simple-row input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+}
+
+/* 上半分と下半分の境目。保存はいつもここにある */
+.simple-action-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0.5rem;
+  border-block: 1px solid var(--line);
+  background: var(--layer-01);
+}
+
+.simple-action-bar p {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.simple-action-bar .simple-next {
+  flex: none;
+  min-width: 7rem;
+  font-weight: 400;
+}
+
+/* 打った字に当てはまる取引先 */
+.simple-matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simple-matches li {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.simple-matches li[aria-selected="true"] {
+  background: var(--layer-hover);
+}
+
+/* 取引先の候補。一行に並べ、はみ出す分は横に送る */
 .simple-quick-chips {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.4rem;
+  padding: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.simple-quick-chips::-webkit-scrollbar {
+  display: none;
 }
 
 .simple-quick-chips button {
-  max-width: 100%;
+  flex: none;
+  max-width: 12rem;
   min-height: 2.25rem;
   padding: 0.2rem 0.65rem;
   overflow: hidden;
@@ -2711,45 +2823,6 @@ button.row-body::after {
   }
 }
 
-.simple-quick-chips button[aria-pressed="true"] {
-  border-color: var(--toggle-on);
-  background: var(--toggle-on);
-  color: var(--on-toggle);
-}
-
-/* 勘定科目を選ぶ行。見出しの下に、いま選んでいるものを欄と同じ体裁で出す */
-.simple-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.2rem;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.8rem;
-  text-align: left;
-}
-
-.simple-choice .value {
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-bottom-color: var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--field-01);
-  color: var(--fg);
-  font-size: 1rem;
-}
-
-/* まだ選んでいないことは、欄の字を薄くして出す */
-.simple-choice .value[data-unset="true"] {
-  color: var(--muted);
-}
-
-/*
- * 勘定科目を選ぶ画面。狭い画面では選択肢を窓に押し込めず、画面ごと入れ替える。
- */
 /*
  * 段の頭の行。戻る (閉じる) 印の右に、いまの段の名前。
  *
@@ -2790,14 +2863,13 @@ button.row-body::after {
 }
 
 /*
- * 見出しはスクロールしても上に固定する (sticky)。固定する位置は上のバーの下
- * (バーの高さのぶん下げる)。
+ * 見出しはスクロールしても上に固定する (sticky)。固定する位置は `--picker-top`。
  *
- * 「最近使った」と「一覧」で同じ形にする。
+ * 「最近使用」と「一覧」で同じ形にする。
  */
 .account-picker h3 {
   position: sticky;
-  top: calc(var(--top-height) + var(--step-head));
+  top: var(--picker-top);
   /* 勘定科目の行より手前。行はこの下をくぐって流れる */
   z-index: var(--z-sticky-head);
   display: flex;
@@ -2821,6 +2893,8 @@ button.row-body::after {
  * 持てば、前の見出しはその余白の終わりまで固定されたままになる。
  */
 .account-picker {
+  /* 見出しが貼り付く位置。画面ごとスクロールするときは、頭の行の下 */
+  --picker-top: calc(var(--top-height) + var(--step-head));
   /* 見出しと行の高さ。段をまたいで同じにし、貼り付く位置もこれで積む */
   --picker-heading: 2.08rem;
   --picker-row: calc(2.6rem + 1px);
@@ -2865,8 +2939,7 @@ button.row-body::after {
 .account-tree .has-children > .branch {
   position: sticky;
   top: calc(
-    var(--top-height) + var(--step-head) + var(--picker-heading) + var(--depth) *
-      var(--picker-row)
+    var(--picker-top) + var(--picker-heading) + var(--depth) * var(--picker-row)
   );
   /* 浅い行ほど手前。深い行が上って来ても、親の上には出ない。いちばん浅い行でも
      段の見出しより後ろ */
@@ -2920,36 +2993,18 @@ button.row-body::after {
   line-height: 1;
 }
 
+/* いま選んでいる科目 (Carbon の選択状態: 地色と左の線)。固定される行でも透け
+   ない色にする */
+.account-picker button[aria-current="true"] {
+  background: var(--layer-02);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
 .account-picker button:active {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
-/* 欄そのものは、見出しより大きい字で幅いっぱいに */
-.simple-fields input,
-.simple-fields select,
-.simple-fields .suggest input {
-  width: 100%;
-  padding: 0.5rem;
-  font-size: 1rem;
-}
-
-/* 打ってきた額は、金額の段と同じ形 (`.simple-amount`) をそのまま使う。
-   上は、左上の戻り道と重ならないだけ空ける */
-.simple-summary .simple-amount {
-  margin: 0;
-  padding-top: 1.3rem;
-}
-
-.simple-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 1.5rem;
-}
-
 .simple-next {
-  /* 詳細選択の段では帯いっぱいに広がる */
   flex: 1;
   padding: 0.6rem 1.6rem;
   border: 1px solid var(--primary);
@@ -4772,11 +4827,6 @@ button.row-body::after {
   .duplicates h2,
   .editor-bar h2,
   .simple-amount .suggest input,
-  .simple-fields label,
-  .simple-choice,
-  .simple-choice .value,
-  .simple-fields input,
-  .simple-fields .suggest input,
   .simple-quick-chips button,
   .simple-next,
   .keypad-actions .simple-next {
@@ -4976,8 +5026,39 @@ button.row-body::after {
     padding-block: 0.5rem;
   }
 
-  /* 保存の結果。長い誤りでもテンキーを押し出さないよう、中でスクロールする */
-  .simple-panel > .notice {
+  /* 保存の知らせ。一行に収め、同じ高さ (2.75rem) を金額の余白から引く。全体の
+     高さが変わらないので、知らせが出てもスクロールせず、テンキーも動かない */
+  .simple-panel > .entry-saved {
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 2.75rem;
+    color: var(--fg);
+    font-size: var(--text-sm);
+  }
+
+  .simple-panel > .entry-saved p {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .simple-panel > .entry-saved .link-button {
+    flex: none;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: var(--text-sm);
+  }
+
+  .simple-panel > .entry-saved + .simple-amount {
+    min-height: calc(clamp(5rem, 16dvh, 8.5rem) - 2.75rem);
+    padding-block: calc(clamp(1rem, 3.5dvh, 2rem) - 1.375rem);
+  }
+
+  /* 保存の誤り。長い誤りでもテンキーを押し出さないよう、中でスクロールする */
+  .simple-panel > .notice.error {
     flex: none;
     max-height: 5rem;
     margin: 0.25rem 0 0;
@@ -4987,150 +5068,100 @@ button.row-body::after {
 
   /*
    * ---------- 簡易入力: 詳細の段 ----------
-   * 見出しを欄の左に置いて縦を詰め、一画面に収める。キーボードが出ているときや
-   * 候補が多いときだけ、保存の帯を下端に残したまま中央がスクロールする。
+   * 一画面に収め、下半分だけを中でスクロールさせる。キーボードが出ているあいだは、
+   * その上に残った高さ (`--visible-height`) に収める。
    */
-  .simple-details {
+  .app:has(.simple-entry[data-step="details"]) main {
     display: flex;
     flex-direction: column;
-    min-height: calc(100dvh - var(--top-height));
+    height: calc(100dvh - var(--top-height));
   }
 
-  .simple-fields {
-    --simple-label: 5rem;
-    flex: 1;
-    gap: clamp(0.5rem, 1.4dvh, 0.75rem);
-    padding-bottom: 0.5rem;
-  }
-
-  .simple-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .simple-summary .simple-amount {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 0;
-    border-bottom: 0;
-  }
-
-  .simple-summary .simple-amount .currency {
+  .simple-entry[data-step="details"] {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
     min-height: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--fg);
-    font-size: var(--text-sm);
   }
 
-  .simple-summary .simple-amount .number {
-    font-size: 1.375rem;
-    font-weight: 400;
-    line-height: 1.25;
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  /* 日付は値だけで分かるので、見出しは読み上げにだけ残す */
-  .simple-summary .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+  .simple-details {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    height: calc(var(--visible-height, 100dvh) - var(--top-height));
+    min-height: 0;
     overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
-  .simple-field {
-    /* キーボードが出て欄を上へ送るとき、固定された二つの頭の下に止める */
-    scroll-margin-top: calc(var(--top-height) + var(--step-head));
+  .simple-details .step-head {
+    position: static;
+    flex: none;
   }
 
-  .simple-field > label,
-  .simple-choice {
-    display: grid;
-    grid-template-columns: var(--simple-label) minmax(0, 1fr);
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--fg);
+  /* 低い画面でキーボードが出たときは、操作バーを残してこちらが縮む */
+  .simple-confirm {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
-  /* 候補チップの左端を入力欄・プルダウンの左端に揃える */
-  .simple-field .simple-quick-chips {
-    padding-left: calc(var(--simple-label) + 0.5rem);
-  }
-
-  .simple-choice .value,
-  .simple-fields input {
+  .simple-total,
+  .simple-row {
     min-height: 2.75rem;
   }
 
-  .simple-choice .value {
-    display: flex;
-    align-items: center;
-    overflow-wrap: anywhere;
+  .simple-action-bar .simple-next {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
   }
 
-  /* サジェストは重ねずに欄の下へ開く。下の欄が下がるので、画面の下端や
-     キーボードの裏に隠れない。見出しは欄の高さの中央に留める */
-  .simple-field > label:has(.suggest-list) {
-    align-items: start;
-  }
-
-  .simple-field > label:has(.suggest-list) .label {
-    line-height: 2.75rem;
-  }
-
-  .simple-fields .suggest-list {
-    position: static;
-    max-height: 11rem;
-    margin-top: 0.15rem;
-    box-shadow: none;
-  }
-
-  .simple-fields .suggest-list li {
-    padding-block: 0.55rem;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-
-  /* 打っているあいだはサジェストが候補を兼ねる */
-  .simple-field:has(.suggest-list) .simple-quick-chips {
-    display: none;
-  }
-
-  /* DOM では帯の後ろにある保存の誤りを、帯の上に出す */
   .simple-details > .notice {
-    order: 1;
+    flex: none;
+    max-height: 6rem;
+    margin: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+    font-size: var(--text-sm);
   }
 
-  .simple-details .simple-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: var(--z-bar);
-    order: 2;
-    /* main の左右の余白まで地色を敷く */
-    margin: 0 -0.5rem;
-    padding: 0.5rem 0.5rem calc(0.5rem + var(--safe-area-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--bg);
+  .simple-bottom {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-bottom: var(--safe-area-bottom);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .simple-details .simple-next {
-    min-height: 3rem;
+  /* 下半分の中でスクロールするので、見出しはその頭に貼り付く */
+  .simple-bottom .account-picker {
+    --picker-top: 0px;
+  }
+
+  .simple-quick-chips button,
+  .simple-matches li {
+    min-height: 2.75rem;
   }
 }
 
-/* 横向きなど、44px のキーを四段並べると収まらない低さでは、切らずにスクロールさせる */
+/* 横向きなど、44px のキーを四段並べたり、確かめる欄の下に一覧を置いたりすると
+   収まらない低さでは、切らずにスクロールさせる */
 @media (max-width: 48rem) and (max-height: 34rem) {
   .app:has(.simple-entry[data-step="amount"]) main,
-  .simple-entry[data-step="amount"] {
+  .simple-entry[data-step="amount"],
+  .app:has(.simple-entry[data-step="details"]) main,
+  .simple-details,
+  .simple-bottom {
     height: auto;
     overflow: visible;
+  }
+
+  /* 画面ごとスクロールするので、頭の行と見出しの貼り付く位置も元に戻す */
+  .simple-details .step-head {
+    position: sticky;
+  }
+
+  .simple-bottom .account-picker {
+    --picker-top: calc(var(--top-height) + var(--step-head));
   }
 }
 

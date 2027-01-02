@@ -271,9 +271,6 @@ describe("並び替えモードと他画面への反映", () => {
     fireEvent.click(document.querySelector<HTMLButtonElement>(".action-fab")!);
     fireEvent.click(await screen.findByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^勘定科目/ }),
-    );
     const allSection = await screen.findByRole("region", {
       name: MESSAGES.ja.entry.simple.all,
     });

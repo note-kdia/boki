@@ -1,10 +1,10 @@
 import { readLocal, writeLocal } from "../ui/localMemory";
 
 /**
- * 最近使った勘定科目。選択画面の頭に出す。
+ * 最近使った勘定科目。選択一覧の頭に出す。
  *
  * 家計簿で使う科目は数が多くても、実際に打つのはいつも同じ数個なので、それを
- * 選択画面の頭に出す。並びはこの端末で最後に選んだ順で、台帳からは作れないので、
+ * 選択一覧の頭に出す。並びはこの端末で最後に選んだ順で、台帳からは作れないので、
  * 端末に覚える。
  *
  * 覚えるのは保存できたときだけ。
@@ -43,49 +43,20 @@ export function withRecent(
   return [account, ...recent.filter((each) => each !== account)].slice(0, keep);
 }
 
-/** 覚えているもののうち、いま選べるものだけを、覚えた順に。 */
+/**
+ * 「最近使用」に出す勘定科目。いま選べるものだけを、覚えた順に並べる。
+ *
+ * 端末に覚えたものを先に置き、足りない分を台帳の取引で使われている科目
+ * (`ledger`、新しい順) で補う。まだ何も記入していない端末でも、いつもの科目が
+ * 出る。
+ */
 export function recentIn(
   recent: readonly string[],
+  ledger: readonly string[],
   options: readonly string[],
   limit: number,
 ): string[] {
-  return recent.filter((account) => options.includes(account)).slice(0, limit);
-}
-
-/**
- * 一覧を開かずに選べるよう、欄の下に最初から出しておく候補。
- *
- * 最近使ったものを先頭に置き、足りない分は選べる科目を並び順の上から補う。
- * まだ何も記入していない端末でも、候補が空にならない。
- */
-export function quickAccounts(
-  recent: readonly string[],
-  options: readonly string[],
-  limit: number,
-): string[] {
-  const lately = recentIn(recent, options, limit);
-  return [
-    ...lately,
-    ...options.filter((account) => !lately.includes(account)),
-  ].slice(0, limit);
-}
-
-/**
- * 候補に出す短い名前。末尾の区分だけにし、同じ名前になるものがあるときだけ、
- * 区別が付くところまで親を含める。
- */
-export function shortName(account: string, among: readonly string[]): string {
-  const segments = account.split(":");
-  const others = among
-    .filter((each) => each !== account)
-    .map((each) => each.split(":"));
-  const tail = (of: readonly string[], depth: number) =>
-    of.slice(-depth).join(":");
-
-  const enough = segments
-    .map((_, index) => index + 1)
-    .find((depth) =>
-      others.every((other) => tail(other, depth) !== tail(segments, depth)),
-    );
-  return enough === undefined ? account : tail(segments, enough);
+  return [...new Set([...recent, ...ledger])]
+    .filter((account) => options.includes(account))
+    .slice(0, limit);
 }

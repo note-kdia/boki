@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 
 import { useComposingText } from "../ui/composingText";
+import { matchOptions } from "./suggestions";
 
 /**
  * 候補を出す入力欄。
@@ -34,9 +35,6 @@ export type SuggestInputProps = {
   suggestOnEmpty?: boolean;
 };
 
-/** 一度に出す数。多すぎると選ぶより打つほうが早くなる。 */
-const LIMIT = 16;
-
 export function SuggestInput({
   options,
   value,
@@ -58,7 +56,7 @@ export function SuggestInput({
     () =>
       !suggestOnEmpty && typed.text.trim() === ""
         ? []
-        : match(options, typed.text),
+        : matchOptions(options, typed.text),
     [options, typed.text, suggestOnEmpty],
   );
   const visible = open && shown.length > 0;
@@ -156,25 +154,4 @@ export function SuggestInput({
       )}
     </span>
   );
-}
-
-/**
- * 打った字で候補を絞る。頭から一致するものを先に出す。
- *
- * 勘定科目は `Expenses:Food` のように連なるので、途中の語で引きたいこともある
- * (`food` で `Expenses:Food`)。頭一致を先に、それ以外を後に置く。
- */
-function match(options: readonly string[], value: string): string[] {
-  const text = value.trim().toLowerCase();
-  if (text === "") return options.slice(0, LIMIT);
-
-  const heads: string[] = [];
-  const rest: string[] = [];
-  for (const option of options) {
-    const lower = option.toLowerCase();
-    if (lower.startsWith(text)) heads.push(option);
-    else if (lower.includes(text)) rest.push(option);
-  }
-
-  return [...heads, ...rest].slice(0, LIMIT);
 }

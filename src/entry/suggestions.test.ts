@@ -1,7 +1,130 @@
 import { describe, expect, it } from "vitest";
 
-import { collectSuggestions } from "./suggestions";
+import { DEFAULT_ACCOUNT_ROOTS } from "../ledger/accountRoots";
+import {
+  collectSuggestions,
+  recentLedgerAccounts,
+  recentPayees,
+} from "./suggestions";
 import type { DirectiveJson, LedgerOptions } from "../ledger/rustledger";
+
+/** 一つの科目に、財布から払った取引。 */
+function paid(date: string, payee: string, account: string): DirectiveJson {
+  return {
+    type: "transaction",
+    date,
+    flag: "*",
+    payee,
+    narration: "",
+    tags: [],
+    links: [],
+    postings: [
+      { account, units: { number: "100", currency: "JPY" } },
+      { account: "Assets:Cash" },
+    ],
+  };
+}
+
+describe("台帳の直近の取引から候補を採る", () => {
+  const TODAY = "2025-03-01";
+  const history = [
+    paid("2025-01-10", "大家", "Expenses:Rent"),
+    paid("2025-02-01", "スーパー", "Expenses:Food"),
+    paid("2025-02-01", "食堂", "Expenses:Food"),
+    paid("2025-02-10", "書店", "Expenses:Books"),
+    paid("2025-04-01", "旅館", "Expenses:Travel"),
+  ];
+
+  it("取引先は新しい順に出て、先の日付の見込みは数えない", () => {
+    // 同じ日なら、後に書いた食堂が新しい
+    expect(recentPayees(history, TODAY, 5)).toEqual([
+      "書店",
+      "食堂",
+      "スーパー",
+      "大家",
+    ]);
+  });
+
+  it("勘定科目を選んでいれば、その科目の相手が先で、残りを全体から補う", () => {
+    expect(recentPayees(history, TODAY, 3, "Expenses:Rent")).toEqual([
+      "大家",
+      "書店",
+      "食堂",
+    ]);
+  });
+
+  it("支出の勘定科目は費用と振替先だけを挙げ、支払元や給与の入金先は混ぜない", () => {
+    const withTransferAndIncome: DirectiveJson[] = [
+      ...history,
+      {
+        type: "transaction",
+        date: "2025-02-15",
+        flag: "*",
+        payee: "勤務先",
+        narration: "給与",
+        tags: [],
+        links: [],
+        postings: [
+          { account: "Assets:Bank", units: { number: "300000", currency: "JPY" } },
+          { account: "Income:Salary" },
+        ],
+      },
+      {
+        type: "transaction",
+        date: "2025-02-20",
+        flag: "*",
+        narration: "チャージ",
+        tags: [],
+        links: [],
+        postings: [
+          { account: "Assets:Suica", units: { number: "3000", currency: "JPY" } },
+          { account: "Assets:Cash" },
+        ],
+      },
+    ];
+
+    expect(
+      recentLedgerAccounts(
+        withTransferAndIncome,
+        TODAY,
+        "expense-account",
+        DEFAULT_ACCOUNT_ROOTS,
+      ),
+    ).toEqual([
+      "Assets:Suica",
+      "Expenses:Books",
+      "Expenses:Food",
+      "Expenses:Rent",
+    ]);
+
+    expect(
+      recentLedgerAccounts(
+        withTransferAndIncome,
+        TODAY,
+        "expense-funding",
+        DEFAULT_ACCOUNT_ROOTS,
+      ),
+    ).toEqual(["Assets:Cash"]);
+
+    expect(
+      recentLedgerAccounts(
+        withTransferAndIncome,
+        TODAY,
+        "income-account",
+        DEFAULT_ACCOUNT_ROOTS,
+      ),
+    ).toEqual(["Income:Salary"]);
+
+    expect(
+      recentLedgerAccounts(
+        withTransferAndIncome,
+        TODAY,
+        "income-funding",
+        DEFAULT_ACCOUNT_ROOTS,
+      ),
+    ).toEqual(["Assets:Suica", "Assets:Bank"]);
+  });
+});
 
 /**
  * 記入のときに挙げる候補の仕様。

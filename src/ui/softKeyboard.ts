@@ -111,3 +111,31 @@ export function useSoftKeyboardVisible(): boolean {
     () => false,
   );
 }
+
+function subscribeViewport(listener: () => void): () => void {
+  const viewport = window.visualViewport;
+  viewport?.addEventListener("resize", listener);
+  return () => viewport?.removeEventListener("resize", listener);
+}
+
+/** 拡大率によらない、いま見えている範囲の高さ (px)。 */
+function viewportHeight(): number | undefined {
+  const viewport = window.visualViewport;
+  return viewport ? Math.round(viewport.height * viewport.scale) : undefined;
+}
+
+/**
+ * ソフトウェアキーボードの上に残っている高さ (px)。出ていなければ undefined。
+ *
+ * `dvh` はキーボードが出ても縮まないので、キーボードを避けて収めたい画面は
+ * この値を使う。
+ */
+export function useHeightAboveKeyboard(): number | undefined {
+  const keyboard = useSoftKeyboardVisible();
+  const height = useSyncExternalStore(
+    subscribeViewport,
+    viewportHeight,
+    () => undefined,
+  );
+  return keyboard ? height : undefined;
+}

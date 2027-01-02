@@ -19,9 +19,9 @@ import type { SimpleState } from "./simpleDraft";
  * ときだけ画面の広さで決め、柱が畳まれる狭さなら簡易から始める。簡易と詳細は、
  * 種別の右肩のリンクで行き来できる。
  *
- * 簡易の段 (金額 → 詳細選択 → 勘定科目を選ぶ) も URL に持ち
- * (`?step=details`、`?step=account`、`?step=funding`)、端末の戻る操作で一つ前の
- * 段に戻れるようにする。
+ * 簡易の段 (金額 → 詳細) も URL に持ち (`?step=details`)、端末の戻る操作で一つ
+ * 前の段に戻れるようにする。勘定科目の選択が別の段だったころの URL
+ * (`?step=account`、`?step=funding`) は、その欄を選んだ詳細の段として開く。
  *
  * 打ちかけの値は URL に載せず、フォームが持つ。段を移っても同じ部品が出続ける。
  * 簡易から詳細へ移るときだけ、打ちかけの値を draft にしてこの画面が預かる。
@@ -60,6 +60,7 @@ export function EntryFormPage() {
       <SimpleEntryForm
         initial={carriedSimple}
         step={stepOf(params.get("step"))}
+        startAt={params.get("step") === "funding" ? "funding" : "account"}
         onStep={(step, { replace = false } = {}) => {
           const next = new URLSearchParams(params);
           // 金額の段は入口で、URL に段の印を付けない (`/new` がその段)
@@ -110,7 +111,7 @@ function stepOf(written: string | null): SimpleStep {
     case "details":
     case "account":
     case "funding":
-      return written;
+      return "details";
     default:
       return "amount";
   }

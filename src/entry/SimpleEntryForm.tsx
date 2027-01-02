@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { AccountRoots } from "../ledger/accountRoots";
 import { includedFiles } from "../ledger/includedFiles";
@@ -12,10 +6,8 @@ import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
-import { useSoftKeyboardVisible } from "../ui/softKeyboard";
 import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
-import { rootBranches, under, type AccountBranch } from "./accountGroups";
 import { addEntry, type AddEntryResult } from "./addEntry";
 import type { BalanceDraft, TransactionDraft } from "./draft";
 import { validateDraft } from "./draft";
@@ -34,14 +26,9 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
-import {
-  quickAccounts,
-  readRecent,
-  recentIn,
-  rememberAccount,
-  shortName,
-} from "./recentAccounts";
-import { collectSuggestions, recentPayees } from "./suggestions";
+import { rememberAccount } from "./recentAccounts";
+import { SimpleDetails } from "./SimpleDetails";
+import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
 import { chooseTarget, TARGET_KEY } from "./target";
 
@@ -50,14 +37,14 @@ import { chooseTarget, TARGET_KEY } from "./target";
  *
  * 詳細のフォームを狭い画面に押し込めるのではなく、順番を変える。片手で持った
  * 端末で最初に分かっているのは金額なので、金額をいちばん大きく、
- * 指の届くところで打てるようにする。勘定科目のような「選ぶもの」は次の段にまとめ、
- * 打たずに押して選べるようにする。
+ * 指の届くところで打てるようにする。勘定科目のような「選ぶもの」は次の段
+ * (`SimpleDetails`) にまとめ、打たずに押して選べるようにする。
  *
  * 書けるのは家計簿でいちばん数の多い形だけ (支出・収入と、残高の宣言)。それ
  * 以外を書きたくなったら「詳細」で詳細のフォームに移る。打った金額はそのまま
  * 持っていく (`simpleDraft` が作る draft を seed として渡す)。
  *
- * 保存したら金額の段に戻る。次の一件のために空けるのは金額・科目・支払先で、
+ * 保存したら金額の段に戻る。次の一件のために空けるのは金額・科目・支払先・摘要で、
  * 日付と向きと出金元は残す。
  *
  * 段を跨いでも状態はこの部品が持つ。段は URL (`?step=details`) にあるので、
@@ -69,14 +56,8 @@ const SIMPLE_KINDS: readonly SimpleKind[] = ["transaction", "balance"];
 
 const DIRECTIONS: readonly SimpleDirection[] = ["expense", "income"];
 
-/**
- * 記入の段。
- *
- * 金額を打つ段、どこからどこへかを決める段、そして勘定科目と出金元を選ぶ段。
- * 選ぶものは画面いっぱいの一覧にする。狭い画面では、選択肢を小さな窓に
- * 押し込めるより、画面ごと入れ替えたほうが選びやすい。
- */
-export type SimpleStep = "amount" | "details" | "account" | "funding";
+/** 記入の段。金額を打つ段と、どこからどこへかを決める段 (`SimpleDetails`)。 */
+export type SimpleStep = "amount" | "details";
 
 function tabId(kind: SimpleKind): string {
   return `simple-tab-${kind}`;
@@ -146,6 +127,8 @@ export type SimpleEntryFormProps = {
   initial?: SimpleState;
   /** いま出ている段。URL が正で、端末の戻る操作でも変わる。 */
   step: SimpleStep;
+  /** 詳細の段に入ったとき、最初に選ぶ欄。 */
+  startAt: "account" | "funding";
   /** 段を移る。進むときは履歴に積み、戻るときは積まない。 */
   onStep(step: SimpleStep, options?: { replace?: boolean }): void;
   /**
@@ -176,6 +159,7 @@ function LoadedSimpleForm({
   ledger,
   initial,
   step,
+  startAt,
   onStep,
   onDetailed,
   onClose,
@@ -199,10 +183,6 @@ function LoadedSimpleForm({
       ),
     [snapshot, accountOrder, roots],
   );
-  const latelyPaid = useMemo(
-    () => recentPayees(snapshot.directives, today(), QUICK_PAYEES),
-    [snapshot],
-  );
   const candidates = useMemo(
     () => includedFiles(files, snapshot.entryPoint),
     [files, snapshot],
@@ -216,25 +196,13 @@ function LoadedSimpleForm({
   const [editingCurrency, setEditingCurrency] = useState(false);
   const [saving, setSaving] = useState(false);
   // 保存の結果。次の一件を打ち始めるまで、金額の段に出しておく
-  const [result, setResult] = useState<
-    (AddEntryResult & { file: string }) | undefined
-  >(undefined);
+  const [result, setResult] = useState<SaveResult | undefined>(undefined);
   // 失っても困らない中身。詳細から打ちかけを持ってきたときも空と比べるので、
   // 持ってきた分は未保存の入力になる
   const [settled, setSettled] = useState(() =>
     typedContent(emptySimple(today(), currency)),
   );
   useUnsavedWork(saving || typedContent(form) !== settled);
-
-  // キーボードが出たら、打っている欄を見える範囲の上へ送る。欄の下に開く
-  // サジェストまで、キーボードに隠れずに見えるようにする
-  const keyboardVisible = useSoftKeyboardVisible();
-  useEffect(() => {
-    if (!keyboardVisible) return;
-    document.activeElement
-      ?.closest(".simple-field")
-      ?.scrollIntoView({ block: "start" });
-  }, [keyboardVisible]);
 
   const target = chooseTarget(candidates, {
     chosen: readLocal(TARGET_KEY),
@@ -250,12 +218,6 @@ function LoadedSimpleForm({
   const press = (key: KeypadKey) =>
     update({ amount: pressKey(form.amount, key) });
 
-  const draft = simpleDraft(form);
-  // 勘定科目などは一覧から選ぶので、起こりうる誤りは「まだ選んでいない」だけ。
-  // 誤りの文言は出さず、揃うまで保存を押せなくする
-  const ready = validateDraft(draft, roots).length === 0;
-  const choices = accountRootsFor(form, roots);
-
   // 式を打っている途中か。次の段へ進めるのは、式を計算して一つの数にしてから
   const pending = hasOperator(form.amount);
 
@@ -266,7 +228,21 @@ function LoadedSimpleForm({
     return settled;
   };
 
-  const submit = async () => {
+  // 同じところを往復しても履歴が積もらないようにする
+  const backToAmount = () => onStep("amount", { replace: true });
+
+  /**
+   * 記入を台帳に書く。
+   *
+   * 取引先と摘要は、いま欄に見えている字を受け取る。変換中の字はまだ `form` に
+   * 入っていないので、`form` だけを見ると保存から漏れる。
+   */
+  const submit = async (typed: Pick<SimpleState, "payee" | "narration">) => {
+    const written = { ...form, ...typed };
+    const draft = simpleDraft(written);
+    setForm(written);
+    if (validateDraft(draft, roots).length > 0) return;
+
     setSaving(true);
     try {
       const outcome = await addEntry(draft, {
@@ -278,63 +254,55 @@ function LoadedSimpleForm({
         check,
         save,
       });
-      setResult({ ...outcome, file: target });
+      setResult({ ...outcome, file: target, form: written });
       if (outcome.status !== "saved") return;
 
-      // 書けたものだけを覚える。次の記入で選択画面の頭に出る
-      rememberAccount("account", form.account);
-      if (form.kind === "transaction") {
-        rememberAccount("funding", form.funding);
+      // 書けたものだけを覚える。次の記入で一覧の頭に出る
+      rememberAccount("account", written.account);
+      if (written.kind === "transaction") {
+        rememberAccount("funding", written.funding);
       }
 
       // 次の一件へ。日付と向きと出金元は残す (同じ日に同じ財布から続く)
-      const cleared = { amount: "", account: "", payee: "" };
-      setForm((current) => ({ ...current, ...cleared }));
+      const next = {
+        ...written,
+        amount: "",
+        account: "",
+        payee: "",
+        narration: "",
+      };
+      setForm(next);
       // 残した出金元などは、いま保存した記入と同じもの
-      setSettled(typedContent({ ...form, ...cleared }));
+      setSettled(typedContent(next));
       // 書き終えた段へ「戻る」で戻らないよう、履歴は置き換える
-      onStep("amount", { replace: true });
+      backToAmount();
     } finally {
       setSaving(false);
     }
   };
 
-  if (step === "account" || step === "funding") {
-    const choosing = step === "account";
-    const label = choosing
-      ? m.entry.account
-      : form.direction === "expense"
-        ? m.entry.simple.from
-        : m.entry.simple.into;
+  /**
+   * 取り消せる保存の結果。書いたものがそのまま残っているときだけ揃う (誰かが
+   * そのファイルを触ったあとに戻すと、その編集まで消してしまう)。
+   */
+  const undo =
+    result?.status === "saved" && files[result.file] === result.after
+      ? result
+      : undefined;
 
-    return (
-      <div className="simple-entry" data-step={step}>
-        <StepHead
-          icon={<BackIcon />}
-          label={m.entry.simple.back}
-          title={label}
-          onPress={() => onStep("details", { replace: true })}
-        />
-
-        <AccountPicker
-          label={label}
-          options={under(
-            suggestions.accounts,
-            choosing ? choices.account : choices.funding,
-          )}
-          recent={readRecent(choosing ? "account" : "funding")}
-          roots={roots}
-          rootOrder={choosing ? choices.account : choices.funding}
-          value={choosing ? form.account : form.funding}
-          onChoose={(account) => {
-            update(choosing ? { account } : { funding: account });
-            // 選んだら元の段へ。往復で履歴を積まない
-            onStep("details", { replace: true });
-          }}
-        />
-      </div>
-    );
-  }
+  /** 台帳を保存の直前の本文に戻し、打っていた内容も欄に戻す。 */
+  const cancelSaved = async (saved: NonNullable<typeof undo>) => {
+    setSaving(true);
+    try {
+      await save(saved.file, saved.before);
+      setForm(saved.form);
+      // 台帳から消えたので、欄に戻した中身はまた未保存になる
+      setSettled(typedContent(emptySimple(today(), currency)));
+      setResult(undefined);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="simple-entry" data-step={step}>
@@ -403,6 +371,17 @@ function LoadedSimpleForm({
                   </button>
                 ))}
               </div>
+            )}
+
+            {/* 保存の知らせは金額の上に置き、そのぶん金額の余白を詰める。
+                知らせが出入りしても、テンキーの位置が動かない */}
+            {result?.status === "saved" && (
+              <Outcome
+                result={result}
+                m={m}
+                onCancel={undo && (() => void cancelSaved(undo))}
+                disabled={saving}
+              />
             )}
 
             {/* 打つたびに読み上げられるよう <output> にする */}
@@ -475,128 +454,51 @@ function LoadedSimpleForm({
               <BackspaceButton onPress={() => press("backspace")} />
             </div>
 
-            {result && <Outcome result={result} m={m} />}
+            {result && result.status !== "saved" && (
+              <Outcome result={result} m={m} />
+            )}
           </div>
         </>
       ) : (
-        <div className="simple-details">
-          <StepHead
-            icon={<BackIcon />}
-            label={m.entry.simple.back}
-            title={m.nav.newEntry}
-            // 同じところを往復しても履歴が積もらないようにする
-            onPress={() => onStep("amount", { replace: true })}
-            onDetailed={() => onDetailed(simpleDraft(form))}
-          />
-
-          {/* 上から、打ってきたもの (額) と、この段で決めるもの */}
-          <div className="simple-fields">
-            {/* 額は表示だけで、直すのは金額の段に戻ってから。日付は今日のままの
-                ことが多いので、狭い画面では額と一行に並べる */}
-            <div className="simple-summary">
-              <p className="simple-amount" aria-label={m.entry.amount}>
-                <span className="currency">{form.currency}</span>
-                <span className="number">
-                  {showAmount(form.amount, options.thousandsSeparator)}
-                </span>
-              </p>
-
-              <label>
-                <span className="label">{m.entry.date}</span>
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(event) => update({ date: event.target.value })}
-                />
-              </label>
-            </div>
-
-            {/* 押すだけで決まる必須の欄を上に、打つ欄 (空でもよい) を下に置く。
-                いつもの記入なら、キーボードを出さずに保存まで進める */}
-            <AccountField
-              label={m.entry.account}
-              value={form.account}
-              options={under(suggestions.accounts, choices.account)}
-              recent={readRecent("account")}
-              onChoose={(account) => update({ account })}
-              onOpen={() => onStep("account")}
+        <SimpleDetails
+          form={form}
+          amount={
+            form.amount === ""
+              ? "0"
+              : showAmount(form.amount, options.thousandsSeparator)
+          }
+          problems={validateDraft(simpleDraft(form), roots)}
+          saving={saving}
+          startAt={startAt}
+          choices={accountRootsFor(form, roots)}
+          roots={roots}
+          suggestions={suggestions}
+          directives={snapshot.directives}
+          head={
+            <StepHead
+              icon={<BackIcon />}
+              label={m.entry.simple.back}
+              title={m.nav.newEntry}
+              onPress={backToAmount}
+              onDetailed={() => onDetailed(simpleDraft(form))}
             />
-
-            {form.kind === "transaction" && (
-              <>
-                <AccountField
-                  label={
-                    form.direction === "expense"
-                      ? m.entry.simple.from
-                      : m.entry.simple.into
-                  }
-                  value={form.funding}
-                  options={under(suggestions.accounts, choices.funding)}
-                  recent={readRecent("funding")}
-                  onChoose={(funding) => update({ funding })}
-                  onOpen={() => onStep("funding")}
-                />
-
-                <div className="simple-field">
-                  <label>
-                    <span className="label">{m.entry.payee}</span>
-                    <SuggestInput
-                      options={suggestions.payees}
-                      value={form.payee}
-                      onChange={(payee) => update({ payee })}
-                      label={m.entry.payee}
-                      field="payee"
-                      // 支払先は空のままでよい。何も打っていないうちは候補を出さない
-                      suggestOnEmpty={false}
-                    />
-                  </label>
-                  <QuickChips
-                    label={m.entry.payee}
-                    chips={latelyPaid.map((payee) => ({
-                      value: payee,
-                      name: payee,
-                    }))}
-                    value={form.payee}
-                    onChoose={(payee) => update({ payee })}
-                  />
-                </div>
-
-                <div className="simple-field">
-                  <label>
-                    <span className="label">{m.entry.narration}</span>
-                    <input
-                      value={form.narration}
-                      onChange={(event) =>
-                        update({ narration: event.target.value })
-                      }
-                    />
-                  </label>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="simple-actions">
-            <button
-              type="button"
-              className="simple-next"
-              disabled={!ready || saving}
-              onClick={() => void submit()}
-            >
-              {saving ? m.entry.saving : m.entry.save}
-            </button>
-          </div>
-
-          {result && result.status !== "saved" && <Outcome result={result} m={m} />}
-        </div>
+          }
+          failure={
+            result &&
+            result.status !== "saved" && <Outcome result={result} m={m} />
+          }
+          onUpdate={update}
+          onEditAmount={backToAmount}
+          onSave={(typed) => void submit(typed)}
+        />
       )}
     </div>
   );
 }
 
 /**
- * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前。記入の段では
- * 右端に、詳細のフォームへ移るボタンを置く。
+ * 段の頭の行。左に戻る (または閉じる) 印、その右にいまの段の名前、右端に詳細の
+ * フォームへ移るボタンを置く。
  *
  * 上のバーの直下に固定する (sticky)。
  */
@@ -612,8 +514,8 @@ function StepHead({
   label: string;
   title: string;
   onPress(): void;
-  /** 詳細のフォームへ移る。渡さない段 (勘定科目の選択) ではボタンを出さない。 */
-  onDetailed?(): void;
+  /** 詳細のフォームへ移る。 */
+  onDetailed(): void;
 }) {
   const m = useMessages();
 
@@ -628,11 +530,9 @@ function StepHead({
         {icon}
       </button>
       <h2>{title}</h2>
-      {onDetailed && (
-        <button type="button" className="mode-switch" onClick={onDetailed}>
-          {m.entry.simple.detailed}
-        </button>
-      )}
+      <button type="button" className="mode-switch" onClick={onDetailed}>
+        {m.entry.simple.detailed}
+      </button>
     </div>
   );
 }
@@ -675,269 +575,37 @@ function BackIcon() {
   );
 }
 
-/** 欄の下に出しておく候補の数。多いと一画面に収まらない。 */
-const QUICK_ACCOUNTS = 6;
-const QUICK_PAYEES = 5;
+/** 保存の結果と、書き込み先・書いた内容。内容は取り消したときに欄へ戻す。 */
+type SaveResult = AddEntryResult & { file: string; form: SimpleState };
 
-/**
- * 勘定科目の欄。選択画面を開く行の下に、よく使う候補を最初から出しておく。
- *
- * いつもの科目なら一度押すだけで決まり、それ以外は行から選択画面へ移って探す。
- */
-function AccountField({
-  label,
-  value,
-  options,
-  recent,
-  onChoose,
-  onOpen,
-}: {
-  label: string;
-  value: string;
-  options: readonly string[];
-  recent: readonly string[];
-  onChoose(account: string): void;
-  onOpen(): void;
-}) {
-  const m = useMessages();
-  const accounts = quickAccounts(recent, options, QUICK_ACCOUNTS);
-
-  return (
-    <div className="simple-field">
-      <ChoiceRow
-        label={label}
-        value={value}
-        unset={m.entry.simple.unset}
-        onOpen={onOpen}
-      />
-      <QuickChips
-        label={label}
-        chips={accounts.map((account) => ({
-          value: account,
-          name: shortName(account, accounts),
-        }))}
-        value={value}
-        onChoose={onChoose}
-      />
-    </div>
-  );
-}
-
-/** 押すとその場で欄に入る候補。欄に入っているものは押した状態で出す。 */
-function QuickChips({
-  label,
-  chips,
-  value,
-  onChoose,
-}: {
-  label: string;
-  /** `value` が欄に入る値、`name` が見せる短い名前。 */
-  chips: readonly { value: string; name: string }[];
-  value: string;
-  onChoose(value: string): void;
-}) {
-  const m = useMessages();
-  if (chips.length === 0) return null;
-
-  return (
-    <div
-      className="simple-quick-chips"
-      role="group"
-      aria-label={m.entry.simple.candidates(label)}
-    >
-      {chips.map((chip) => (
-        <button
-          key={chip.value}
-          type="button"
-          title={chip.value}
-          aria-pressed={value === chip.value}
-          onClick={() => onChoose(chip.value)}
-        >
-          {chip.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
- * 勘定科目を選ぶ行。押すと選択画面へ移る。
- *
- * 欄の見出しと、いま選んでいるものを一行に出す。選んでいなければそう出す。
- */
-function ChoiceRow({
-  label,
-  value,
-  unset,
-  onOpen,
-}: {
-  label: string;
-  value: string;
-  unset: string;
-  onOpen(): void;
-}) {
-  return (
-    <button type="button" className="simple-choice" onClick={onOpen}>
-      <span className="label">{label}</span>
-      <span className="value" data-unset={value === ""}>
-        {value === "" ? unset : value}
-      </span>
-    </button>
-  );
-}
-
-/** 「最近使った」に出す数。 */
-const RECENT_SHOWN = 8;
-
-/**
- * 選べる勘定科目。画面いっぱいに並べ、押すと選んで元の段に戻る。
- *
- * 二段にする。上はこの端末で最近使ったもの、下は台帳にあるすべてで、こちらは
- * 根ごとに分ける。選べるのは台帳にある科目だけで、新しい科目を使う記入は詳細の
- * フォームで行う。
- */
-function AccountPicker({
-  label,
-  options,
-  recent,
-  roots,
-  rootOrder,
-  value,
-  onChoose,
-}: {
-  label: string;
-  options: readonly string[];
-  recent: readonly string[];
-  roots: AccountRoots;
-  rootOrder?: readonly string[];
-  value: string;
-  onChoose(account: string): void;
-}) {
-  const { accountOrder } = useLedger();
-  const m = useMessages();
-  const lately = recentIn(recent, options, RECENT_SHOWN);
-
-  return (
-    <div className="account-picker">
-      <section aria-label={m.entry.simple.recent}>
-        <h3>{m.entry.simple.recent}</h3>
-        {lately.length === 0 ? (
-          <p className="notice">{m.entry.simple.noRecent(label)}</p>
-        ) : (
-          <AccountList options={lately} value={value} onChoose={onChoose} />
-        )}
-      </section>
-
-      <section aria-label={m.entry.simple.all}>
-        <h3>{m.entry.simple.all}</h3>
-        {/* 根 (資産・負債・費用…) を頭にした木。名前は台帳に書いてあるとおり */}
-        <AccountTree
-          branches={rootBranches(options, roots, accountOrder, rootOrder)}
-          value={value}
-          onChoose={onChoose}
-        />
-      </section>
-    </div>
-  );
-}
-
-function AccountList({
-  options,
-  value,
-  onChoose,
-}: {
-  options: readonly string[];
-  value: string;
-  onChoose(account: string): void;
-}) {
-  return (
-    <ul>
-      {options.map((account) => (
-        <li key={account}>
-          <button
-            type="button"
-            aria-current={account === value}
-            onClick={() => onChoose(account)}
-          >
-            {account}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * 一覧の中身。親子のまま、字下げで並べる。
- *
- * 出すのは末尾の区分だけ。
- * 台帳に無い中継ぎの節は、押せない見出しとして置く。
- */
-function AccountTree({
-  branches,
-  value,
-  onChoose,
-  depth = 0,
-}: {
-  branches: readonly AccountBranch[];
-  value: string;
-  onChoose(account: string): void;
-  /**
-   * 根からの深さ。子を持つ行は、スクロールしているあいだ上に固定される (sticky)。
-   * 固定される高さを深さで決めるので、CSS に渡す (`--depth`)。
-   */
-  depth?: number;
-}) {
-  return (
-    <ul className={depth === 0 ? "account-tree" : undefined}>
-      {branches.map((branch) => {
-        const parent = branch.children.length > 0;
-        const at = { "--depth": depth } as CSSProperties;
-
-        return (
-          <li key={branch.account} className={parent ? "has-children" : undefined}>
-            {branch.selectable ? (
-              <button
-                type="button"
-                style={at}
-                aria-current={branch.account === value}
-                onClick={() => onChoose(branch.account)}
-              >
-                {branch.name}
-              </button>
-            ) : (
-              <p className="branch" style={at}>
-                {branch.name}
-              </p>
-            )}
-            {parent && (
-              <AccountTree
-                branches={branch.children}
-                value={value}
-                onChoose={onChoose}
-                depth={depth + 1}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** 保存の結果。書けたときは書き込み先を、駄目だったときは誤りを出す。 */
+/** 保存の結果。書けたときは書き込み先と取り消しを、駄目だったときは誤りを出す。 */
 function Outcome({
   result,
   m,
+  onCancel,
+  disabled = false,
 }: {
-  result: AddEntryResult & { file: string };
+  result: SaveResult;
   m: Messages;
+  /** 書いた記入を取り消せるときだけ渡ってくる。 */
+  onCancel?: () => void;
+  disabled?: boolean;
 }) {
   if (result.status === "saved") {
     return (
-      <p className="notice entry-saved" role="status">
-        {m.entry.savedTo(result.file)}
-      </p>
+      <div className="notice entry-saved" role="status">
+        <p>{m.entry.savedTo(result.file)}</p>
+        {onCancel && (
+          <button
+            type="button"
+            className="link-button"
+            disabled={disabled}
+            onClick={onCancel}
+          >
+            {m.entry.cancelSaved}
+          </button>
+        )}
+      </div>
     );
   }
 
