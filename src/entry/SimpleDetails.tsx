@@ -151,13 +151,14 @@ export function SimpleDetails({
   // キーボードが出たら、残った高さにこの段を収め直す。欄を見せるために
   // ブラウザが画面をずらしていれば、頭に戻す
   const height = useHeightAboveKeyboard();
+  const keyboardOpen = height !== undefined;
   useEffect(() => {
     if (height === undefined) return;
     window.scrollTo(0, 0);
     document.activeElement
       ?.closest(".simple-row")
       ?.scrollIntoView({ block: "nearest" });
-  }, [height]);
+  }, [height, field]);
 
   useEffect(() => {
     if (active < 0) return;
@@ -287,7 +288,11 @@ export function SimpleDetails({
       : ({ "--visible-height": `${height}px` } as CSSProperties);
 
   return (
-    <div className="simple-details" style={fitted}>
+    <div
+      className="simple-details"
+      data-keyboard={keyboardOpen ? "true" : undefined}
+      style={fitted}
+    >
       {head}
 
       <div className="simple-confirm">
@@ -404,6 +409,9 @@ export function SimpleDetails({
           className="simple-bottom"
           id={PANEL_ID}
           data-mode={choosing ? "pick" : "suggest"}
+          data-suggest={
+            showPayeeChips ? "chips" : listing ? "matches" : undefined
+          }
         >
           {choosing && (
             <p className="simple-bottom-head">

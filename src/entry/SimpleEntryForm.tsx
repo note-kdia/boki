@@ -27,7 +27,7 @@ import {
   type SimpleKind,
   type SimpleState,
 } from "./simpleDraft";
-import { readRecent, rememberAccount } from "./recentAccounts";
+import { rememberAccount } from "./recentAccounts";
 import { SimpleDetails } from "./SimpleDetails";
 import { collectSuggestions } from "./suggestions";
 import { SuggestInput } from "./SuggestInput";
@@ -192,16 +192,7 @@ function LoadedSimpleForm({
     [files, snapshot],
   );
   const currency = suggestions.currencies[0] ?? "";
-  // 前回この端末で保存した出金元 (台帳にあるもの) を引き継ぐ
-  const blank = useMemo(() => {
-    const lastFunding = readRecent("funding").find((account) =>
-      suggestions.accounts.includes(account),
-    );
-    return {
-      ...emptySimple(today(), currency),
-      funding: lastFunding ?? "",
-    };
-  }, [suggestions.accounts, currency]);
+  const blank = useMemo(() => emptySimple(today(), currency), [currency]);
 
   const [form, setForm] = useState<SimpleState>(() => initial ?? blank);
   // 通貨を打ち替えているあいだだけ、金額の脇が入力欄になる

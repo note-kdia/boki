@@ -5172,31 +5172,46 @@ button.row-body::after {
 
   /*
    * ---------- 簡易入力: 詳細の段 ----------
-   * 一画面に収め、下半分だけを中でスクロールさせる。キーボードが出ているあいだは、
-   * その上に残った高さ (`--visible-height`) に収める。
-   * 下半分の入力トレイ (--layer-01) は左右端まで広げ、上半分と面で分ける。
+   * 一画面に収め、下半分だけを中でスクロールさせる。`.app` 自体を `100dvh` の
+   * 縦フレックスにし、残りの高さを `flex: 1` で受けることで、上のバーの実寸や
+   * UpdateBar の有無にかかわらず下端が切れないようにする。
+   * iOS のようにキーボード表示中に `100dvh` が縮まない端末では `--visible-height`
+   * の上限でキーボード上に収める。
    */
-  .app:has(.simple-entry[data-step="details"]) main {
+  .app:has(.simple-entry[data-step="details"]) {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--top-height));
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app:has(.simple-entry[data-step="details"]) main {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
     padding: 0;
+    overflow: hidden;
   }
 
   .simple-entry[data-step="details"] {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 0;
     flex-direction: column;
     min-height: 0;
   }
 
   .simple-details {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 0;
     flex-direction: column;
-    height: calc(var(--visible-height, 100dvh) - var(--top-height));
     min-height: 0;
     overflow: hidden;
+  }
+
+  .simple-details[data-keyboard="true"] {
+    max-height: calc(var(--visible-height, 100dvh) - var(--top-height));
   }
 
   .simple-details .step-head {
@@ -5228,6 +5243,17 @@ button.row-body::after {
     padding: 0.5rem 0 0.75rem;
   }
 
+  /* 下パネルが無いとき (摘要など) は保存ボタンが画面最下端に来るため、Android PWA
+     のジェスチャーバーや iOS ホームインジケータと重ならない余白を確保する */
+  .simple-confirm:last-child .simple-save-row {
+    padding-bottom: calc(1.25rem + var(--safe-area-bottom));
+  }
+
+  /* ソフトキーボード表示中はキーボードが画面下端を受け持つので余分な下余白を省く */
+  .simple-details[data-keyboard="true"] .simple-confirm:last-child .simple-save-row {
+    padding-bottom: 0.5rem;
+  }
+
   .simple-save-row .simple-next {
     min-height: 2.75rem;
     padding-block: 0.25rem;
@@ -5243,12 +5269,17 @@ button.row-body::after {
   }
 
   /* 下基準の別セクション。科目選択は画面下から 60% を基準にし、背の低い画面では
-     上パネルの欄が隠れない範囲まで自動で譲る */
+     上パネルの欄が隠れない範囲まで自動で譲る。Android PWA で safe-area-bottom が
+     0px になる端末でも下端が切れないよう最低 1rem の下余白を足す */
   .simple-bottom {
     flex: 0 1 auto;
     min-height: 0;
     margin-top: 0;
-    padding-bottom: var(--safe-area-bottom);
+    padding-bottom: calc(1rem + var(--safe-area-bottom));
+  }
+
+  .simple-details[data-keyboard="true"] .simple-bottom {
+    padding-bottom: 0.25rem;
   }
 
   .simple-bottom[data-mode="pick"] {
@@ -5257,6 +5288,16 @@ button.row-body::after {
 
   .simple-bottom[data-mode="suggest"] {
     max-height: 60%;
+  }
+
+  /* 取引先チップ 1 行はキーボード上の狭い高さでも縦に潰れないようにする */
+  .simple-bottom[data-suggest="chips"] {
+    flex: none;
+  }
+
+  .simple-bottom[data-suggest="matches"] {
+    min-height: 3.5rem;
+    max-height: 45%;
   }
 
   .simple-bottom-head {
@@ -5306,40 +5347,44 @@ button.row-body::after {
 }
 
 /* 横向きなど、44px のキーを四段並べたり、確かめる欄の下に一覧を置いたりすると
-   収まらない低さでは、切らずにスクロールさせる */
+   収まらない低さでは、切らずにスクロールさせる。
+   Android でソフトキーボードが開いたときは縦向きでも高さが 34rem を下回るため、
+   `data-keyboard="true"` のあいだはこのフォールバックを当てない */
 @media (max-width: 48rem) and (max-height: 34rem) {
   .app:has(.simple-entry[data-step="amount"]) main,
   .simple-entry[data-step="amount"],
-  .app:has(.simple-entry[data-step="details"]) main,
-  .simple-details,
-  .simple-fields,
-  .simple-bottom,
-  .simple-bottom-body {
+  .app:has(.simple-details:not([data-keyboard="true"])),
+  .app:has(.simple-details:not([data-keyboard="true"])) main,
+  .app:has(.simple-details:not([data-keyboard="true"])) .simple-entry[data-step="details"],
+  .simple-details:not([data-keyboard="true"]),
+  .simple-details:not([data-keyboard="true"]) .simple-fields,
+  .simple-details:not([data-keyboard="true"]) .simple-bottom,
+  .simple-details:not([data-keyboard="true"]) .simple-bottom-body {
     height: auto;
     overflow: visible;
   }
 
-  .simple-confirm {
+  .simple-details:not([data-keyboard="true"]) .simple-confirm {
     flex: none;
   }
 
-  .simple-save-row {
+  .simple-details:not([data-keyboard="true"]) .simple-save-row {
     margin-top: 0;
   }
 
-  .simple-bottom[data-mode="pick"],
-  .simple-bottom[data-mode="suggest"] {
+  .simple-details:not([data-keyboard="true"]) .simple-bottom[data-mode="pick"],
+  .simple-details:not([data-keyboard="true"]) .simple-bottom[data-mode="suggest"] {
     flex: none;
     max-height: none;
     margin-top: 0.5rem;
   }
 
   /* 画面ごとスクロールするので、頭の行と見出しの貼り付く位置も元に戻す */
-  .simple-details .step-head {
+  .simple-details:not([data-keyboard="true"]) .step-head {
     position: sticky;
   }
 
-  .simple-bottom .account-picker {
+  .simple-details:not([data-keyboard="true"]) .simple-bottom .account-picker {
     --picker-top: calc(var(--top-height) + var(--step-head));
   }
 }

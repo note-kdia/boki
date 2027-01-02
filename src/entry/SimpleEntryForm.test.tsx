@@ -331,7 +331,7 @@ describe("スマホで一件書く", () => {
     );
   });
 
-  it("続けて打つとき、出金元は選び直さずに済む (金額と科目だけ空く)", async () => {
+  it("二件目を新しく開いたときは、出金元も勘定科目も未選択から始まる", async () => {
     narrowScreen();
     await openEntry();
     await screen.findByRole("button", { name: "7" });
@@ -344,16 +344,16 @@ describe("スマホで一件書く", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancountに保存しました。");
 
-    // 二件目。仕訳帳から簡易入力を開き直しても、前回の出金元は残っており摘要は空
+    // 二件目。仕訳帳から簡易入力を開き直すと、支払い元は初期入力されず空から始まる
     await reopenNew();
     press("8", "0", "0");
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(chosen("出金元")).toBe("Assets:Cash");
+    expect(chosen("出金元")).toBe("未選択");
     expect(chosen("勘定科目")).toBe("未選択");
     expect(screen.getByLabelText("取引先")).toHaveProperty("value", "");
     expect(screen.getByLabelText("摘要")).toHaveProperty("value", "");
 
-    choose("勘定科目", "Expenses:Food");
+    chooseExpense("Expenses:Food", "Assets:Cash");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("main.beancountに保存しました。");
 
@@ -616,22 +616,19 @@ describe("詳細の段は、決まった順に進む", () => {
     expect(text).toContain("Liabilities:Card");
   });
 
-  it("二件目で出金元が前回のまま埋まっていても、飛ばさずに止まる", async () => {
+  it("金額を直しに行って戻ったときなど、出金元がすでに埋まっていても飛ばさずに止まる", async () => {
     await openDetails();
     pick("Food");
     pick("Cash");
-    fireEvent.click(saveButton());
-    await screen.findByText("main.beancountに保存しました。");
-
-    await reopenNew();
-    press("5", "00");
+    fireEvent.click(screen.getByRole("button", { name: /^金額を編集/ }));
     fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+
     expect(focusedField()).toBe("勘定科目");
     pick("Rent");
 
     expect(focusedField()).toBe("出金元");
     expect(chosen("出金元")).toBe("Assets:Cash");
-    // 前回の口座には印が付いていて、同じものを押しても先へ進む
+    // 選んでいる口座には印が付いていて、同じものを押しても先へ進む
     expect(inSection("一覧", "Cash").getAttribute("aria-current")).toBe("true");
     pick("Cash");
     expect(document.activeElement).toBe(screen.getByLabelText("取引先"));
