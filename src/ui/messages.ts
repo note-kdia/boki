@@ -114,13 +114,21 @@ const en = {
     /** 開いた箇所の名前。ファイルと行を、訳さず綴りのまま出す。 */
     entryAt: (file: string, from: number, to: number) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
-    /** その名前に添える見出し。beancount の綴りのままにして訳さない。 */
-    entryFile: "file:",
     close: "Close",
     /** 窓を閉じるとき、まだ保存していない書きかけがある。 */
     discard: "Discard the unsaved changes to this entry?",
     /** 窓を開いているあいだに、そのファイルが別のところで変わった。 */
     stale: "The ledger changed while this entry was open. Close it and open it again.",
+    /** 窓の書き方の切り替え。欄を埋めるか、台帳のテキストを直に書くか。 */
+    editMode: "Edit mode",
+    formMode: "Form",
+    textMode: "Text",
+    /** フォームに欄の無い書き方 (原価・価格・note など) の記入。 */
+    formUnavailable: "This entry uses syntax the form cannot edit.",
+    /** 書き換えたテキストをフォームに写せなかった。テキストはそのまま残る。 */
+    formParseFailed: (reason: string) =>
+      `Fix the parse error before switching to the form: ${reason}`,
+    formNotOneEntry: "The form can edit only one entry at a time.",
     remove: "Delete",
     /** 同じ内容を記入フォームに持っていく。書き足すのはフォームの仕事。 */
     duplicate: "Duplicate",
@@ -723,10 +731,16 @@ const ja: Messages = {
     openEntry: (date) => `${date}の仕訳を台帳で開く`,
     entryAt: (file, from, to) =>
       from === to ? `${file}:${from}` : `${file}:${from}-${to}`,
-    entryFile: "file:",
     close: "閉じる",
     discard: "未保存の変更を破棄しますか？",
     stale: "編集開始後に台帳が更新されました。閉じて開き直してください。",
+    editMode: "編集モード",
+    formMode: "フォーム",
+    textMode: "テキスト",
+    formUnavailable: "フォームでは編集できない構文が含まれています。",
+    formParseFailed: (reason) =>
+      `パースエラーがあるためフォームに切り替えられません（${reason}）。`,
+    formNotOneEntry: "フォームで編集できるのは1件の記入だけです。",
     remove: "削除",
     duplicate: "複製",
     confirmRemove: (at) =>

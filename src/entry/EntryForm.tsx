@@ -1,33 +1,32 @@
-import Decimal from "decimal.js";
 import { useMemo, useRef, useState } from "react";
 
-import { groupDigits } from "../journal/amounts";
-import { rootNames, type AccountRoots } from "../ledger/accountRoots";
 import { duplicatesOf, signatureOfPostings } from "../ledger/duplicates";
 import { useLedger, type LedgerState } from "../ledger/ledgerContext";
 import { includedFiles } from "../ledger/includedFiles";
-import type { DirectiveJson, PostingJson } from "../ledger/rustledger";
+import type { DirectiveJson } from "../ledger/rustledger";
 import { useBokiOptions } from "../ledger/useBokiOptions";
 import { readLocal, writeLocal } from "../ui/localMemory";
 import type { Messages } from "../ui/messages";
 import { useUnsavedWork } from "../ui/unsavedWork";
 import { useMessages } from "../ui/useMessages";
 import { addEntry, type AddEntryResult } from "./addEntry";
+import type { BalanceDraft, TransactionDraft } from "./draft";
+import { EntryFields } from "./EntryFields";
 import {
-  stripGrouping,
-  validateDraft,
-  type DraftProblem,
-  type EntryDraft,
-  type PostingDraft,
-  type BalanceDraft,
-  type TransactionDraft,
-} from "./draft";
+  formFrom,
+  formFromDraft,
+  initialForm,
+  KINDS,
+  typedContent,
+  type FormState,
+  type Kind,
+} from "./entryFormState";
 import { formatEntry } from "./format";
 import { simpleFrom, type SimpleState } from "./simpleDraft";
 import { SimpleSwitchDialog } from "./SimpleSwitchDialog";
 import { collectSuggestions } from "./suggestions";
-import { SuggestInput } from "./SuggestInput";
 import { chooseTarget, TARGET_KEY } from "./target";
+import { useEntryFields } from "./useEntryFields";
 
 /**
  * 台帳に一件書き足すフォーム。
@@ -71,17 +70,6 @@ export type EntrySaved = {
 /** 連続入力にしてあるか。書き込み先と同じく、閲覧者の都合として覚えておく。 */
 const KEEP_KEY = "boki.entry.keep";
 
-const KINDS = ["transaction", "balance", "pad", "open", "close"] as const;
-
-/** 取引の記号。台帳に書かれるものそのもの。押すとこの順に回る。 */
-const FLAGS: readonly TransactionDraft["flag"][] = ["*", "!", "#"];
-
-function nextFlag(flag: TransactionDraft["flag"]): TransactionDraft["flag"] {
-  return FLAGS[(FLAGS.indexOf(flag) + 1) % FLAGS.length];
-}
-
-type Kind = (typeof KINDS)[number];
-
 /** タブと、それが出している欄の組を結ぶための id。 */
 const PANEL_ID = "entry-panel";
 
@@ -108,264 +96,6 @@ function neighbour(kind: Kind, key: string): Kind | undefined {
       return KINDS[KINDS.length - 1];
     default:
       return undefined;
-  }
-}
-
-/** 欄ごとの誤りを引くための鍵。posting の欄は位置まで含める。 */
-function keyOf(problem: DraftProblem): string {
-  return problem.index === undefined
-    ? problem.field
-    : `${problem.field}:${problem.index}`;
-}
-
-/**
- * 画面の状態。種別ごとの欄をまとめて持つ。
- *
- * 種別を切り替えても、打った欄は消さずに持ち、draft を組むときに種別の要る欄
- * だけを読む。
- */
-type FormState = {
-  kind: Kind;
-  date: string;
-  flag: TransactionDraft["flag"];
-  payee: string;
-  narration: string;
-  /** 打ったままの一行。draft にするときに空白で切る。 */
-  tags: string;
-  links: string;
-  postings: PostingDraft[];
-  /** 取引以外の勘定科目。 */
-  account: string;
-  /** 残高調整の、差額の出どころ。 */
-  source: string;
-  /** 口座を開くときの通貨。空白かカンマで切る。 */
-  currencies: string;
-  /** 残高の確認の金額。 */
-  amount: string;
-  currency: string;
-};
-
-function emptyPosting(currency = ""): PostingDraft {
-  return { account: "", amount: "", currency };
-}
-
-function today(): string {
-  return new Date().toLocaleDateString("sv-SE");
-}
-
-/** 何も打っていない明細の行か。 */
-function isBlank(posting: PostingDraft): boolean {
-  return (
-    posting.account.trim() === "" &&
-    posting.amount.trim() === "" &&
-    posting.currency.trim() === ""
-  );
-}
-
-/** 台帳に渡す明細から、末尾の空の明細を除く。 */
-function withoutTrailingBlanks(postings: readonly PostingDraft[]): PostingDraft[] {
-  const kept = [...postings];
-  while (kept.length > 0 && isBlank(kept[kept.length - 1])) kept.pop();
-  return kept;
-}
-
-function initialForm(currency: string): FormState {
-  return {
-    kind: "transaction",
-    date: today(),
-    flag: "*",
-    payee: "",
-    narration: "",
-    tags: "",
-    links: "",
-    postings: [emptyPosting(currency), emptyPosting()],
-    account: "",
-    source: "",
-    currencies: currency,
-    amount: "",
-    currency,
-  };
-}
-
-/**
- * 利用者が打つ欄の中身を、突き合わせられる形にする。
- *
- * 種別・日付・記号は初めから値が入っていて、選び直しても失うものが無いので
- * 含めない。末尾の空の明細は、行の数だけの違いを入力と数えないように除く。
- */
-function typedContent(form: FormState): string {
-  return JSON.stringify([
-    form.payee,
-    form.narration,
-    form.tags,
-    form.links,
-    withoutTrailingBlanks(form.postings).map(({ account, amount, currency }) => [
-      account,
-      amount,
-      currency,
-    ]),
-    form.account,
-    form.source,
-    form.currencies,
-    form.amount,
-    form.currency,
-  ]);
-}
-
-/**
- * 台帳にある directive を、フォームの状態に写す。
- *
- * 仕訳帳から「複製」で来たときに使う。日付も元の directive のまま写し、いつの
- * 記入にするかは利用者が決める。
- *
- * フォームに無い種別 (price や note など) では undefined を返す。
- * 明細の原価や価格も落ちる (フォームに欄が無い)。
- */
-function formFrom(
-  directive: DirectiveJson,
-  currency: string,
-): FormState | undefined {
-  const empty = initialForm(currency);
-
-  switch (directive.type) {
-    case "transaction":
-      return {
-        ...empty,
-        kind: "transaction",
-        date: directive.date,
-        flag: directive.flag === "!" ? "!" : "*",
-        payee: directive.payee ?? "",
-        narration: directive.narration ?? "",
-        tags: directive.tags.join(" "),
-        links: directive.links.join(" "),
-        // 打ち足せるように、写した明細の下に空行を一つ置く
-        postings: [
-          ...directive.postings.map((posting: PostingJson) => ({
-            account: posting.account,
-            amount: posting.units?.number ?? "",
-            currency: posting.units?.currency ?? "",
-          })),
-          emptyPosting(),
-        ],
-      };
-    case "open":
-      return {
-        ...empty,
-        kind: "open",
-        date: directive.date,
-        account: directive.account,
-        currencies: directive.currencies.join(" "),
-      };
-    case "close":
-      return {
-        ...empty,
-        kind: "close",
-        date: directive.date,
-        account: directive.account,
-      };
-    case "pad":
-      return {
-        ...empty,
-        kind: "pad",
-        date: directive.date,
-        account: directive.account,
-        source: directive.source_account,
-      };
-    case "balance":
-      return {
-        ...empty,
-        kind: "balance",
-        date: directive.date,
-        account: directive.account,
-        amount: directive.amount.number,
-        currency: directive.amount.currency,
-      };
-    default:
-      return undefined;
-  }
-}
-
-/**
- * 明細一行分の記入を、フォームの状態に写す。
- *
- * 取引では、額を持つのは明細に紐づいた口座の posting で、相手科目の側は空で
- * 来る。打ち足せるように、写した明細の下に空行を一つ置くのは複製と同じ。
- * 残高の宣言は、そのまま同じ欄に入る。
- */
-function formFromDraft(
-  draft: TransactionDraft | BalanceDraft,
-  currency: string,
-): FormState {
-  const empty = initialForm(currency);
-  if (draft.type === "balance") {
-    return {
-      ...empty,
-      kind: "balance",
-      date: draft.date,
-      account: draft.account,
-      amount: draft.amount,
-      currency: draft.currency,
-    };
-  }
-  return {
-    ...empty,
-    kind: "transaction",
-    date: draft.date,
-    flag: draft.flag,
-    payee: draft.payee,
-    narration: draft.narration,
-    tags: draft.tags.join(" "),
-    links: draft.links.join(" "),
-    postings: [...draft.postings, emptyPosting()],
-  };
-}
-
-/** 空白かカンマで区切って並びにする関数。どちらの区切りも受ける。 */
-function split(text: string): string[] {
-  return text.split(/[\s,]+/).filter((part) => part !== "");
-}
-
-function toDraft(form: FormState): EntryDraft {
-  switch (form.kind) {
-    case "transaction":
-      return {
-        type: "transaction",
-        date: form.date,
-        flag: form.flag,
-        payee: form.payee.trim(),
-        narration: form.narration.trim(),
-        tags: split(form.tags),
-        links: split(form.links),
-        postings: withoutTrailingBlanks(form.postings).map((posting) => ({
-          account: posting.account.trim(),
-          amount: posting.amount.trim(),
-          currency: posting.currency.trim(),
-        })),
-      };
-    case "open":
-      return {
-        type: "open",
-        date: form.date,
-        account: form.account.trim(),
-        currencies: split(form.currencies),
-      };
-    case "close":
-      return { type: "close", date: form.date, account: form.account.trim() };
-    case "pad":
-      return {
-        type: "pad",
-        date: form.date,
-        account: form.account.trim(),
-        source: form.source.trim(),
-      };
-    case "balance":
-      return {
-        type: "balance",
-        date: form.date,
-        account: form.account.trim(),
-        amount: form.amount.trim(),
-        currency: form.currency.trim(),
-      };
   }
 }
 
@@ -444,33 +174,34 @@ function LoadedEntryForm({
     [files, snapshot],
   );
 
+  const [result, setResult] = useState<
+    (AddEntryResult & { file?: string; duplicates?: number }) | undefined
+  >(undefined);
   // 仕訳帳から「複製」で、取り込み画面から「記入」で来たときは、その記入を
   // 写した状態から始める
-  const [form, setForm] = useState(() => {
-    const currency = suggestions.currencies[0] ?? "";
-    if (seed?.draft !== undefined) return formFromDraft(seed.draft, currency);
-    return (
-      (seed?.duplicate === undefined
-        ? undefined
-        : formFrom(seed.duplicate, currency)) ?? initialForm(currency)
-    );
-  });
+  const formElement = useRef<HTMLFormElement>(null);
+  const fields = useEntryFields(
+    formElement,
+    () => {
+      const currency = suggestions.currencies[0] ?? "";
+      if (seed?.draft !== undefined) return formFromDraft(seed.draft, currency);
+      return (
+        (seed?.duplicate === undefined
+          ? undefined
+          : formFrom(seed.duplicate, currency)) ?? initialForm(currency)
+      );
+    },
+    roots,
+    () => setResult(undefined),
+  );
+  const { form, draft, update, replace } = fields;
   // 取り込みのプロファイルが書き込み先を決めていれば、それを選んだ状態で始める
   const [chosen, setChosen] = useState(
     () => seed?.file ?? readLocal(TARGET_KEY),
   );
   // 保存しても欄を空けず、日付から打ち直す。同じような記入を続けて打つとき用
   const [keep, setKeep] = useState(() => readLocal(KEEP_KEY) === "on");
-  // 打っている最中に赤くしない。触り終えた欄と、保存を押したあとだけ見せる。
-  const [touched, setTouched] = useState<string[]>([]);
-  const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
-  // 保存を押したときに、いちばん早い誤りの欄に出す吹き出し
-  const [bubble, setBubble] = useState<Bubble | undefined>(undefined);
-  const formElement = useRef<HTMLFormElement>(null);
-  const [result, setResult] = useState<
-    (AddEntryResult & { file?: string; duplicates?: number }) | undefined
-  >(undefined);
   // 保存を取り消したときに戻す、保存する直前の欄の内容
   const [saved, setSaved] = useState<FormState | undefined>(undefined);
   // 簡易に戻ると落ちるものがあるとき、確かめてから渡す状態
@@ -489,73 +220,14 @@ function LoadedEntryForm({
     defaultFile: options.defaultFile,
     entryPoint: snapshot.entryPoint,
   });
-  const draft = toDraft(form);
-  const problems = validateDraft(draft, roots);
-  const balance =
-    form.kind === "transaction"
-      ? summarizeBalance(form.postings, options.thousandsSeparator)
-      : undefined;
   const previewText = formatEntry(draft, {
     currencyColumn: options.currencyColumn,
   }).trimEnd();
-  // 打っている最中の欄は責めない。触り終えた欄と、保存を押したあとだけ見せる。
-  const isShown = (problem: DraftProblem) =>
-    attempted || touched.includes(keyOf(problem));
-  /** その欄に、いま見せている誤りがあるか。枠の色に使う。 */
-  const invalid = (key: string) =>
-    problems.some((problem) => keyOf(problem) === key && isShown(problem));
 
-  const update = (patch: Partial<FormState>) => {
-    setForm((current) => ({ ...current, ...patch }));
-    setResult(undefined);
-    // 直し始めたら引っ込める。次に保存を押したときに、また今いちばん早い
-    // 誤りを指す
-    setBubble(undefined);
-  };
-  const updatePosting = (index: number, patch: Partial<PostingDraft>) => {
-    const postings = form.postings.map((posting, at) =>
-      at === index ? { ...posting, ...patch } : posting,
-    );
-    // いちばん下の行に何か入ったら、その下に空の行を出す
-    if (index === postings.length - 1 && !isBlank(postings[index])) {
-      postings.push(emptyPosting());
-    }
-    update({ postings });
-  };
-  const touch = (key: string) =>
-    setTouched((current) =>
-      current.includes(key) ? current : [...current, key],
-    );
   const chooseKindTab = (kind: Kind) => {
     update({ kind });
     // 別の種別で押した保存の跡を、新しい欄に持ち越さない
-    setAttempted(false);
-  };
-
-  /**
-   * いま誤りのある欄のうち、画面でいちばん早いものを指して吹き出しを出す。
-   *
-   * 並び順は DOM から採る。
-   */
-  const pointAtFirstProblem = () => {
-    const form = formElement.current;
-    if (form === null) return;
-
-    const shown = new Map(problems.map((problem) => [keyOf(problem), problem]));
-    for (const element of form.querySelectorAll<HTMLElement>("[data-field]")) {
-      const problem = shown.get(element.dataset.field ?? "");
-      if (problem === undefined) continue;
-
-      const box = element.getBoundingClientRect();
-      const around = form.getBoundingClientRect();
-      setBubble({
-        text: problemText(problem, m, roots),
-        top: box.bottom - around.top,
-        left: box.left - around.left,
-      });
-      element.focus();
-      return;
-    }
+    fields.setAttempted(false);
   };
 
   /**
@@ -593,13 +265,11 @@ function LoadedEntryForm({
     setSaving(true);
     try {
       await save(undo.file, undo.before);
-      setForm(undo.form);
+      replace(undo.form);
       // 台帳から消えたので、欄に戻した中身はまた未保存になる
       setSettled(typedContent(initialForm(suggestions.currencies[0] ?? "")));
       setResult(undefined);
       setSaved(undefined);
-      setTouched([]);
-      setAttempted(false);
     } finally {
       setSaving(false);
     }
@@ -618,15 +288,11 @@ function LoadedEntryForm({
       : undefined;
 
   const submit = async () => {
-    setAttempted(true);
-    if (problems.length > 0) {
-      pointAtFirstProblem();
-      return;
-    }
+    if (!fields.validate()) return;
 
     setSaving(true);
     try {
-      const outcome = await addEntry(toDraft(form), {
+      const outcome = await addEntry(draft, {
         files,
         target,
         roots,
@@ -641,7 +307,6 @@ function LoadedEntryForm({
         // 書き足す前の台帳と突き合わせ、同じ記入を二度書いていないかを調べる
         duplicates: countDuplicates(form, snapshot.directives),
       });
-      setBubble(undefined);
       if (outcome.status === "saved") {
         setSaved(form);
         if (keep) {
@@ -651,15 +316,13 @@ function LoadedEntryForm({
         } else {
           // 続けて記入できるよう、日付と種別は残す
           const empty = initialForm(suggestions.currencies[0] ?? "");
-          setForm((current) => ({
+          replace((current) => ({
             ...empty,
             kind: current.kind,
             date: current.date,
             flag: current.flag,
           }));
           setSettled(typedContent(empty));
-          setTouched([]);
-          setAttempted(false);
           // 続けて記入できるよう、次に打つ欄に移っておく
           focusFirstAfterDate();
         }
@@ -691,7 +354,7 @@ function LoadedEntryForm({
             className="mode-switch"
             onClick={() => {
               const { state, lost } = simpleFrom(
-                toDraft(form),
+                draft,
                 suggestions.currencies[0] ?? "",
                 roots,
               );
@@ -741,248 +404,11 @@ function LoadedEntryForm({
         role="tabpanel"
         aria-labelledby={tabId(form.kind)}
       >
-        <div className="entry-head">
-          <label>
-            {m.entry.date}
-            <input
-              type="date"
-              value={form.date}
-              onChange={(event) => update({ date: event.target.value })}
-              onBlur={() => touch("date")}
-              aria-invalid={invalid("date")}
-                data-field="date"
-            />
-          </label>
-
-          {form.kind === "transaction" ? (
-            <>
-              <div className="entry-flag">
-                {/* 押すたびに次の記号へ回る。出るのは台帳に書かれる記号
-                    そのものだけで、名前は読み上げに残す */}
-                <span>{m.entry.flag}</span>
-                <button
-                  type="button"
-                  className="entry-flag-toggle"
-                  aria-label={m.entry.flagNames[form.flag]}
-                  onClick={() => update({ flag: nextFlag(form.flag) })}
-                >
-                  {form.flag}
-                </button>
-              </div>
-              <label className="wide">
-                {m.entry.payee}
-                <SuggestInput
-                  options={suggestions.payees}
-                  value={form.payee}
-                  onChange={(payee) => update({ payee })}
-                  label={m.entry.payee}
-                  field="payee"
-                  invalid={invalid("payee")}
-                  onBlur={() => touch("payee")}
-                  // 支払先は空のままでよい。Tab で素通りできるように、
-                  // 何も打っていないうちは候補を出さない
-                  suggestOnEmpty={false}
-                />
-              </label>
-              <label className="wide">
-                {m.entry.narration}
-                <input
-                  value={form.narration}
-                  onChange={(event) => update({ narration: event.target.value })}
-                  onBlur={() => touch("narration")}
-                  aria-invalid={invalid("narration")}
-                data-field="narration"
-                />
-              </label>
-            </>
-          ) : (
-            <label className="wide">
-              {m.entry.account}
-              <SuggestInput
-                options={suggestions.accounts}
-                value={form.account}
-                onChange={(account) => update({ account })}
-                label={m.entry.account}
-                field="account"
-                invalid={invalid("account")}
-                onBlur={() => touch("account")}
-              />
-            </label>
-          )}
-
-          {form.kind === "open" && (
-            <label className="wide">
-              {m.entry.currencies}
-              <input
-                value={form.currencies}
-                onChange={(event) => update({ currencies: event.target.value })}
-                onBlur={() => touch("currencies")}
-                aria-invalid={invalid("currencies")}
-                data-field="currencies"
-              />
-            </label>
-          )}
-
-          {form.kind === "pad" && (
-          <label className="wide">
-            {m.entry.source}
-            <SuggestInput
-              options={suggestions.accounts}
-              value={form.source}
-              onChange={(source) => update({ source })}
-              label={m.entry.source}
-              field="source"
-              invalid={invalid("source")}
-              onBlur={() => touch("source")}
-            />
-          </label>
-        )}
-
-        {form.kind === "balance" && (
-            <>
-              <label>
-                {m.entry.amount}
-                <input
-                  inputMode="decimal"
-                  value={form.amount}
-                  onChange={(event) => update({ amount: event.target.value })}
-                  onBlur={() => touch("amount")}
-                  aria-invalid={invalid("amount")}
-                data-field="amount"
-                />
-              </label>
-              <label>
-                {m.entry.currency}
-                <SuggestInput
-                  options={suggestions.currencies}
-                  value={form.currency}
-                  onChange={(currency) => update({ currency })}
-                  label={m.entry.currency}
-                  field="currency"
-                  invalid={invalid("currency")}
-                  onBlur={() => touch("currency")}
-                />
-              </label>
-            </>
-          )}
-        </div>
-
-        {form.kind === "transaction" && (
-          <>
-            <table className="entry-postings" data-field="postings">
-              <thead>
-                <tr>
-                  <th>{m.entry.account}</th>
-                  <th>{m.entry.amount}</th>
-                  <th>{m.entry.currency}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {form.postings.map((posting, index) => (
-                  <tr key={index}>
-                    <td>
-                      <SuggestInput
-                        options={suggestions.accounts}
-                        value={posting.account}
-                        onChange={(account) => updatePosting(index, { account })}
-                        label={`${m.entry.account} ${index + 1}`}
-                        field={`account:${index}`}
-                        invalid={invalid(`account:${index}`)}
-                        onBlur={() => touch(`account:${index}`)}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        inputMode="decimal"
-                        aria-label={`${m.entry.amount} ${index + 1}`}
-                        value={posting.amount}
-                        onChange={(event) =>
-                          updatePosting(index, { amount: event.target.value })
-                        }
-                        onBlur={() => touch(`amount:${index}`)}
-                        aria-invalid={invalid(`amount:${index}`)}
-                data-field={`amount:${index}`}
-                      />
-                    </td>
-                    <td>
-                      <SuggestInput
-                        options={suggestions.currencies}
-                        value={posting.currency}
-                        onChange={(currency) =>
-                          updatePosting(index, { currency })
-                        }
-                        label={`${m.entry.currency} ${index + 1}`}
-                        field={`currency:${index}`}
-                        invalid={invalid(`currency:${index}`)}
-                        onBlur={() => touch(`currency:${index}`)}
-                      />
-                    </td>
-                    <td>
-                      {/* 削除ボタンは、いちばん下の空行以外に出す */}
-                      {form.postings.length > 2 &&
-                        index < form.postings.length - 1 && (
-                          <button
-                            type="button"
-                            className="remove-posting"
-                            tabIndex={-1}
-                            aria-label={m.entry.removePosting}
-                            title={m.entry.removePosting}
-                            onClick={() =>
-                              update({
-                                postings: form.postings.filter(
-                                  (_, at) => at !== index,
-                                ),
-                              })
-                            }
-                          >
-                            ×
-                          </button>
-                        )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {balance !== undefined && (
-              <p
-                className={`entry-balance entry-balance-${balance.kind}`}
-                role="status"
-              >
-                {balance.kind === "balanced"
-                  ? m.entry.balanced
-                  : balance.kind === "autoFill"
-                    ? m.entry.autoFill(balance.text)
-                    : m.entry.imbalance(balance.text)}
-              </p>
-            )}
-
-            <div className="entry-labels">
-              <label>
-                {m.entry.tags}
-                <input
-                  value={form.tags}
-                  onChange={(event) => update({ tags: event.target.value })}
-                  onBlur={() => touch("tags")}
-                  aria-invalid={invalid("tags")}
-                data-field="tags"
-                />
-              </label>
-              <label>
-                {m.entry.links}
-                <input
-                  value={form.links}
-                  onChange={(event) => update({ links: event.target.value })}
-                  onBlur={() => touch("links")}
-                  aria-invalid={invalid("links")}
-                data-field="links"
-                />
-              </label>
-            </div>
-          </>
-        )}
-
+        <EntryFields
+          fields={fields}
+          suggestions={suggestions}
+          separator={options.thousandsSeparator}
+        />
       </div>
 
       <details className="entry-preview">
@@ -1026,16 +452,6 @@ function LoadedEntryForm({
           </button>
         </div>
       </div>
-
-      {bubble && (
-        <p
-          className="field-bubble"
-          role="alert"
-          style={{ top: bubble.top, left: bubble.left }}
-        >
-          {bubble.text}
-        </p>
-      )}
 
       {result && (
         <Outcome
@@ -1085,78 +501,6 @@ function countDuplicates(
     })),
   );
   return duplicatesOf(signature, directives).length;
-}
-
-/** 取引明細のリアルタイム貸借サマリ (Cognitive Artifacts)。 */
-type BalanceSummary =
-  | { kind: "balanced" }
-  | { kind: "autoFill"; text: string }
-  | { kind: "imbalance"; text: string };
-
-function summarizeBalance(
-  postings: readonly PostingDraft[],
-  separator: string,
-): BalanceSummary | undefined {
-  const filled = postings.filter((posting) => !isBlank(posting));
-  const totals = new Map<string, Decimal>();
-  let priced = 0;
-  let blankAmounts = 0;
-
-  for (const posting of filled) {
-    const raw = stripGrouping(posting.amount);
-    if (raw === "") {
-      blankAmounts += 1;
-      continue;
-    }
-    const currency = posting.currency.trim();
-    if (currency === "") continue;
-    let value: Decimal;
-    try {
-      value = new Decimal(raw);
-    } catch {
-      continue;
-    }
-    if (!value.isFinite()) continue;
-    priced += 1;
-    totals.set(currency, (totals.get(currency) ?? new Decimal(0)).plus(value));
-  }
-
-  if (priced === 0) return undefined;
-
-  const nonZero = [...totals.entries()].filter(([, sum]) => !sum.isZero());
-  if (blankAmounts === 1 && nonZero.length > 0) {
-    const text = nonZero
-      .map(
-        ([currency, sum]) =>
-          `${groupDigits(sum.negated().toFixed(), separator)} ${currency}`,
-      )
-      .join(", ");
-    return { kind: "autoFill", text };
-  }
-  if (blankAmounts === 0) {
-    if (nonZero.length === 0) return { kind: "balanced" };
-    const text = nonZero
-      .map(
-        ([currency, sum]) =>
-          `${groupDigits(sum.toFixed(), separator)} ${currency}`,
-      )
-      .join(", ");
-    return { kind: "imbalance", text };
-  }
-  return undefined;
-}
-
-/** 誤りを指す吹き出し。フォームの中の、その欄のすぐ下に置く。 */
-type Bubble = { text: string; top: number; left: number };
-
-function problemText(
-  problem: DraftProblem,
-  m: Messages,
-  roots: AccountRoots,
-): string {
-  // 勘定科目の文言だけは、その台帳が使っている根の名前を差し込む
-  const text = m.entry.problems[problem.reason];
-  return typeof text === "function" ? text(rootNames(roots)) : text;
 }
 
 function Outcome({

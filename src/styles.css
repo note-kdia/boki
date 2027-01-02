@@ -2488,6 +2488,8 @@ button.row-body::after {
 .entry-form label {
   display: flex;
   flex-direction: column;
+  /* 入力欄の既定の幅より狭い画面でも、はみ出さずに縮む */
+  min-width: 0;
   gap: 0.2rem;
   color: var(--muted);
   font-size: var(--text-xs);
@@ -3721,7 +3723,7 @@ button.row-body::after {
  * どの画面からでも開く記入の窓。
  *
  * <dialog> そのものは画面いっぱいの、たぐれるだけの入れ物にして、見える箱は
- * 中の .entry-window にする。切る役を外側に持たせておけば、勘定科目の候補が
+ * 中の .entry-window (記入) と .entry-source (編集) にする。切る役を外側に持たせておけば、勘定科目の候補が
  * 箱を突き抜けて下まで出せる (箱の側で切ると、候補が窓の中に押し込められる)。
  */
 .entry-modal {
@@ -3757,7 +3759,8 @@ button.row-body::after {
  * 見える箱。上端は決め打ちで、種別を選び替えて欄の数が変わっても動かない。
  * 画面に入り切らない分は、外側の <dialog> をたぐって読む。
  */
-.entry-window {
+.entry-window,
+.entry-source {
   display: flex;
   flex-direction: column;
   width: min(44rem, calc(100vw - 1rem));
@@ -3773,7 +3776,8 @@ button.row-body::after {
 
 @media (prefers-color-scheme: dark) {
   /* Carbon Gray 100 のレイヤリング規約: モーダル面は layer-01、上の入力欄は一段明るい layer-02 */
-  .entry-window {
+  .entry-window,
+  .entry-source {
     background: var(--layer-01);
     --field-01: var(--layer-02);
   }
@@ -3798,37 +3802,83 @@ button.row-body::after {
 }
 
 /* 窓の中では、フォームは幅いっぱいに広がる */
-.entry-window .entry-form {
+.entry-window .entry-form,
+.entry-source .entry-form {
   max-width: none;
 }
 
-/* 台帳の該当箇所を出す窓。テキストは台帳のまま、等幅で見せる */
+/* 台帳にある記入を編集する窓。箱の大きさは .entry-window と共通 */
 .entry-source {
-  display: flex;
-  flex-direction: column;
   gap: 0.75rem;
-  min-width: min(40rem, 80vw);
 }
 
-/* 上は開いている箇所と、閉じるだけ */
+.entry-source .entry-form {
+  padding-top: 0;
+}
+
+.entry-source > .notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* 上は開いている箇所と、編集モードの切り替えと、閉じるボタン */
 .entry-source header {
   display: flex;
-  gap: 1rem;
+  gap: 0.5rem;
   align-items: center;
-  justify-content: space-between;
 }
 
+/* 行番号まで読めるよう、長いパスは省略せずに折り返す */
 .entry-source-at {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* フォームとテキストの切り替え。一つの枠の中に並べ、選んでいる側を塗る */
+.entry-source-modes {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.entry-source-modes button {
+  height: calc(2rem - 2px);
+  padding: 0 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.entry-source-modes button[aria-pressed="true"] {
+  background: var(--toggle-on);
+  color: var(--on-toggle);
+}
+
+.entry-source-modes button:disabled:not([aria-pressed="true"]) {
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry-source-modes button[aria-pressed="false"]:hover:not(:disabled) {
+    background: var(--layer-hover);
+  }
 }
 
 .entry-source-close {
   display: flex;
+  flex: none;
   width: 2rem;
   height: 2rem;
   align-items: center;
@@ -4854,7 +4904,6 @@ button.row-body::after {
   .entry-labels .hint,
   .link-button,
   .entry-window header p,
-  .entry-source-at,
   .git-section h2,
   .change-kind,
   .import-accounts legend,
@@ -4872,6 +4921,19 @@ button.row-body::after {
   .simple-quick-chips button,
   .simple-next,
   .keypad-actions .simple-next {
+    font-size: var(--text-base);
+  }
+
+  /* ---------- 記入を編集する窓 ---------- */
+  .entry-source {
+    margin-block: 0.5rem;
+  }
+
+  .entry-source-at code {
+    font-family: inherit;
+  }
+
+  .entry-source-editor .cm-editor {
     font-size: var(--text-base);
   }
 

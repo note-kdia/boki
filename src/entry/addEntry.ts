@@ -87,6 +87,6 @@ export async function addEntry(
  * パースの誤りだけを取り出す。マルチファイルでも一件ずつ、書いてある
  * ファイルと行つきで返る。
  */
-function parseErrors(errors: readonly BeancountError[]): BeancountError[] {
+export function parseErrors(errors: readonly BeancountError[]): BeancountError[] {
   return errors.filter((error) => error.phase === "parse");
 }

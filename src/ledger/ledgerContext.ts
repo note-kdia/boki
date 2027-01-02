@@ -16,7 +16,7 @@ import type {
   FileMap,
   QueryResult,
 } from "./rustledger";
-import type { LedgerSnapshot } from "./worker/protocol";
+import type { LedgerSnapshot, ParsedDraft } from "./worker/protocol";
 
 /**
  * 読み込み済みの台帳を画面に配る口。
@@ -51,6 +51,11 @@ export type LedgerContextValue = {
    * 変えない。エディタが下線を引くのに使う。
    */
   check(path: string, content: string): Promise<BeancountError[]>;
+  /**
+   * 書きかけのテキストを読み、台帳全体の directive と誤りを返す関数。保存はせず、
+   * 仕訳帳の見ている台帳も変えない。書き換えたテキストをフォームの欄に写すのに使う。
+   */
+  parse(path: string, content: string): Promise<ParsedDraft>;
   /**
    * 書きかけのテキストの、ある位置に入れられるものを挙げる。挙がるのは
    * 保存済みの台帳を横断した候補なので、書いたばかりの open はまだ入らない。

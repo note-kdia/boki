@@ -10,6 +10,7 @@ import type {
   LedgerRequestEnvelope,
   LedgerResponseEnvelope,
   LedgerSnapshot,
+  ParsedDraft,
 } from "./protocol";
 
 /**
@@ -42,6 +43,11 @@ export type LedgerClient = {
    * よう、直近に組んだ台帳はそのまま残す。
    */
   check(files: FileMap, entryPoint: string): Promise<BeancountError[]>;
+  /**
+   * 書きかけのテキストの directive と誤りを返す。`check` と同じく、直近に組んだ
+   * 台帳はそのまま残す。
+   */
+  parse(files: FileMap, entryPoint: string): Promise<ParsedDraft>;
   /**
    * 書きかけのテキストの、ある位置に入れられるものを挙げる。行と桁は
    * 0 から数える。
@@ -98,6 +104,15 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
     return response.errors;
   }
 
+  async function expectParsed(request: LedgerRequest) {
+    const response = await send(request);
+    if (response.type === "failure") throw new Error(response.message);
+    if (response.type !== "parsed") {
+      throw new Error(`Unexpected response: ${response.type}`);
+    }
+    return response.parsed;
+  }
+
   async function expectCompletions(request: LedgerRequest) {
     const response = await send(request);
     if (response.type === "failure") throw new Error(response.message);
@@ -121,6 +136,8 @@ export function createLedgerClient(transport: LedgerTransport): LedgerClient {
       expectSnapshot({ type: "build", files, entryPoint, cache }),
     check: (files, entryPoint) =>
       expectErrors({ type: "check", files, entryPoint }),
+    parse: (files, entryPoint) =>
+      expectParsed({ type: "parse", files, entryPoint }),
     complete: (source, line, character) =>
       expectCompletions({ type: "complete", source, line, character }),
     query: (queryString) => expectQueryResult({ type: "query", queryString }),

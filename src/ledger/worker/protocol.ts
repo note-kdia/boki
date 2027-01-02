@@ -43,6 +43,12 @@ export type LedgerSnapshot = {
   source: "parsed" | "cache";
 };
 
+/** 書きかけのテキストを組んだ結果のうち、記入を読み直すのに要るもの。 */
+export type ParsedDraft = {
+  directives: DirectiveJson[];
+  errors: BeancountError[];
+};
+
 export type LedgerRequest =
   /**
    * ファイル群から台帳を組み直し、スナップショットを返す。
@@ -54,6 +60,11 @@ export type LedgerRequest =
    * だけを表示するよう、直近に組んだ台帳はそのまま残す。
    */
   | { type: "check"; files: FileMap; entryPoint: string }
+  /**
+   * 書きかけのテキストを組んで、directive と誤りを返す。`check` と同じく、直近に
+   * 組んだ台帳はそのまま残す。
+   */
+  | { type: "parse"; files: FileMap; entryPoint: string }
   /**
    * 書きかけのテキストの、ある位置に入れられるものを挙げる。直近に組んだ
    * 台帳を横断して見るので、別のファイルで open した勘定科目も挙がる。
@@ -69,6 +80,7 @@ export type LedgerResponse =
   | { type: "snapshot"; snapshot: LedgerSnapshot }
   | { type: "queryResult"; result: QueryResult }
   | { type: "errors"; errors: BeancountError[] }
+  | { type: "parsed"; parsed: ParsedDraft }
   | { type: "completions"; result: EditorCompletionResult }
   /** 要求を処理できなかった。message はそのまま利用者に見せられる文言。 */
   | { type: "failure"; message: string };

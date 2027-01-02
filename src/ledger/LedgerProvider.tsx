@@ -41,6 +41,7 @@ import type {
   FileMap,
   QueryResult,
 } from "./rustledger";
+import type { ParsedDraft } from "./worker/protocol";
 
 /**
  * 台帳を読み込み、画面に配る。
@@ -54,6 +55,9 @@ type Rebuild = (path: string, content: string) => Promise<void>;
 
 /** 書きかけのテキストの誤りを見る処理。読み込みが済んでから差し込まれる。 */
 type Check = (path: string, content: string) => Promise<BeancountError[]>;
+
+/** 書きかけのテキストを読む処理。読み込みが済んでから差し込まれる。 */
+type Parse = (path: string, content: string) => Promise<ParsedDraft>;
 
 /** 補完の候補を挙げる処理。読み込みが済んでから差し込まれる。 */
 type Complete = (
@@ -105,6 +109,7 @@ export function LedgerProvider({
   // save と check の実体。読み込みが済むまでは undefined。
   const rebuild = useRef<Rebuild | undefined>(undefined);
   const inspect = useRef<Check | undefined>(undefined);
+  const reader = useRef<Parse | undefined>(undefined);
   const suggest = useRef<Complete | undefined>(undefined);
   const ask = useRef<Ask | undefined>(undefined);
   const repository = useRef<GitOps | undefined>(undefined);
@@ -226,6 +231,8 @@ export function LedgerProvider({
       // 書きかけのファイルだけを差し替えて組む。保存も置き換えもしない。
       inspect.current = (path, content) =>
         client.check({ ...latest, [path]: content }, entryPoint);
+      reader.current = (path, content) =>
+        client.parse({ ...latest, [path]: content }, entryPoint);
       suggest.current = (source, line, character) =>
         client.complete(source, line, character);
       ask.current = (queryString) => client.query(queryString);
@@ -347,6 +354,7 @@ export function LedgerProvider({
       rebuild.current = undefined;
       repository.current = undefined;
       inspect.current = undefined;
+      reader.current = undefined;
       suggest.current = undefined;
       ask.current = undefined;
       sideFiles.current = undefined;
@@ -477,6 +485,13 @@ export function LedgerProvider({
             throw new Error("The ledger is not loaded yet, so nothing can be checked");
           }
           return await look(path, content);
+        },
+        parse: async (path, content) => {
+          const read = reader.current;
+          if (read === undefined) {
+            throw new Error("The ledger is not loaded yet, so nothing can be parsed");
+          }
+          return await read(path, content);
         },
         complete: async (source, line, character) => {
           const list = suggest.current;

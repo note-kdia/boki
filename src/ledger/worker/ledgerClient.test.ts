@@ -154,6 +154,30 @@ describe("読み込んだ台帳に問い合わせる", () => {
     ]);
   });
 
+  it("書きかけのテキストの記入を読み直しても、読み込んである台帳は変わらない", async () => {
+    const client = await connectedClient();
+    await client.build(SAMPLE_LEDGER, SAMPLE_ENTRY_POINT);
+
+    const draft = {
+      ...SAMPLE_LEDGER,
+      [SAMPLE_ENTRY_POINT]: `${SAMPLE_LEDGER[SAMPLE_ENTRY_POINT]}
+2025-03-01 * "書きかけの昼食"
+  Expenses:Food   900 JPY
+  Assets:Bank:Yucho
+`,
+    };
+    const parsed = await client.parse(draft, SAMPLE_ENTRY_POINT);
+    expect(parsed.directives).toContainEqual(
+      expect.objectContaining({ narration: "書きかけの昼食" }),
+    );
+    expect(parsed.errors).toEqual([]);
+
+    const saved = await client.query(
+      'SELECT narration WHERE narration = "書きかけの昼食"',
+    );
+    expect(saved.rows).toEqual([]);
+  });
+
   it("台帳を読む前に問い合わせると、理由の分かる失敗になる", async () => {
     const client = await connectedClient();
 

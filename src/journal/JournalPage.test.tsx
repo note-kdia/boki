@@ -210,6 +210,15 @@ function type(text: string): void {
   });
 }
 
+/** 窓の編集モードを、フォームとテキストのあいだで切り替える。 */
+function switchTo(mode: "formMode" | "textMode"): void {
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: MESSAGES.en.journal[mode],
+    }),
+  );
+}
+
 /** 記入の編集アイコンを押してソース窓を開く。取引行は展開してから押す。 */
 function openEntry(date: string, nth = 0): void {
   const label = MESSAGES.en.journal.openEntry(date);
@@ -289,6 +298,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     await openJournal();
 
     openEntry("2025-01-27");
+    switchTo("textMode");
 
     // 出るのはその取引の行だけ。前後の仕訳は入らない
     expect(entryEditor().state.doc.toString()).toBe(
@@ -305,6 +315,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     await openJournal();
 
     openEntry("2025-01-01");
+    switchTo("textMode");
 
     expect(entryEditor().state.doc.toString()).toContain("open Expenses:Rent");
     expect(
@@ -316,6 +327,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     await openJournal();
 
     openEntry("2025-01-27");
+    switchTo("textMode");
     type(`2025-01-27 * "大家" "2月分家賃"
   Expenses:Rent        90000 JPY
   Assets:Bank:Yucho`);
@@ -336,6 +348,7 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     await openJournal();
 
     openEntry("2025-01-27");
+    switchTo("textMode");
     // 貸借が合わない金額に直す。保存しなくても誤りは見える
     type(`2025-01-27 * "大家" "2月分家賃"
   Expenses:Rent        85000 JPY
@@ -444,6 +457,236 @@ describe("記入が台帳のどこに書いてあるかを見る", () => {
     );
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("台帳にある記入をフォームで編集する", () => {
+  const TRIP = `2026-09-12 # "箱根の旅行" ; 予約済み
+  ; 宿の領収書
+  until: 2026-09-14
+  Expenses:Trip        50000 JPY ; 宿
+  Assets:Bank:Yucho ; 引き落とし`;
+
+  /** コメントとメタデータのある取引と、フォームで編集できない取引を足した台帳。 */
+  const DETAILED: FileMap = {
+    ...LEDGER,
+    "main.beancount": `${LEDGER["main.beancount"]}
+2024-12-01 open Expenses:Trip JPY
+
+${TRIP}
+
+2026-10-01 * "両替"
+  Assets:Bank:Yucho    100 USD @ 150 JPY
+  Income:Salary
+
+2026-10-02 * "株を買う"
+  Assets:Bank:Yucho    1 ACME {100 JPY}
+  Income:Salary
+`,
+  };
+
+  const dialog = () => screen.getByRole("dialog");
+  const field = (label: string) =>
+    within(dialog()).getByLabelText<HTMLInputElement>(label);
+  const button = (name: string) =>
+    within(dialog()).getByRole<HTMLButtonElement>("button", { name });
+  const fill = (label: string, value: string) =>
+    fireEvent.change(field(label), { target: { value } });
+  const editorText = () => entryEditor().state.doc.toString();
+  const closed = () =>
+    waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  it("取引を開くとフォームに中身が入り、金額を省いた行は空欄のまま出る", async () => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+
+    expect(button("Form").getAttribute("aria-pressed")).toBe("true");
+    expect(field("Date").value).toBe("2026-09-12");
+    expect(field("Narration").value).toBe("箱根の旅行");
+    expect(button(MESSAGES.en.entry.flagNames["#"]).textContent).toBe("#");
+    expect(field("Account 1").value).toBe("Expenses:Trip");
+    expect(field("Amount 1").value).toBe("50000");
+    expect(field("Account 2").value).toBe("Assets:Bank:Yucho");
+    expect(field("Amount 2").value).toBe("");
+    expect(field("Currency 2").value).toBe("");
+    // 種別は変えられない。まだ何も変えていないので保存も押せない
+    expect(within(dialog()).queryByRole("tab")).toBeNull();
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("口座を開いた記録と残高の確認も、それぞれの欄で開く", async () => {
+    await openJournal();
+
+    openEntry("2025-01-01");
+    expect(field("Account").value).toBe("Expenses:Rent");
+    expect(field("Currencies").value).toBe("JPY");
+    fireEvent.click(button("Close"));
+
+    openEntry("2025-02-10");
+    expect(field("Account").value).toBe("Assets:Bank:Yucho");
+    expect(field("Amount").value).toBe("230020");
+    expect(field("Currency").value).toBe("JPY");
+  });
+
+  it("金額を変えて保存すると、仕訳帳が変わり、コメントと until は台帳に残る", async () => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+    fill("Amount 1", "60000");
+    fireEvent.click(button("Save"));
+
+    await closed();
+    expect((await screen.findAllByText("60000")).length).toBeGreaterThan(0);
+    expect(screen.getByText("until: 2026-09-14")).toBeTruthy();
+
+    openEntry("2026-09-12");
+    switchTo("textMode");
+    expect(editorText().replace(/ {2,}(?=60000)/, " ")).toBe(
+      TRIP.replace(/ +50000/, " 60000"),
+    );
+  });
+
+  it("Ctrl+Enter でも保存できる", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    fill("Amount 1", "90000");
+    fireEvent.keyDown(field("Account 1"), { key: "Enter", ctrlKey: true });
+
+    await closed();
+    expect((await screen.findAllByText("90000")).length).toBeGreaterThan(0);
+  });
+
+  it("誤りのある欄を残して保存すると、その欄を指して保存しない", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    fill("Amount 1", "abc");
+    fireEvent.click(button("Save"));
+
+    expect(within(dialog()).getByRole("alert").textContent).toBe(
+      MESSAGES.en.entry.problems.amount_number,
+    );
+    expect(document.activeElement).toBe(field("Amount 1"));
+  });
+
+  it("何も変えずにテキストへ切り替えると、台帳の書き方のまま出る", async () => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+    switchTo("textMode");
+
+    expect(editorText()).toBe(TRIP);
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("フォームで変えた内容はテキストに引き継がれ、戻しても残る", async () => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+    fill("Narration", "箱根の温泉");
+    switchTo("textMode");
+
+    expect(editorText()).toContain(`2026-09-12 # "箱根の温泉" ; 予約済み
+  ; 宿の領収書
+  until: 2026-09-14
+`);
+    expect(editorText()).toContain("; 引き落とし");
+    expect(button("Save").disabled).toBe(false);
+
+    switchTo("formMode");
+    expect(field("Narration").value).toBe("箱根の温泉");
+    expect(button("Save").disabled).toBe(false);
+  });
+
+  it("テキストで変えた金額とコメントは、フォームを通して保存しても残る", async () => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+    switchTo("textMode");
+    type(
+      TRIP.replace("50000", "55000").replace("; 引き落とし", "; カード払い"),
+    );
+    switchTo("formMode");
+
+    await waitFor(() => expect(field("Amount 1").value).toBe("55000"));
+    fill("Narration", "箱根の温泉");
+    fireEvent.click(button("Save"));
+    await closed();
+
+    await screen.findByText("箱根の温泉");
+    openEntry("2026-09-12");
+    switchTo("textMode");
+    expect(editorText()).toContain("55000 JPY ; 宿");
+    expect(editorText()).toContain("; カード払い");
+    expect(editorText()).not.toContain("; 引き落とし");
+  });
+
+  it.each([
+    [
+      "構文の誤り",
+      '2026-09-12 # "箱根の旅行',
+      // 誤りの文言は rustledger が決めるので、前置きだけを見る
+      MESSAGES.en.journal.formParseFailed(""),
+    ],
+    [
+      "二件の記入",
+      `${TRIP}\n\n2026-09-13 * "昼食"\n  Expenses:Food  800 JPY\n  Assets:Bank:Yucho`,
+      MESSAGES.en.journal.formNotOneEntry,
+    ],
+    [
+      "フォームに欄の無い価格",
+      TRIP.replace("50000 JPY", "50000 JPY @ 1 USD"),
+      MESSAGES.en.journal.formUnavailable,
+    ],
+  ])("%sがあるテキストは、理由を出してテキストのまま残す", async (_, text, reason) => {
+    await openJournal(DETAILED);
+
+    openEntry("2026-09-12");
+    switchTo("textMode");
+    type(text);
+    switchTo("formMode");
+
+    const alert = await within(dialog()).findByRole("alert");
+    expect(alert.textContent).toContain(reason);
+    expect(editorText()).toBe(text);
+  });
+
+  it.each([
+    ["価格", "2026-10-01"],
+    ["原価", "2026-10-02"],
+  ])("%sを書いた取引はテキストで開き、フォームは選べない", async (_, date) => {
+    await openJournal(DETAILED);
+
+    openEntry(date);
+
+    expect(editorText()).toContain(date);
+    expect(button("Form").disabled).toBe(true);
+  });
+
+  it("変更を保存せずに閉じようとすると確かめ、断れば欄はそのまま残る", async () => {
+    await openJournal();
+
+    openEntry("2025-01-27");
+    fill("Amount 1", "90000");
+    fireEvent.click(button("Close"));
+
+    const confirm = screen.getAllByRole("dialog").at(-1)!;
+    expect(
+      within(confirm).getByText(MESSAGES.en.journal.discard),
+    ).toBeTruthy();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(field("Amount 1").value).toBe("90000");
+
+    fireEvent.click(button("Close"));
+    fireEvent.click(
+      within(screen.getAllByRole("dialog").at(-1)!).getByRole("button", {
+        name: MESSAGES.en.confirm.discard,
+      }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("90000")).toBeNull();
   });
 });
 
@@ -922,6 +1165,7 @@ describe("表示形式の切り替えと日付グループ", () => {
     });
 
     openEntry("2025-01-27");
+    switchTo("textMode");
 
     expect(entryEditor().state.doc.toString()).toBe(
       `2025-01-27 * "大家" "2月分家賃"

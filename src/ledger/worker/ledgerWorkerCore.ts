@@ -53,10 +53,14 @@ export function createLedgerWorkerCore(
   }
 
   /**
-   * 書きかけのテキストの誤りだけを返す。仕訳帳が保存済みの内容だけを表示する
-   * よう、ここで組んだ台帳はその場で捨てる。
+   * 書きかけのテキストを組んで、`read` で読み取ったものを返す。仕訳帳が保存済みの
+   * 内容だけを表示するよう、ここで組んだ台帳はその場で捨てる。
    */
-  function check(files: FileMap, entryPoint: string): LedgerResponse {
+  function withDraft(
+    files: FileMap,
+    entryPoint: string,
+    read: (draft: WasmLedger) => LedgerResponse,
+  ): LedgerResponse {
     if (!(entryPoint in files)) {
       return {
         type: "failure",
@@ -66,7 +70,7 @@ export function createLedgerWorkerCore(
 
     const draft = rustledger.Ledger.fromFiles(files, entryPoint);
     try {
-      return { type: "errors", errors: draft.getErrors() };
+      return read(draft);
     } finally {
       draft.free();
     }
@@ -98,7 +102,18 @@ export function createLedgerWorkerCore(
           case "build":
             return build(request.files, request.entryPoint, request.cache);
           case "check":
-            return check(request.files, request.entryPoint);
+            return withDraft(request.files, request.entryPoint, (draft) => ({
+              type: "errors",
+              errors: draft.getErrors(),
+            }));
+          case "parse":
+            return withDraft(request.files, request.entryPoint, (draft) => ({
+              type: "parsed",
+              parsed: {
+                directives: draft.getDirectives(),
+                errors: draft.getErrors(),
+              },
+            }));
           case "complete":
             return withCurrent((ledger) => ({
               type: "completions",
